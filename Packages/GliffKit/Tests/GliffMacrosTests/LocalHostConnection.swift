@@ -14,7 +14,7 @@
     ///   so only the wrapper can end a script.
     /// - `killLeftovers()` ends every group the connection started; the suite's teardown calls
     ///   it, after the checks.
-    final class LocalHostConnection: HostConnection {
+    final class LocalHostConnection: ForwardlessHost {
         private struct State {
             var groups: [pid_t] = []
             var ended = false

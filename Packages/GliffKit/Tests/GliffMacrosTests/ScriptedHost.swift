@@ -4,7 +4,7 @@ import Synchronization
 @testable import GliffMacros
 
 /// A host whose channels answer a run's text with scripted events, its token filled in.
-final class ScriptedHost: HostConnection {
+final class ScriptedHost: ForwardlessHost {
     enum Event: Sendable {
         /// The wrapper's start line.
         case start

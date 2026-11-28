@@ -1,4 +1,5 @@
 import GliffTestSupport
+import Synchronization
 import Testing
 
 @testable import GliffTransport
@@ -41,6 +42,22 @@ import Testing
         opener.release()
         _ = try await opened
         #expect(opener.calls == 1)
+    }
+
+    /// A port watcher's spare never yields to a lease that may not open: a macro doesn't take
+    /// the watcher's channel away.
+    @Test func notOpeningNeverTakesASparesPlace() async throws {
+        let hosts = connections(leaseLimit: 2)
+        let target = try omarchy()
+        let first = try await hosts.lease(for: target)
+        let passive = try #require(await hosts.attach(to: target))
+        let yielded = Mutex(false)
+        #expect(await passive.takeSpare(yield: { yielded.withLock { $0 = true } }))
+        let spare = try await passive.spareChannel(command: "watch")
+        await #expect(throws: Self.noRoom) { try await hosts.lease(for: target, opening: false) }
+        #expect(!yielded.withLock { $0 })
+        #expect(opener.calls == 1)
+        _ = (first, spare)
     }
 
     /// A refused channel moves a lease that may not open only to a connection open with room.

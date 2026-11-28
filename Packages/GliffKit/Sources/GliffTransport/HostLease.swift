@@ -79,9 +79,10 @@ public final class HostLease: Sendable {
         try await current.connection.channel(command: command, logsStderr: logsStderr)
     }
 
-    /// The host refused a channel on this connection (sshd's `MaxSessions`): no new lease goes
-    /// to it, and this lease moves to a further connection, which may mean a sign-in.
-    /// `opening: false` (or a lease taken that way) moves only to a connection open with room.
+    /// The host refused a channel on this connection (sshd's `MaxSessions`): it takes no more
+    /// than its sessions, and this lease moves to a place a spare gives up, or to a further
+    /// connection, which may mean a sign-in. `opening: false` (or a lease taken that way) moves
+    /// only to a connection already open with room.
     public func channelRefused(opening: Bool = true) async throws(TransportError) {
         try await owner.move(self, opening: opening)
     }

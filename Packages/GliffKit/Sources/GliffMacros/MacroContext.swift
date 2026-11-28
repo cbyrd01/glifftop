@@ -29,13 +29,14 @@ public struct MacroContext: Sendable {
     /// Whether the session shows a virtual screen, from HelloAck; nil as `output` is.
     public let headless: Bool?
 
-    /// Each name is checked as Get Screens checks one (`ScreenListParser.isValidName`). A
+    /// A chosen monitor's name is checked as a stored one is (`ScreenListParser.isMonitorName`),
+    /// the server's output name as Get Screens checks one (`isValidName`). A
     /// `before` run has no session: `output` and `headless` are dropped, not checked.
     public init(
         moment: MacroMoment, reconnecting: Bool, screen: ScreenChoice, output: String? = nil,
         headless: Bool? = nil
     ) throws(MacroContextError) {
-        if case .named(let name) = screen, !ScreenChoice.isMonitorName(name) {
+        if case .named(let name) = screen, !ScreenListParser.isMonitorName(name) {
             throw .badMonitorName
         }
         self.init(unchecked: moment, reconnecting, screen, output, headless)

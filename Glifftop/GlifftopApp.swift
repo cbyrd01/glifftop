@@ -9,10 +9,12 @@ struct GlifftopApp: App {
         WindowGroup(for: TabRequest.self) { $request in
             SessionWindow(request: request)
                 .onAppear {
+                    AppPorts.shared.start()
                     appDelegate.beforeQuit = {
                         await OpenSessions.shared.shutdownAll()
                         await AppConnections.closeAll()
                     }
+                    appDelegate.guardsQuit = { OpenSessions.shared.models.contains { $0.canDisconnect } }
                 }
         } defaultValue: {
             TabRequest()
