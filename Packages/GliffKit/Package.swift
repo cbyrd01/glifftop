@@ -22,7 +22,7 @@ let package = Package(
             name: "GliffKit",
             targets: [
                 "GliffProtocol", "GliffTransport", "GliffVideo", "GliffInput", "GliffClipboard",
-                "GliffSession", "GliffMachines", "GliffSFTP", "GliffFiles",
+                "GliffSession", "GliffMachines", "GliffPorts", "GliffSFTP", "GliffFiles",
             ]),
         // The askpass helper's logic, for the app's helper tool, which links only this.
         .library(name: "GliffAskpass", targets: ["GliffAskpass"]),
@@ -48,7 +48,8 @@ let package = Package(
             swiftSettings: strictSettings),
         .testTarget(
             name: "GliffTransportTests",
-            dependencies: ["GliffTransport", "GliffAskpass", "GliffTestSupport"],
+            // GliffPorts: the live check of the config's forwards, applied as the app applies them.
+            dependencies: ["GliffTransport", "GliffAskpass", "GliffTestSupport", "GliffPorts"],
             swiftSettings: strictSettings),
         .target(
             name: "GliffVideo", dependencies: ["GliffProtocol"], exclude: ["README.md"],
@@ -80,7 +81,7 @@ let package = Package(
             name: "GliffSessionTests",
             dependencies: [
                 "GliffSession", "GliffProtocol", "GliffTransport", "GliffVideo", "GliffInput",
-                "GliffClipboard", "GliffTestSupport",
+                "GliffClipboard", "GliffMachines", "GliffTestSupport",
             ],
             swiftSettings: strictSettings),
         .target(
@@ -103,6 +104,12 @@ let package = Package(
             name: "GliffFilesTests",
             dependencies: ["GliffFiles", "GliffSFTP", "GliffTransport", "GliffTestSupport"],
             swiftSettings: strictSettings),
+        .target(
+            name: "GliffPorts", dependencies: ["GliffTransport"], exclude: ["README.md"],
+            swiftSettings: strictSettings),
+        .testTarget(
+            name: "GliffPortsTests", dependencies: ["GliffPorts", "GliffTransport", "GliffTestSupport"],
+            resources: [.copy("Fixtures")], swiftSettings: strictSettings),
         // Test doubles shared by the test targets (a clock tests move by hand); not in the product.
         .target(name: "GliffTestSupport", exclude: ["README.md"], swiftSettings: strictSettings),
     ]

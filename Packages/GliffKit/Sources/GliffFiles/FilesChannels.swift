@@ -18,7 +18,8 @@ public struct FilesChannels: Sendable {
         self.init(
             files: {
                 ChannelTransport(
-                    connections: connections, target: target, request: .subsystem("sftp"), asker: $0)
+                    connections: connections, target: target, request: .subsystem(SFTPSubsystem.name),
+                    asker: $0)
             },
             command: { ChannelTransport(connections: connections, target: target, command: $0, asker: $1) })
     }

@@ -14,16 +14,19 @@ import Testing
         connections = HostConnections(open: opener.open, clock: hostClock)
     }
 
-    /// The subsystem form keeps every option the command form carries, then `-s`, and the
-    /// subsystem's name where a command line would be.
+    /// The subsystem form is `-s`, then every option the command form carries, and the
+    /// subsystem's name where a command line would be. `-s` comes first: ssh refuses it after a
+    /// `SessionType`, and keeps the first value it sees, so the channel options' own
+    /// `SessionType` doesn't undo it.
     @Test func aSubsystemChannelAsksForSFTP() throws {
         let command = try SSHMasterCommand(
             target: SSHTarget("omarchy"), socket: "/s/1-1", sshArguments: ["-p", "2222"])
         #expect(
             command.subsystem("sftp")
-                == ["-T", "-S", "/s/1-1"] + SSHMasterCommandTests.guards + [
-                    "-o", "ClearAllForwardings=yes", "-p", "2222", "-s", "--", "omarchy", "sftp",
-                ])
+                == ["-s", "-T", "-S", "/s/1-1"] + SSHMasterCommandTests.guards + [
+                    "-o", "ClearAllForwardings=yes",
+                ]
+                + SSHMasterCommandTests.channelOptions + ["-p", "2222", "--", "omarchy", "sftp"])
     }
 
     @Test func aSubsystemChannelIsReplayedOnAMove() async throws {
