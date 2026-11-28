@@ -6,24 +6,18 @@ import Testing
 
 /// The approval key: made once, private to this person and this Mac, and never followed
 /// through a link or replaced when it looks wrong.
-@Suite final class MacroApprovalKeyFileTests {
-    private let root: URL
+@Suite struct MacroApprovalKeyFileTests {
+    private let temporary: TemporaryFolder
+    private var root: URL { temporary.url }
     private let folder: URL
     private var keyPath: String { folder.appending(path: MacroApprovalKeyFile.fileName).path }
 
     init() throws {
-        root = FileManager.default.temporaryDirectory.appending(path: "keyfile-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        folder = root.appending(path: "Glifftop")
+        temporary = try TemporaryFolder("keyfile")
+        folder = temporary.url.appending(path: "Glifftop")
     }
 
-    deinit { try? FileManager.default.removeItem(at: root) }
-
-    private func mode(_ path: String) -> mode_t {
-        var info = stat()
-        lstat(path, &info)
-        return info.st_mode & 0o777
-    }
+    private func mode(_ path: String) -> mode_t { TemporaryFolder.mode(path) }
 
     private func makeFolder() throws {
         try FileManager.default.createDirectory(
@@ -123,10 +117,11 @@ import Testing
         #expect(keyError() == .unusableFolder)
     }
 
-    @Test func aWrongSizeIsRefusedAndKept() throws {
-        try write(Array(repeating: 1, count: 31), mode: 0o600)
+    @Test(arguments: [0, 31, 33])
+    func aWrongSizeIsRefusedAndKept(count: Int) throws {
+        try write(Array(repeating: 1, count: count), mode: 0o600)
         #expect(keyError() == .wrongSize)
-        #expect(try Data(contentsOf: URL(filePath: keyPath)).count == 31)
+        #expect(try Data(contentsOf: URL(filePath: keyPath)).count == count)
     }
 
     @Test(arguments: [0o640, 0o604, 0o644, 0o666] as [mode_t])

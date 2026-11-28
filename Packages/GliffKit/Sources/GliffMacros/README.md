@@ -43,6 +43,20 @@ connection, before the session, once the screen exists, on demand and at Disconn
   isn't used and isn't replaced. `PrivateFiles` holds those file rules (`create` never takes a
   name already held, `replace` renames over one), and `MacroFileError` says, by kind and with
   no path, why a file can't be used.
+- `MacroLog`: a run's entry in its machine's log (`MacroLogEntry`, made from the macro, its
+  context and its run): a header `== <ISO date> <moment> "<name>" [reconnect, ]<words>, N.N s,
+  N bytes`, then the output (`MacroText.shownOutput`: `\r` dropped, each other line break a new
+  line, tabs kept, other hidden characters removed, invalid UTF-8 replaced) indented two
+  spaces, so no output line can pass for a header, then a note when it was cut. Never the script or the context. A
+  log keeps its last 50 runs, none older than 7 days.
+- `MacroLogFile` and `MacroLogStore`: `<machine id>.log` in a 0700 folder (the app's is
+  `~/Library/Logs/Glifftop/Macros`), 0600, read with `O_NOFOLLOW` and rewritten whole through
+  `PrivateFiles.replace`, at most 50 runs of the largest size; a log left with no run is
+  deleted, and one that keeps every run is left alone. `trimAll` also deletes a write's
+  leftover temporary file, and one file failing stops no other. Asking whether a log exists
+  changes no folder. The store is the one writer: changes run in order on its own serial
+  queue, off the shared concurrency pool, each entry dated as it is taken; `url(machineID:)`
+  and `flush()` wait for the changes before them, and a failure is logged by kind.
 - `MacroToken`: a run's 32 hex digits from `SystemRandomNumberGenerator`; it never prints
   itself.
 - **Trust:** only the person's own scripts run, each approved once with its full text in front

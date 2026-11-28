@@ -33,16 +33,13 @@ public struct MacroApprovalKeyFile: Sendable {
     /// The key at `path`, nil when there is no file. It is excluded from backups again on
     /// each read, in case that was lost or never set.
     private func existingKey(at path: String) throws(MacroFileError) -> [UInt8]? {
-        guard let opened = try PrivateFiles.openPrivate(path) else { return nil }
-        guard opened.size == Self.keyBytes else { throw .wrongSize }
-        guard let key = try? opened.file.read(upToCount: Self.keyBytes), key.count == Self.keyBytes else {
-            throw .failed
-        }
+        guard let key = try PrivateFiles.read(path, maxBytes: Self.keyBytes) else { return nil }
+        guard key.count == Self.keyBytes else { throw .wrongSize }
         var url = URL(filePath: path)
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try? url.setResourceValues(values)
-        return Array(key)
+        return key
     }
 
     /// Writes a new key at `path`, unless a file appeared there meanwhile.

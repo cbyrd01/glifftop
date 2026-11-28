@@ -97,4 +97,19 @@ public enum MacroText {
         }
         return String(text)
     }
+
+    /// Output as the macro log shows it (spec 6): each `\r` dropped, each other line break
+    /// (U+0085, U+2028, U+2029) as `\n`, tabs kept, every other character a script may not hold
+    /// removed.
+    static func shownOutput(_ text: String) -> String {
+        var shown = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars where scalar != "\r" {
+            if lineBreaks.contains(scalar) {
+                shown.append("\n")
+            } else if refusal(of: scalar) == nil {
+                shown.append(scalar)
+            }
+        }
+        return String(shown)
+    }
 }
