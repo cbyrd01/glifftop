@@ -132,10 +132,10 @@ You need Xcode 27.2 and its Metal Toolchain (`xcodebuild -downloadComponent Meta
 or Xcode ▸ Settings ▸ Components). Then open `Glifftop.xcodeproj` and run, or:
 
 ```sh
-xcodebuild -project Glifftop.xcodeproj -scheme Glifftop -configuration Debug \
-    -derivedDataPath .build/xcode build
-open .build/xcode/Build/Products/Debug/Glifftop.app
+make run    # builds into .build/xcode, then opens the app
 ```
+
+`make` alone lists the other targets.
 
 To run the tests and checks, see [CONTRIBUTING.md](CONTRIBUTING.md).
 

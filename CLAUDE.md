@@ -119,6 +119,10 @@ This file wins over any skill, including a skill's "supersedes prior training" c
 
 ## Commands
 
+- **Makefile:** short names for the commands below; `make` alone lists them. `make build`
+  (the app, into `.build/xcode`), `make run`, `make test` (the full gate), `make kit`
+  (GliffKit's tests; `FILTER=CBORTests` for one suite), `make ios`, `make setup` (the
+  once-per-clone steps) and `make clean`.
 - **Full gate:** `scripts/test.sh`. It prints one line per step, and on failure only that
   step's output. It runs, in order:
   - gitleaks;

@@ -23,6 +23,9 @@ project checks, the scripts' tests, the fake server's build and tests, the fixtu
 check, GliffKit's tests, the app build and an iOS compile check of GliffKit.
 `cd Packages/GliffKit && swift test` runs GliffKit's tests alone.
 
+The `Makefile` gives these short names: `make setup` (the four lines above), `make test`,
+`make kit`, `make build` and `make run`. `make` alone lists them all.
+
 ## The app icon
 
 `Glifftop/AppIcon.icon` is an Icon Composer document (the target's App Icon, `AppIcon`), from
