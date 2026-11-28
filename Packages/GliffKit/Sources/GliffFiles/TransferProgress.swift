@@ -7,6 +7,14 @@ public enum TransferState: Equatable, Sendable {
     case finished
     case failed(FilesError)
     case cancelled
+
+    /// Queued or running: not yet ended.
+    public var isPending: Bool {
+        switch self {
+        case .queued, .running: true
+        case .finished, .failed, .cancelled: false
+        }
+    }
 }
 
 /// How far a batch has come, counted as it runs and read (polled) by whoever shows it. Each try
@@ -26,6 +34,10 @@ public final class TransferProgress: Sendable {
         public var renamed = 0
         /// When this try began running.
         public var started: ContinuousClock.Instant?
+        /// The shown name of the folder this try copies into.
+        public var destination: String?
+        /// The shown name of the top-level item being copied, or the one that failed.
+        public var current: String?
     }
 
     private let state: Mutex<Counts>
@@ -46,11 +58,15 @@ public final class TransferProgress: Sendable {
     /// A try starts: nothing done yet, its plan not yet known.
     func restart() { state.withLock { $0 = Counts(state: .running) } }
 
-    /// A try begins on `plan`: the counts start again from it.
-    func begin<Source, Destination>(_ plan: TransferPlan<Source, Destination>) {
+    /// A try begins on `plan`, copying into the folder shown as `destination`: the counts
+    /// start again from it.
+    func begin<Source, Destination>(
+        _ plan: TransferPlan<Source, Destination>, into destination: String? = nil
+    ) {
         state.withLock { counts in
             counts = Counts(
-                state: .running, itemsTotal: plan.items.count, bytesTotal: plan.totalBytes, started: .now)
+                state: .running, itemsTotal: plan.items.count, bytesTotal: plan.totalBytes, started: .now,
+                destination: destination)
         }
     }
 
@@ -64,6 +80,8 @@ public final class TransferProgress: Sendable {
     }
 
     func finishItem() { state.withLock { $0.itemsDone += 1 } }
+
+    func startTopLevel(_ name: RemoteName?) { state.withLock { $0.current = name?.shown } }
 
     func finishTopLevel() { state.withLock { $0.topLevelDone += 1 } }
 

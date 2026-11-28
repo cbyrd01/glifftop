@@ -4,6 +4,9 @@ public import Foundation
 public enum TransferRequest: Sendable {
     /// This Mac's items into a folder on the host; `clash` settles a name already there.
     case upload([URL], to: RemotePath, clash: NameClashPolicy)
+    /// This Mac's items into the host's Downloads (`HostFolders.downloads`), found as the batch
+    /// runs, where a name already there gets " 2": a drop onto the picture.
+    case uploadToDownloads([URL])
     /// The host's items into a folder on this Mac, where a name already there gets " 2".
     case download([RemotePath], to: URL)
 }

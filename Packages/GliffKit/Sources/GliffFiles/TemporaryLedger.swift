@@ -51,6 +51,13 @@ public actor TemporaryLedger {
         if entries.count != count { try? store.save(entries) }
     }
 
+    /// Removes this Mac's temporary at `url` with what it holds, then forgets it; one that can't
+    /// be removed stays recorded, for the next launch.
+    public func removeLocal(_ url: URL) {
+        guard (try? FileManager.default.removeItem(at: url)) != nil else { return }
+        forget(.local(path: url.path(percentEncoded: false)))
+    }
+
     /// This Mac's temporaries recorded before this launch and not yet forgotten.
     public func localLeftovers() -> [String] {
         entries.compactMap { if case .local(let path) = $0, earlier.contains($0) { path } else { nil } }

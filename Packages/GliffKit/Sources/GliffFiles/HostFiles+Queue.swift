@@ -1,3 +1,4 @@
+public import Foundation
 public import GliffTransport
 
 /// The host's queue: one batch at a time, in order, each a user of the channel while it is
@@ -114,32 +115,35 @@ extension HostFiles {
         if let planned = entry.plan {
             plan = planned
         } else {
-            plan = try await Self.plan(entry.batch.request, on: session)
+            plan = try await Self.plan(entry.batch.request, on: session, downloads: await folders?.downloads)
             await keep(plan, for: entry.batch.id)
         }
         let progress = entry.batch.progress
         switch plan {
         case .upload(let plan):
             let rest = plan.droppingTopLevel(entry.done)
-            progress.begin(rest)
+            progress.begin(rest, into: plan.destination.shownName)
             try await Upload(
                 session: session, host: host, ledger: ledger, pipeline: pipeline, progress: progress,
                 clash: entry.clash
             ).run(rest)
         case .download(let plan):
             let rest = plan.droppingTopLevel(entry.done)
-            progress.begin(rest)
+            progress.begin(rest, into: plan.destination.lastPathComponent)
             try await Download(session: session, ledger: ledger, pipeline: pipeline, progress: progress).run(
                 rest)
         }
     }
 
-    private static func plan(_ request: TransferRequest, on session: SFTPSession) async throws(FilesError)
-        -> QueuedBatch.Plan
-    {
+    /// `downloads` is the host's, read as the session opened; without it a drop has nowhere to go.
+    private static func plan(
+        _ request: TransferRequest, on session: SFTPSession, downloads: RemotePath?
+    ) async throws(FilesError) -> QueuedBatch.Plan {
         switch request {
         case .upload(let urls, let destination, _):
             .upload(try UploadPlan.upload(urls, to: destination))
+        case .uploadToDownloads(let urls):
+            if let downloads { .upload(try UploadPlan.upload(urls, to: downloads)) } else { throw .failure }
         case .download(let paths, let destination):
             .download(try await DownloadPlan.download(paths, on: session, to: destination))
         }

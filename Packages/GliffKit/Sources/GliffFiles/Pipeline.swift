@@ -39,6 +39,9 @@ public final class Pipeline: Sendable {
         state = Mutex(State(window: max(1, window)))
     }
 
+    /// The most requests in flight.
+    var window: Int { state.withLock { $0.window } }
+
     /// Sets the most requests in flight, at least 1.
     public func setWindow(_ window: Int) {
         let admitted = state.withLock { state in

@@ -2,7 +2,8 @@ import GliffSession
 import SwiftUI
 
 /// Under the picture with View ▸ Show Status Bar: the state, the live numbers, the encoding,
-/// the newest port notice, and the host's read of the Mac clipboard with Cancel. The bar
+/// the newest port notice, the window's newest drop, and the host's read of the Mac clipboard
+/// with Cancel. The bar
 /// material, never glass, and never over the picture: the window's fit counts its height.
 struct StatusBar: View {
     static let height: CGFloat = 28
@@ -30,6 +31,7 @@ struct StatusBar: View {
                     separator: " · "))
             Spacer(minLength: 0)
             PortsNoticeBar(session: model)
+            WindowTransferStatus(model: model)
             ClipboardReadView(
                 activity: model.clipboardActivity, host: model.host, cancel: model.cancelClipboardServing,
                 dismissed: $model.dismissedClipboardRun)

@@ -59,7 +59,7 @@ extension TransferProgress {
 
 /// Whether `batch` reaches an end within `eventually`'s bound.
 func ends(_ batch: TransferBatch) async -> Bool {
-    await eventually { ![.queued, .running].contains(batch.progress.counts.state) }
+    await eventually { !batch.progress.counts.state.isPending }
 }
 
 /// A connection the test can cut, as a lost link does: `incoming` fails as the shared

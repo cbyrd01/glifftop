@@ -2,7 +2,7 @@ import GliffInput
 import SwiftUI
 
 /// The Connection menu: Disconnect (⇧⌘D), Reconnect (⇧⌘R: Reconnect Now, or Try Again), Connection
-/// Info (⌘I), Show Ports (⌥⌘P, `PortsCommands`), Edit Machine… (⌘E, the session's machine once
+/// Info (⌘I), Show Ports (⌥⌘P, `PortsCommands`), Show Files (⌥⌘F, `FilesCommands`), Edit Machine… (⌘E, the session's machine once
 /// it has one) and Show All Monitors (no shortcut: any ⌘ chord is a Super bind over the
 /// picture); and in File, New Tab
 /// (⌘T, disabled while the window shows one of its model's sheets), New Window (⌘N), New
@@ -27,6 +27,7 @@ struct ConnectionCommands: Commands {
                 .keyboardShortcut("i")
                 .disabled(model?.hasPicture != true)
             PortsCommands(model: model)
+            FilesCommands(model: model)
             Button("Edit Machine…") { model?.editMachine() }
                 .keyboardShortcut("e")
                 .disabled(model?.isActive != true || model?.machine == nil)

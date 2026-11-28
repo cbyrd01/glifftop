@@ -77,6 +77,17 @@
             #expect(store.load().isEmpty)
         }
 
+        /// A Mac without room for the items fails as this Mac's, before any byte moves.
+        @Test func aFullMacFailsAsThisMacs() async throws {
+            defer { destination.remove() }
+            let file = try source.file("huge.img")
+            let handle = try FileHandle(forWritingTo: file)
+            try handle.truncate(atOffset: 1 << 50)
+            try handle.close()
+            await #expect(throws: FilesError.local(.noSpace)) { try await download(["huge.img"]) }
+            #expect(landed.isEmpty)
+        }
+
         @Test func aTreeDownloadsWithItsModes() async throws {
             defer { destination.remove() }
             try source.file("photos/a.jpg", "a")

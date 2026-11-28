@@ -120,4 +120,31 @@ final class MemoryLedgerStore: LedgerStore {
         #expect(await ledger.localLeftovers().isEmpty)
         #expect(store.load().isEmpty)
     }
+
+    /// A temporary removed now goes with what it holds and is forgotten; one that can't be
+    /// removed is kept for the next launch.
+    @Test func aLocalTemporaryIsForgottenOnlyOnceGone() async throws {
+        let folder = try TemporaryFolder()
+        defer { folder.remove() }
+        let tree = folder.url.appending(path: "drop")
+        try FileManager.default.createDirectory(at: tree, withIntermediateDirectories: false)
+        try Data("x".utf8).write(to: tree.appending(path: "a.jpg"))
+        let locked = folder.url.appending(path: "locked")
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: false)
+        let inside = locked.appending(path: "stuck")
+        try FileManager.default.createDirectory(at: inside, withIntermediateDirectories: false)
+        try Data("x".utf8).write(to: inside.appending(path: "b.jpg"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: inside.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: inside.path)
+        }
+        let store = MemoryLedgerStore()
+        let ledger = TemporaryLedger(store: store)
+        for url in [tree, locked] { try await ledger.record(.local(path: url.path(percentEncoded: false))) }
+
+        await ledger.removeLocal(tree)
+        await ledger.removeLocal(locked)
+        #expect(!FileManager.default.fileExists(atPath: tree.path(percentEncoded: false)))
+        #expect(store.load() == [.local(path: locked.path(percentEncoded: false))])
+    }
 }

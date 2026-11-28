@@ -40,6 +40,7 @@ public struct Upload: Sendable {
         let settings = try await TransferSettings.read(on: session, chunk: \.writeChunk)
         var remembered: ClashChoice?
         for (top, contents) in plan.topLevel {
+            progress.startTopLevel(top.path.last)
             try await upload(
                 top, contents: contents, into: plan.destination, settings: settings, remembered: &remembered)
             progress.finishTopLevel()

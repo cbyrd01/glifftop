@@ -28,10 +28,13 @@ public struct Download: Sendable {
     }
 
     public func run(_ plan: DownloadPlan) async throws(FilesError) {
-        if let free = LocalFiles.freeSpace(at: plan.destination), free < plan.totalBytes { throw .noSpace }
+        if let free = LocalFiles.freeSpace(at: plan.destination), free < plan.totalBytes {
+            throw .local(.noSpace)
+        }
         let settings = try await TransferSettings.read(on: session, chunk: \.readChunk)
         for (top, contents) in plan.topLevel {
             guard !Task.isCancelled else { throw .cancelled }
+            progress.startTopLevel(top.path.last)
             try await download(top, contents: contents, into: plan.destination, settings: settings)
             progress.finishTopLevel()
         }
@@ -59,21 +62,14 @@ public struct Download: Sendable {
                 copied = try await copy(top, into: file, at: temporary, block: settings.block)
             }
             guard copied else {
-                await remove(entry, temporary: temporary)
+                await ledger.removeLocal(temporary)
                 return
             }
             try await moveIn(temporary, as: name, isFolder: top.isFolder)
         } catch {
-            if made { await remove(entry, temporary: temporary) } else { await ledger.forget(entry) }
+            if made { await ledger.removeLocal(temporary) } else { await ledger.forget(entry) }
             throw error
         }
-        await ledger.forget(entry)
-    }
-
-    /// Removes a temporary with what it holds and forgets it; one that can't be removed stays
-    /// in the ledger, for the next launch.
-    private func remove(_ entry: LedgerEntry, temporary: URL) async {
-        guard (try? FileManager.default.removeItem(at: temporary)) != nil else { return }
         await ledger.forget(entry)
     }
 

@@ -36,6 +36,9 @@ public struct RemotePath: Hashable, Sendable {
     /// The last component; nil for `/`.
     public var name: RemoteName? { components.last }
 
+    /// The last component as shown, `/` for `/`.
+    public var shownName: String { name?.shown ?? "/" }
+
     /// The folder holding this path; `/` for `/`.
     public var parent: RemotePath { RemotePath(components: components.dropLast()) }
 

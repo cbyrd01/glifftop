@@ -133,10 +133,26 @@ import Testing
                 channels: .testing(files: PeerTransport { UploadPeer().connection }, home: "/"),
                 ledger: TemporaryLedger(store: MemoryLedgerStore()), activity: RecordingActivity())
         }
-        let omarchy = await registry.files(for: try SSHTarget("omarchy"))
-        #expect(await registry.files(for: try SSHTarget("omarchy")) === omarchy)
-        #expect(await registry.files(for: try SSHTarget("other")) !== omarchy)
+        // Synchronous, for the app's main actor.
+        let omarchy = registry.files(for: try SSHTarget("omarchy"))
+        #expect(registry.files(for: try SSHTarget("omarchy")) === omarchy)
+        #expect(registry.files(for: try SSHTarget("other")) !== omarchy)
         #expect(omarchy.host == "omarchy")
+    }
+
+    /// A host's files made while a window to it streams start narrow.
+    @Test func theRegistrySetsEachHostsStreaming() throws {
+        let registry = FilesRegistry { target in
+            HostFiles.testing(files: PeerTransport { UploadPeer().connection })
+        }
+        registry.setStreaming(hosts: ["omarchy"])
+        let omarchy = registry.files(for: try SSHTarget("omarchy"))
+        let other = registry.files(for: try SSHTarget("other"))
+        #expect(omarchy.pipeline.window == Pipeline.streamingWindow)
+        #expect(other.pipeline.window == Pipeline.fullWindow)
+        registry.setStreaming(hosts: ["other"])
+        #expect(omarchy.pipeline.window == Pipeline.fullWindow)
+        #expect(other.pipeline.window == Pipeline.streamingWindow)
     }
 
     @Test func cancelStopsTheRunningBatch() async throws {

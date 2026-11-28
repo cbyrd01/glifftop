@@ -50,9 +50,9 @@ The sftp client: a session over any byte stream.
   and forgotten once renamed in or removed, so leftovers are removed by exact name, never by a
   pattern, and only a batch's top-level temporaries are recorded. This Mac's leftovers are
   what was recorded before this launch (a running batch's are its own); a host's are all its
-  entries outside a running try, as its batches run one at a time. A local one whose folder is missing,
-  on a volume not mounted now, is kept for a later launch. A name that can't be
-  recorded isn't made. `FileLedgerStore` keeps it as a JSON file written atomically before a
+  entries outside a running try, as its batches run one at a time. A local one whose folder is
+  missing, on a volume not mounted now, is kept for a later launch; `removeLocal` removes one
+  now and forgets it only once gone. A name that can't be recorded isn't made. `FileLedgerStore` keeps it as a JSON file written atomically before a
   name is made (it survives a quit or crash, not a power loss), skipping an entry it can't
   read.
 - `TransferPlan` (`UploadPlan`, `DownloadPlan`): what a batch copies, found before any byte
@@ -92,10 +92,16 @@ The sftp client: a session over any byte stream.
   rest.
 - `TransferProgress`: a batch's state (queued, running, finished, failed, cancelled) and its
   try's counts (items and bytes done of total, top-level items done, files skipped as special
-  at open, items renamed inside a download's folder) and rate since the try began, polled.
-- `HostFiles`, one per host (`FilesRegistry`, by the host as typed): the host's one sftp
-  channel (`FilesChannels`: a `.subsystem("sftp")` channel on the shared connection), which
-  serves browsing and transfers.
+  at open, items renamed inside a download's folder, the folder it copies into and the
+  top-level item it is on) and rate since the try began, polled.
+- `TransferLine`: a batch's one line and its button, as the app shows it: "Copying 3 items to
+  Downloads on omarchy · 412 MB of 1.2 GB" (Cancel), "3 items copied to Downloads on omarchy"
+  (Show in Files), `Couldn't copy "report.pdf": permission denied on omarchy` (Try Again),
+  or a failure that isn't one item's in its own sentence.
+- `HostFiles`, one per host (`FilesRegistry`, by the host as typed, whose lookups don't
+  wait, and which narrows the hosts a session window streams from, `setStreaming(hosts:)`): the
+  host's one sftp channel (`FilesChannels`: a `.subsystem("sftp")` channel on the shared
+  connection), which serves browsing and transfers.
   - Its users are the Files window while open and each queued or running batch. It opens at
     the first user's first request and closes when the last leaves.
   - Callers waiting for it share one opening. A cancelled caller stops waiting at once; the
@@ -108,7 +114,8 @@ The sftp client: a session over any byte stream.
     holds; anything else gets REMOVE, so no link is followed.
   - Its pipeline narrows to 8 while a session window to the host streams.
 - The queue (`HostFiles+Queue`, `TransferBatch`): one batch at a time, in order, browsing
-  between its requests.
+  between its requests. A drop's batch (`uploadToDownloads`) goes to the host's Downloads,
+  read as the session opened, keeping both names.
   - Each try first removes the host's leftovers, then starts over the top-level items not
     finished. Dismiss removes them when connected with no try running.
   - Try Again takes the window that tries again: its asker, and, for an upload that asks about
