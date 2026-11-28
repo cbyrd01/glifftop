@@ -43,15 +43,30 @@ extension MachineList {
         return macros
     }
 
-    /// Always Run: stores `approval` on machine `machineID`'s macro `macroID`, if its script is
-    /// still `script` byte for byte (else it changed since the question, and nothing is kept)
-    /// and can run.
-    public mutating func approve(macroID: UUID, script: String, of machineID: UUID, approval: Data) {
+    /// Always Run: seals machine `machineID`'s macro for this Mac, from the machine as stored,
+    /// only while it is still what the question showed: `shown`'s script byte for byte, its
+    /// moment, and `destination`. Else it changed since the question, and nothing is kept; nor
+    /// is anything when the script can't run or there is no key.
+    public mutating func approve(
+        _ shown: Macro, destination: String, of machineID: UUID, sealer: some MacroSealer
+    ) {
         guard var machine = machines.first(where: { $0.id == machineID }),
-            let index = machine.macros.firstIndex(where: { $0.id == macroID }),
-            machine.macros[index].hasScript(script), machine.macros[index].canRun
+            machine.destination == Self.trimmed(destination),
+            let index = machine.macros.firstIndex(where: { $0.id == shown.id }),
+            machine.macros[index].hasScript(shown.script), machine.macros[index].moment == shown.moment,
+            let approval = MacroApproval.approval(
+                for: machine.macros[index], machineID: machine.id, destination: machine.destination,
+                sealer: sealer)
         else { return }
         machine.macros[index].approval = approval
         save(machine)
+    }
+}
+
+extension Machine {
+    /// Whether `macro`'s stored approval is this Mac's for this machine, its destination, the
+    /// macro's moment and its script.
+    public func isApproved(_ macro: Macro, sealer: some MacroSealer) -> Bool {
+        MacroApproval.isApproved(macro, machineID: id, destination: destination, sealer: sealer)
     }
 }

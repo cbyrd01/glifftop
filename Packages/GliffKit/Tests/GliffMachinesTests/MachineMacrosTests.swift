@@ -101,17 +101,75 @@ import Testing
         #expect(saved?.last?.approval == nil)
     }
 
-    @Test func approvingStoresOneMacrosApproval() {
+    /// The message as its own MAC: an approval made for one machine checks for no other.
+    private struct EchoSealer: MacroSealer {
+        var canRemember: Bool { true }
+        func seal(_ message: [UInt8]) -> Data? { Data(message) }
+    }
+
+    private struct NoKey: MacroSealer {
+        var canRemember: Bool { false }
+        func seal(_ message: [UInt8]) -> Data? { nil }
+    }
+
+    @Test func approvingStoresOneMacrosApproval() throws {
         var list = MachineList(data: nil)
         var machine = list.connected("omarchy", options: MachineOptions(), at: day)
         let macro = Macro(name: "Layout", moment: .ready, script: "true\n")
         machine.macros = [macro]
         list.save(machine)
-        list.approve(macroID: macro.id, script: "true\n", of: machine.id, approval: Data([5]))
-        #expect(list.machines.first?.macros.first?.approval == Data([5]))
         // The text changed since the question: the answer isn't stored.
-        list.approve(macroID: macro.id, script: "false\n", of: machine.id, approval: Data([6]))
-        #expect(list.machines.first?.macros.first?.approval == Data([5]))
+        var stale = macro
+        stale.script = "false\n"
+        list.approve(stale, destination: "omarchy", of: machine.id, sealer: EchoSealer())
+        #expect(list.machines.first?.macros.first?.approval == nil)
+        list.approve(macro, destination: "omarchy", of: machine.id, sealer: EchoSealer())
+        let stored = try #require(list.machines.first)
+        #expect(stored.isApproved(stored.macros[0], sealer: EchoSealer()))
+    }
+
+    /// The approval is sealed from the machine as stored: the same macro on another machine,
+    /// or this one at another destination, isn't approved.
+    @Test func anApprovalNamesItsStoredMachine() throws {
+        var list = MachineList(data: nil)
+        var machine = list.connected("omarchy", options: MachineOptions(), at: day)
+        machine.macros = [Macro(name: "Layout", moment: .ready, script: "true\n")]
+        list.save(machine)
+        list.approve(machine.macros[0], destination: "omarchy", of: machine.id, sealer: EchoSealer())
+        let stored = try #require(list.machines.first)
+        var moved = stored
+        moved.destination = "person@192.0.2.10"
+        #expect(!moved.isApproved(stored.macros[0], sealer: EchoSealer()))
+        let other = list.connected("person@192.0.2.10", options: MachineOptions(), at: day)
+        #expect(!other.isApproved(stored.macros[0], sealer: EchoSealer()))
+    }
+
+    @Test func withNoKeyNothingIsStored() {
+        var list = MachineList(data: nil)
+        var machine = list.connected("omarchy", options: MachineOptions(), at: day)
+        machine.macros = [Macro(name: "Layout", moment: .ready, script: "true\n")]
+        list.save(machine)
+        list.approve(machine.macros[0], destination: "omarchy", of: machine.id, sealer: NoKey())
+        #expect(list.machines.first?.macros.first?.approval == nil)
+    }
+
+    /// The moment or the destination changed while the question was open: the answer was for
+    /// what was shown, so nothing is stored.
+    @Test func aChangedMomentOrDestinationIsNotApproved() {
+        var list = MachineList(data: nil)
+        var machine = list.connected("omarchy", options: MachineOptions(), at: day)
+        let shown = Macro(name: "Layout", moment: .manual, script: "true\n")
+        machine.macros = [shown]
+        list.save(machine)
+        var edited = machine
+        edited.macros[0].moment = .before
+        list.save(edited)
+        list.approve(shown, destination: "omarchy", of: machine.id, sealer: EchoSealer())
+        #expect(list.machines.first?.macros.first?.approval == nil)
+        list.approve(edited.macros[0], destination: "person@192.0.2.10", of: machine.id, sealer: EchoSealer())
+        #expect(list.machines.first?.macros.first?.approval == nil)
+        list.approve(edited.macros[0], destination: " omarchy ", of: machine.id, sealer: EchoSealer())
+        #expect(list.machines.first?.macros.first?.approval != nil)
     }
 
     /// Saving a machine onto another's destination replaces that machine but keeps its scripts,
@@ -233,7 +291,7 @@ import Testing
         let macro = Macro(name: "Layout", moment: .ready, script: "echo \u{202E}hi\n")
         machine.macros = [macro]
         list.save(machine)
-        list.approve(macroID: macro.id, script: macro.script, of: machine.id, approval: Data([5]))
+        list.approve(macro, destination: "omarchy", of: machine.id, sealer: EchoSealer())
         #expect(list.machines.first?.macros.first?.approval == nil)
     }
 

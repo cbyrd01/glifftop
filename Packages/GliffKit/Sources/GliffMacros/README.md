@@ -33,6 +33,16 @@ connection, before the session, once the screen exists, on demand and at Disconn
   (`MacroAccess`: `fresh`, `asker`, `opening`): it writes the text once and reads to the first
   trailer, the channel's end, the limit plus 5 s, 4 MiB or a cancel (`.stopped`), then closes
   the channel without waiting for the host's grace.
+- `MacroApproval`: Always Run's record, a MAC of a canonical message (a tag, then the machine's
+  id, its destination, the moment and the script's bytes, each length-prefixed) by a
+  `MacroSealer`, the app's HMAC-SHA256; compared in constant time. A script that can't run is
+  never approved, and with no key nothing is (`canRemember` is false).
+- `MacroApprovalKeyFile`: the sealer's key, 32 random bytes in a 0600 file in a 0700 folder,
+  written under a temporary name with `O_EXCL | O_NOFOLLOW` and linked into place, read with
+  `O_NOFOLLOW` and excluded from backups. A link, another's file, a wider mode or another size
+  isn't used and isn't replaced. `PrivateFiles` holds those file rules (`create` never takes a
+  name already held, `replace` renames over one), and `MacroFileError` says, by kind and with
+  no path, why a file can't be used.
 - `MacroToken`: a run's 32 hex digits from `SystemRandomNumberGenerator`; it never prints
   itself.
 - **Trust:** only the person's own scripts run, each approved once with its full text in front

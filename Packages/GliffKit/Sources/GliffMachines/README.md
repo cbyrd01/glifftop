@@ -24,9 +24,10 @@ JSON.
   dropped, as is a repeated id, and past 20 macros or 256 KiB of scripts the first that fit are
   kept; a save keeps them the same way. The machine sheet's save keeps each macro's stored
   approval, never the sheet's copy's, and only while its script and moment are unchanged; any
-  save that changes a machine's destination drops its approvals. Always Run (`approve`) stores
-  one only while the script is unchanged and can run. `validate(macros:)` is the sheet's check
-  of the limits.
+  save that changes a machine's destination drops its approvals. Always Run (`approve`) seals
+  one from the stored machine's id and destination, only while the script, the moment and the
+  destination are still those the question showed, the script can run and there is a key; `Machine.isApproved` checks one the same way. `validate(macros:)` is
+  the sheet's check of the limits.
 - `TabPlanning`: a new tab to a machine open elsewhere starts as a virtual screen, and a
   window's tabs are titled with their machine's name, numbered among the machine's tabs; a
   mirror's title names its monitor once known ("omarchy · DP-3"), numbered only from a
