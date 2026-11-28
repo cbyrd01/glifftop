@@ -256,6 +256,27 @@ This file wins over any skill, including a skill's "supersedes prior training" c
     minute, motion only, the pointer and focus put back); the clipboard handed over between
     two virtual screens; and a mirror of a virtual screen's output ending with it.
   - It writes numbers-only `live-*.txt` files. It is off in the gate.
+- **Link measurement** (a real host, as the live check): run `GLIFFTOP_LIVE_HOST=<ssh host>
+  GLIFFTOP_LIVE_LINK=<label> swift test --no-parallel --filter LiveLinkTests
+  --attachments-path DIR` in `Packages/GliffKit`; it takes about 5 minutes. The host needs
+  Ghostty and bash, as the focus checks do.
+  - One virtual screen at 1920×1080, pinged every 250 ms, through seven phases: still; a
+    terminal scrolling as fast as it can; that with a download on another ssh connection, then
+    with bursts of download; still again; scrolling again; and scrolling with a download on
+    another channel of the session's own connection, as a port forward's transfer.
+  - It writes `live-link-<label>.txt`: per phase, frames, Mbit/s, stream changes,
+    interruptions, frame sizes, ping and ack times, and a row per second.
+  - `GLIFFTOP_LIVE_LINK_SECONDS=N` makes every phase N seconds, for a quick run.
+  - `GLIFFTOP_LIVE_SERVER_LOG=<name>` has the gliff-server of each session on the live
+    check's screens (the link measurement's, the focus, capture and monitors checks') write its
+    debug log to `$XDG_RUNTIME_DIR/<name>.log` on the host, left there to read.
+  - To measure a slow link, shape this Mac's ssh traffic with the host first:
+    `scripts/shape-link.sh slow <ssh host>` (5 Mbit/s and 20 ms each way) or
+    `scripts/shape-link.sh loss <ssh host> [percent]` (that, and packets dropped), through pf
+    and dummynet, asking sudo; `scripts/shape-link.sh off` after. `off` flushes every dummynet
+    pipe, Network Link Conditioner's too.
+  - What it starts on the host carries the run's tag, and whatever of it is left at the end is
+    ended (a failure: the test ends its own).
 - **Loopback sign-in check** (no host needed): `GLIFFTOP_LIVE_SSHD=1 swift test --no-parallel
   --filter 'LiveSignInTests|LiveForwardTests'` in `Packages/GliffKit`.
   - It runs the system's sshd as you on a free 127.0.0.1 port, in a temporary directory with
@@ -326,6 +347,8 @@ GliffKit       Packages/GliffKit/, platform-neutral, one target per module
 - **A test host:** read-only checks are fine. Ask before installing, changing or deleting
   anything there. A live test may set the host's clipboard to a test string, and may make a
   directory under `$XDG_RUNTIME_DIR` and serve it on 127.0.0.1 for a minute; it removes both.
+  The link measurement opens terminals and downloads zeros from the host for a few minutes,
+  and ends them; a server log asked for stays under `$XDG_RUNTIME_DIR`.
 - **Pushing:** pushing a work branch and opening its PR is part of the workflow. Ask before
   any other push; never force-push.
 - **Third-party code needs the maintainer's OK.** Before installing, adding or first building

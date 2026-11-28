@@ -104,6 +104,11 @@ encode).
    ports without asking, though never a database or cache port, and stops each once it has
    been gone 10 s. A machine's **Ports forwarded when connected** (in its sheet, ⌘E) are
    forwarded each time it connects.
+
+   A forward shares the ssh connection with the picture, so on a slow link a large download
+   through one can hold the picture back by a second or more. On the host,
+   `net.ipv4.tcp_notsent_lowat = 131072` (in a file under `/etc/sysctl.d/`) brings that well
+   under a second; Linux leaves it unlimited unless set.
 7. **Connection ▸ Show All Monitors**, while a window streams, opens the host's other
    monitors: **Show as Tabs** as tabs of that window, **Show as Windows** each in a window of
    its own, behind it. Neither moves the host's pointer or focus. With **Place Windows in the

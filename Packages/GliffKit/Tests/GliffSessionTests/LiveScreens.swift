@@ -28,6 +28,8 @@
         struct Screen {
             let screen: LiveFocusScreen
             let monitor: LiveHyprland.Monitor
+            /// The shared connections the screen's session runs on.
+            let connections: HostConnections
         }
 
         /// How long, in milliseconds, a burst of switches took to be written from `start`, and the
@@ -76,7 +78,7 @@
                         try LiveHyprland.monitors().first {
                             !monitorsBefore.contains($0.name) && !taken.contains($0.name)
                         })
-                    screens.append(Screen(screen: screen, monitor: monitor))
+                    screens.append(Screen(screen: screen, monitor: monitor, connections: connections))
                 }
                 if terminals {
                     for screen in screens {

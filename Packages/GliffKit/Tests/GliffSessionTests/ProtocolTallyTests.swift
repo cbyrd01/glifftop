@@ -51,8 +51,10 @@ import Testing
         #expect(tally.recent.isEmpty)
     }
 
-    /// No payload, no field values: an event is its direction, type, size and time.
+    /// No payload, no field values: an event is its direction, type, size and time, and a Ping's
+    /// `t` (the client's own clock, which its Pong echoes).
     @Test func theObserverNeverSeesAPayload() {
-        #expect(Mirror(reflecting: event(.sent, "Key")).children.count == 4)
+        let fields = Mirror(reflecting: event(.sent, "Key")).children.map(\.label)
+        #expect(fields == ["direction", "type", "bytes", "time", "t"])
     }
 }
