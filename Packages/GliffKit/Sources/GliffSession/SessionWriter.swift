@@ -9,6 +9,8 @@ struct SessionWriter: Sendable {
     private struct Outgoing: Sendable {
         let bytes: [UInt8]
         let type: String
+        /// A Ping's `t`.
+        let t: UInt64?
     }
 
     private let queue = FrameQueue<Outgoing>()
@@ -29,17 +31,19 @@ struct SessionWriter: Sendable {
                     return
                 }
                 observer?.observed(
-                    ProtocolEvent(direction: .sent, type: frame.type, bytes: frame.bytes.count, time: .now))
+                    ProtocolEvent(
+                        direction: .sent, type: frame.type, bytes: frame.bytes.count, time: .now, t: frame.t))
             }
         }
     }
 
-    func send(_ bytes: [UInt8], type: String) {
-        queue.push(Outgoing(bytes: bytes, type: type), bulk: false)
+    /// `t` is a Ping's, for the observer.
+    func send(_ bytes: [UInt8], type: String, t: UInt64? = nil) {
+        queue.push(Outgoing(bytes: bytes, type: type, t: t), bulk: false)
     }
 
     func sendBulk(_ bytes: [UInt8], type: String) {
-        queue.push(Outgoing(bytes: bytes, type: type), bulk: true)
+        queue.push(Outgoing(bytes: bytes, type: type, t: nil), bulk: true)
     }
 
     /// Takes no more frames, drops the bulk ones still queued, and waits up to `limit` for the

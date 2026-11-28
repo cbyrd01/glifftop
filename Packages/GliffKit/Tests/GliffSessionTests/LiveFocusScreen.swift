@@ -19,6 +19,8 @@
         private let info = Mutex<StreamInfo?>(nil)
         private let rates = Mutex<[Double]>([])
         private let ended = Mutex<SessionEnd?>(nil)
+        /// When the session said its link was interrupted.
+        let interruptions = Mutex<[ContinuousClock.Instant]>([])
         private let input: Mutex<InputController>
         /// The host's reports as the app's capture reads them.
         private let follower: Mutex<HostPointerFollower>
@@ -41,7 +43,8 @@
             let command = SSHCommand(target: target, serverArguments: screen.serverArguments)
             session = Session(
                 transport: ChannelTransport(
-                    connections: connections, target: target, command: command.remoteCommand),
+                    connections: connections, target: target,
+                    command: LiveServerLog.wrapped(command.remoteCommand)),
                 configuration: SessionConfiguration(
                     maxWidth: largest.width, maxHeight: largest.height,
                     keymap: XKBKeymap.text(for: XKBLayout(layout: "us"))),
@@ -56,6 +59,7 @@
                         case .streaming(let streaming): self.info.withLock { $0 = streaming }
                         case .stats(let stats): self.rates.withLock { $0.append(stats.framesPerSecond) }
                         case .ended(let end): self.ended.withLock { $0 = end }
+                        case .interrupted(true): self.interruptions.withLock { $0.append(.now) }
                         default: break
                         }
                     }

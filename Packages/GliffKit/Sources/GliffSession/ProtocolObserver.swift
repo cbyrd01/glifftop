@@ -14,9 +14,13 @@ public struct ProtocolEvent: Equatable, Sendable {
     /// The whole frame: header, body and payload.
     public var bytes: Int
     public var time: ContinuousClock.Instant
+    /// A Ping's `t`, or that of the Ping a Pong answers; nil for any other message.
+    public var t: UInt64?
 
-    public init(direction: Direction, type: String, bytes: Int, time: ContinuousClock.Instant) {
-        (self.direction, self.type, self.bytes, self.time) = (direction, type, bytes, time)
+    public init(
+        direction: Direction, type: String, bytes: Int, time: ContinuousClock.Instant, t: UInt64? = nil
+    ) {
+        (self.direction, self.type, self.bytes, self.time, self.t) = (direction, type, bytes, time, t)
     }
 }
 
