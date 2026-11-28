@@ -137,7 +137,7 @@ You need Xcode 27.2 and its Metal Toolchain (`xcodebuild -downloadComponent Meta
 or Xcode ▸ Settings ▸ Components). Then open `Glifftop.xcodeproj` and run, or:
 
 ```sh
-make run    # builds into .build/xcode, then opens the app
+make run    # builds into .build/xcode, then opens the app (quit Glifftop first)
 ```
 
 `make` alone lists the other targets.
