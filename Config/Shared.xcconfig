@@ -19,10 +19,14 @@ SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY = YES
 SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES
 SWIFT_UPCOMING_FEATURE_INTERNAL_IMPORTS_BY_DEFAULT = YES
 
-// Resolves to NO in Debug: Xcode 27 turns it off when ENABLE_PREVIEWS/ENABLE_DEBUG_DYLIB are
-// on, so SwiftUI Previews can inject code. Release builds are hardened.
+// Resolves to NO in Debug: Xcode 27 turns it off for an ad-hoc signed Debug build, with
+// ENABLE_PREVIEWS on or off. Release builds are hardened.
 ENABLE_HARDENED_RUNTIME = YES
 // No sandbox: the app spawns /usr/bin/ssh.
 ENABLE_APP_SANDBOX = NO
+// The ssh the app spawns counts as the app's own traffic, so a host on the local network
+// needs the person's consent: this is the text of macOS's alert.
+INFOPLIST_KEY_NSLocalNetworkUsageDescription = Glifftop connects over ssh to the machines you choose, which may be on your local network.
+
 // Ad-hoc signing for local builds.
 CODE_SIGN_IDENTITY = -

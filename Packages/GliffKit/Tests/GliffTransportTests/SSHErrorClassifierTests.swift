@@ -52,7 +52,12 @@ import Testing
             failure: .unreachable),
         Case(
             stderr: "ssh: connect to host omarchy port 22: No route to host\n", status: 255,
-            failure: .unreachable),
+            failure: .noRoute),
+        // A jump host's connect, not this Mac's: no hint about this Mac's Local Network setting.
+        Case(
+            stderr:
+                "channel 0: open failed: connect failed: No route to host\r\nstdio forwarding failed\r\nConnection closed by UNKNOWN port 65535\r\n",
+            status: 255, failure: .unreachable),
         Case(
             stderr: "ssh: connect to host omarchy port 22: Network is unreachable\n", status: 255,
             failure: .unreachable),
@@ -225,7 +230,7 @@ import Testing
     @Test func everyFailureHasAMessage() {
         let all: [ConnectFailure] = [
             .unknownHostKey, .changedHostKey(), .permissionDenied, .agentRefused, .hostNotFound,
-            .connectionRefused, .unreachable, .serverNotInstalled, .hostKeyDenied, .signInCancelled,
+            .connectionRefused, .unreachable, .noRoute, .serverNotInstalled, .hostKeyDenied, .signInCancelled,
             .tooManyQuestions, .hostKeyUnchecked, .unknownQuestion,
             .changedHostKey(fingerprint: "SHA256:abc", knownHostsName: "omarchy"),
         ]
@@ -235,5 +240,7 @@ import Testing
         // Plain text: SwiftUI shows a String verbatim, so no Markdown or placeholders.
         for failure in all { #expect(!failure.message.contains("`") && !failure.message.contains("<")) }
         #expect(!ConnectFailure.changedHostKey().message.contains("ssh-keygen"))
+        #expect(ConnectFailure.noRoute.message.contains("Local Network"))
+        #expect(!ConnectFailure.unreachable.message.contains("Local Network"))
     }
 }
