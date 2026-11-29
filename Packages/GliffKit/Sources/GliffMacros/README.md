@@ -59,6 +59,25 @@ connection, before the session, once the screen exists, on demand and at Disconn
   and `flush()` wait for the changes before them, and a failure is logged by kind.
 - `MacroToken`: a run's 32 hex digits from `SystemRandomNumberGenerator`; it never prints
   itself.
+- `MacroPlan`: which macros a moment runs: the list's enabled ones of that moment whose script
+  can run, in list order; a "first connect only" `before` or `ready` one once per connection;
+  with automatic runs off, only `manual` ones; of macros sharing an id, the first.
+- `MacroSession` (`MacroEvent`, `MacroAction`): one window's rules as a value, fed events with
+  the time and the stored list, returning what to do. It asks only at a person's connect (Try
+  Again included) and at Run Macro, before the host is reached; elsewhere an unapproved macro is
+  logged "Not run: not approved". Answers hold for the connection, for that text and moment.
+  A try or a Screen switch stays in the connection; a switch runs no `disconnect` macros.
+  Disconnect, closing and quitting cancel the window's other runs and run the `disconnect`
+  macros only when the session reached HelloAck and isn't interrupted, reconnecting or ended,
+  then end the departing session when they finish or at 5 s. "Stop the session if this fails"
+  holds only at a person's connect. A `before` run that couldn't sign in ends the start with
+  that failure. `ready` and `disconnect` runs never open a connection. A HelloAck that comes
+  after the window moved on is ignored. Run Macro takes any moment's enabled macro not already
+  running (a cancelled run counts until it reports) and runs it as `manual`, a `disconnect` one
+  with 30 s; its answer holds for Run Macro only. A "first connect only" macro counts once it
+  started, even if stopped.
+- `MacroSequence`: a batch's runs one at a time, in order; a failure doesn't stop the next, and
+  after a cancel the rest are "Stopped" without starting.
 - **Trust:** only the person's own scripts run, each approved once with its full text in front
   of them. A script travels on the channel's stdin, never on a command line. No script, name,
   output byte, exported value, destination, path, token or key ever reaches `os.Logger`, an

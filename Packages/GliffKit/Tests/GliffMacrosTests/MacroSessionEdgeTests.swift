@@ -1,0 +1,134 @@
+import Foundation
+import GliffTransport
+import Testing
+
+@testable import GliffMacros
+
+/// `MacroSession` at its edges: late events, a sign-in that fails, a context that can't be made,
+/// repeated ids and a second end.
+@Suite struct MacroSessionEdgeTests {
+    var fixture = MacroSessionFixture()
+
+    @Test mutating func aHelloAckAfterTheEndDoesNothing() {
+        let list = [fixture.macro("Layout", .ready)]
+        _ = fixture.finish(fixture.connect(.person, list))
+        #expect(fixture.handle(.end(list: list)).endsDeparting == [nil])
+        #expect(fixture.reach(list).isEmpty)
+        #expect(fixture.handle(.runMacro(id: list[0].id, list: list)).isEmpty)
+        #expect(fixture.handle(.end(list: [fixture.macro("Bye", .disconnect)])).batches.isEmpty)
+    }
+
+    @Test mutating func aHelloAckAfterALostLinkDoesNothing() {
+        let list = [fixture.macro("Layout", .ready)]
+        _ = fixture.finish(fixture.connect(.person, list))
+        _ = fixture.handle(.linkLost)
+        #expect(fixture.reach(list).isEmpty)
+    }
+
+    @Test mutating func runMacrosRunDoesntApproveTheDisconnectMoment() {
+        let bye = fixture.macro("Bye", .disconnect, approved: false)
+        #expect(fixture.connect(.person, [bye]).asked == ["Bye"])
+        #expect(fixture.handle(.answered(id: bye.id, .dontRun)).startsSession)
+        _ = fixture.reach([bye])
+        #expect(fixture.handle(.runMacro(id: bye.id, list: [bye])).asked == ["Bye"])
+        _ = fixture.finish(fixture.handle(.answered(id: bye.id, .run)))
+        let ending = fixture.handle(.end(list: [bye]))
+        #expect(ending.batches.isEmpty)
+        #expect(ending.logged["Bye"] == .notApproved)
+    }
+
+    @Test mutating func runMacrosRunDoesntApproveTheReadyMoment() {
+        let layout = fixture.macro("Layout", .ready, approved: false)
+        _ = fixture.connect(.person, [layout])
+        _ = fixture.handle(.answered(id: layout.id, .dontRun))
+        _ = fixture.reach([layout])
+        _ = fixture.handle(.runMacro(id: layout.id, list: [layout]))
+        let manual = fixture.handle(.answered(id: layout.id, .run))
+        #expect(manual.ran == ["Layout"])
+        _ = fixture.finish(manual)
+        _ = fixture.connect(.screenSwitch, [layout])
+        #expect(fixture.reach([layout]).ran.isEmpty)
+        #expect(fixture.handle(.runMacro(id: layout.id, list: [layout])).ran == ["Layout"])
+    }
+
+    @Test(arguments: [false, true])
+    mutating func aBeforeRunThatCouldntSignInPassesItsFailureOn(stops: Bool) {
+        let list = [fixture.macro("Wake", .before, stops: stops), fixture.macro("Mount", .before)]
+        let requests = fixture.connect(.person, list).requests
+        let failure = TransportError.exited(status: 255, failure: .permissionDenied)
+        let run = MacroRun(result: .notStarted(.noConnection), duration: .zero, channelError: failure)
+        let actions = fixture.handle(.finished(runID: requests[0].runID, run))
+        #expect(actions.failsStart == [failure])
+        #expect(actions.cancelled.count == 1)
+        #expect(!actions.startsSession && !actions.stopsSession)
+        let rest = MacroRun(result: .stopped, duration: .zero)
+        #expect(fixture.handle(.finished(runID: requests[1].runID, rest)).count == 1)
+    }
+
+    @Test mutating func aFullConnectionIsNotASignInFailure() {
+        let list = [fixture.macro("Wake", .before)]
+        let request = fixture.connect(.person, list).requests[0]
+        let failure = TransportError.exited(status: 1, failure: .noRoomOnConnection)
+        let run = MacroRun(result: .notStarted(.connectionFull), duration: .zero, channelError: failure)
+        let actions = fixture.handle(.finished(runID: request.runID, run))
+        #expect(actions.failsStart.isEmpty && actions.startsSession)
+    }
+
+    @Test(arguments: [false, true])
+    mutating func aBeforeMacroWithABadMonitorNameIsLogged(stops: Bool) {
+        let list = [fixture.macro("Wake", .before, stops: stops)]
+        let actions = fixture.handle(
+            .connect(.person, list: list, screen: .named("not a name!"), access: MacroAccess(fresh: true)))
+        #expect(actions.batches.isEmpty)
+        #expect(actions.logged["Wake"] == .badMonitorName)
+        #expect(actions.stopsSession == stops)
+        #expect(actions.startsSession == !stops)
+    }
+
+    @Test mutating func runMacroWaitsForACancelledRunToEnd() {
+        let layout = fixture.macro("Layout", .ready, runs: .firstConnect)
+        let ready = fixture.live([layout])
+        _ = fixture.connect(.screenSwitch, [layout])
+        _ = fixture.reach([layout])
+        #expect(fixture.handle(.runMacro(id: layout.id, list: [layout])).isEmpty)
+        _ = fixture.finish(ready, with: .stopped)
+        #expect(fixture.handle(.runMacro(id: layout.id, list: [layout])).ran == ["Layout"])
+    }
+
+    @Test mutating func aFirstConnectMacroThatNeverStartedRunsAtTheNextTry() {
+        let layout = fixture.macro("Layout", .ready, runs: .firstConnect)
+        _ = fixture.finish(fixture.live([layout]), with: .notStarted(.noConnection))
+        _ = fixture.connect(.reconnectTry, [layout])
+        #expect(fixture.reach([layout]).ran == ["Layout"])
+    }
+
+    @Test mutating func aFirstConnectMacroThatRanDoesntRunAgain() {
+        let layout = fixture.macro("Layout", .ready, runs: .firstConnect)
+        _ = fixture.finish(fixture.live([layout]), with: .exited(1))
+        _ = fixture.connect(.reconnectTry, [layout])
+        #expect(fixture.reach([layout]).ran.isEmpty)
+    }
+
+    @Test mutating func repeatedIDsAreAskedAboutOnce() {
+        let first = fixture.macro("Wake", .before, approved: false)
+        var second = first
+        second.name = "Wake again"
+        #expect(fixture.connect(.person, [first, second]).asked == ["Wake"])
+        #expect(fixture.handle(.answered(id: first.id, .run)).ran == ["Wake"])
+    }
+
+    @Test mutating func aSecondEndLeavesTheDepartingBatchAlone() {
+        let list = [fixture.macro("Bye", .disconnect)]
+        _ = fixture.live(list)
+        let ending = fixture.handle(.end(list: list))
+        #expect(ending.ran == ["Bye"])
+        #expect(fixture.handle(.end(list: list), after: 1).endsDeparting.isEmpty)
+        #expect(fixture.finish(ending).endsDeparting == [ending.batches[0].id])
+    }
+}
+
+extension [MacroAction] {
+    var failsStart: [TransportError] {
+        compactMap { if case .failStart(let error) = $0 { error } else { nil } }
+    }
+}

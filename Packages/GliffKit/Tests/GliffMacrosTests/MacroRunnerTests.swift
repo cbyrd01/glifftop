@@ -179,7 +179,7 @@ struct MacroRunnerTests {
             .exited(0), .exited(3), .timedOut(seconds: 10), .outputTooLarge, .notReceived, .noHead,
             .endedWhileRunning, .notStarted(.noConnection), .notStarted(.connectionFull),
             .notStarted(.refused), .notStarted(.ranSomethingElse), .notStarted(.cannotRun), .stopped,
-            .notApproved, .badOutputName,
+            .notApproved, .badOutputName, .badMonitorName,
         ]
         for result in all { #expect(!result.words.isEmpty) }
         #expect(MacroResult.exited(3).words == "exit 3")

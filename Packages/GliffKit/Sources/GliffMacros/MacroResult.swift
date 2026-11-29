@@ -36,6 +36,8 @@ public enum MacroResult: Equatable, Sendable {
     case notApproved
     /// The host named the screen in a way Glifftop doesn't pass on.
     case badOutputName
+    /// The chosen monitor's name isn't one Get Screens could offer.
+    case badMonitorName
 
     public var words: String {
         switch self {
@@ -50,6 +52,7 @@ public enum MacroResult: Equatable, Sendable {
         case .stopped: "Stopped"
         case .notApproved: "Not run: not approved"
         case .badOutputName: "The host named the screen in a way Glifftop doesn't pass on"
+        case .badMonitorName: "The chosen monitor's name isn't one Glifftop passes on"
         }
     }
 
