@@ -4,7 +4,7 @@ import GliffTransport
 @testable import GliffMacros
 
 /// A window's `MacroSession` for one machine, with helpers to read what it returns.
-struct MacroSessionFixture {
+struct MacroSessionFixture: Sendable {
     let machineID = UUID()
     let destination = "person@omarchy"
     let sealer = MacroApprovalTests.TestSealer(key: Array("this Mac".utf8))

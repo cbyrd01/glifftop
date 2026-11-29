@@ -88,7 +88,10 @@ let package = Package(
             name: "GliffMacros", dependencies: ["GliffTransport"], exclude: ["README.md"],
             swiftSettings: strictSettings),
         .testTarget(
-            name: "GliffMacrosTests", dependencies: ["GliffMacros", "GliffTransport", "GliffTestSupport"],
+            name: "GliffMacrosTests",
+            dependencies: [
+                "GliffMacros", "GliffTransport", "GliffTestSupport", "GliffSession", "GliffVideo",
+            ],
             swiftSettings: strictSettings),
         .target(
             name: "GliffMachines",

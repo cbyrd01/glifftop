@@ -76,6 +76,11 @@ connection, before the session, once the screen exists, on demand and at Disconn
   running (a cancelled run counts until it reports) and runs it as `manual`, a `disconnect` one
   with 30 s; its answer holds for Run Macro only. A "first connect only" macro counts once it
   started, even if stopped.
+- `BeforeSessionTransport`: a session's transport with its `before` macros first: `connect()`
+  awaits `prepare`, then the inner transport, which is never connected after a cancel or a
+  throw; `macroFailed` ends the session `.connectFailed(.macroFailed)`, and a sign-in failure
+  thrown passes through as the session's own. `MacroAction.startResult` turns the action that
+  ends a `before` batch (`startSession`, `stopSession`, `failStart`) into what `prepare` does.
 - `MacroSequence`: a batch's runs one at a time, in order; a failure doesn't stop the next, and
   after a cancel the rest are "Stopped" without starting.
 - **Trust:** only the person's own scripts run, each approved once with its full text in front
