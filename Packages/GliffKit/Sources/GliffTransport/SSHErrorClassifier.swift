@@ -38,14 +38,17 @@ public enum SSHErrorClassifier {
             if has("Host key verification failed") { return .unknownHostKey }
             if has("agent refused operation") { return .agentRefused }
             if has("Permission denied") { return .permissionDenied }
-            if has("Could not resolve hostname") { return .hostNotFound }
+            if has("Could not resolve hostname") {
+                let local = ownUnresolvedName(stderr)?.lowercased().hasSuffix(".local") ?? false
+                return local ? .localNameNotFound : .hostNotFound
+            }
             // sshd closing the connection before its greeting: still starting, or too busy.
             // One that never greets within `ConnectTimeout` is a timeout, below.
             if has("Connection refused") || has("kex_exchange_identification") { return .connectionRefused }
-            // This Mac's own connect. A jump host's, in its "channel 0: open failed" line, is an
-            // unreachable host.
-            let ownConnect = stderr.split(whereSeparator: \.isNewline).contains {
-                $0.hasPrefix("ssh: connect to host ") && $0.hasSuffix("No route to host")
+            // This Mac's own connect, in its own words: ssh's, or macOS nc's as a ProxyCommand.
+            // A jump host's ("channel 0: open failed", or its nc's "connect to") is unreachable.
+            let ownConnect = stderr.split(whereSeparator: \.isNewline).contains { line in
+                ownConnectPrefixes.contains { line.hasPrefix($0) } && line.hasSuffix("No route to host")
             }
             if ownConnect { return .noRoute }
             if unreachablePhrases.contains(where: has) { return .unreachable }
@@ -59,6 +62,19 @@ public enum SSHErrorClassifier {
             exitStatus < 0
             ? "ssh was stopped by signal \(-exitStatus)" : "ssh exited with status \(exitStatus)"
         return .other(lastLine.map { displayable($0) } ?? fallback)
+    }
+
+    /// How this Mac's own connects start their lines: ssh's, and macOS nc's.
+    private static let ownConnectPrefixes = ["ssh: connect to host ", "nc: connectx to "]
+
+    /// The name in this Mac's ssh's "ssh: Could not resolve hostname NAME: …", without a final
+    /// dot; nil when it printed no such line.
+    private static func ownUnresolvedName(_ stderr: String) -> Substring? {
+        let prefix = "ssh: Could not resolve hostname "
+        guard let line = stderr.split(whereSeparator: \.isNewline).first(where: { $0.hasPrefix(prefix) })
+        else { return nil }
+        let name = line.dropFirst(prefix.count).prefix { $0 != ":" }
+        return name.hasSuffix(".") ? name.dropLast() : name
     }
 
     /// The changed key's fingerprint, from the line after "… sent by the remote host is". The
