@@ -195,7 +195,8 @@ The SwiftUI side of the app.
     dropped onto, after a Disconnect) has work opens that host's Files window
     with its Transfers list in front. The app doesn't quit after its last window closes while a
     transfer runs, and ⌘Q then asks first (`QuitConfirmation`); quitting cancels the batches,
-    gives them 5 s to clean up on their hosts, and removes the promise folders.
+    gives them 5 s to clean up on their hosts, and removes the promise folders, but a drag out's of
+    the last minute.
   - `FilesWindow`: "Files on omarchy", one per host by `FilesWindowRequest` (not restored),
     opened by Connection ▸ Show Files (⌥⌘F), the toolbar's Files button and Show in Files.
     - `FilesModel`, the window's: a user of the host's `HostFiles` while open, asking its
@@ -216,10 +217,17 @@ The SwiftUI side of the app.
       (into the folder shown), ask about each taken name (`NameClashSheet`: Replace, not for a
       folder; Keep Both; Stop; Apply to all); the folder is listed again once the batch ends.
       Download copies the selection to this Mac's Downloads, a taken name getting " 2".
-    - A row dragged out is a file promise (`NSItemProvider.registerFileRepresentation`): when
-      Finder asks, `AppFiles.dragOut` downloads it into a promise folder's `Finder` folder,
-      quarantined, with a `Progress` Finder shows and can cancel; the system copies it before
-      the completion returns, and the folder goes.
+    - A row dragged out is a file promise (`RemoteItemDrag`, a `Transferable` whose
+      `FileRepresentation` is a folder for a folder, and for a file its own kind by its name's
+      extension and data; a special file carries none): when it drops, `AppFiles.dragOut`
+      downloads it into a promise folder's `Finder` folder, quarantined, shown in Transfers,
+      and the system copies it from there; its copy carries no quarantine. One download per
+      drag, however often the system asks. The folder stays 5 minutes, since the copy's end
+      isn't told; at quit, one of the last minute is left for the next launch's ledger pass.
+      Once quitting, a drag refuses at once (it is `nonisolated`: the system asks for it
+      while terminating, with the main thread waiting). (SwiftUI's `itemProvider` with
+      `registerFileRepresentation` puts plain data on the drag pasteboard, which Finder
+      doesn't take as a file.)
     - Closing it while a transfer to the host runs asks "Stop the transfer to omarchy?"
       (`WindowCloseGuard`, which stands in as the window's delegate: Stop and Close cancels the
       host's batches and gives them 5 s, then closes; Cancel).
