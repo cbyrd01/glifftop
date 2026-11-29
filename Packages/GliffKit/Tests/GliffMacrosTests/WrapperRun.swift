@@ -60,6 +60,11 @@
         }
     }
 
+    /// A script line that starts `sleep 600` in a session of its own, in the background (macOS
+    /// has no `setsid` program).
+    let detachedSleep =
+        "perl -e 'use POSIX; POSIX::setsid(); exec @ARGV' sleep 600 >/dev/null 2>&1 </dev/null &"
+
     /// The pid a script wrote to `file`, once it has within 5 s.
     func writtenPid(_ file: URL) async -> pid_t? {
         await value(within: .seconds(5)) {

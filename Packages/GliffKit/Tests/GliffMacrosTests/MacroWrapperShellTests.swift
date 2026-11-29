@@ -113,6 +113,18 @@
             #expect(await run.end(within: .seconds(1)) != nil)
         }
 
+        /// A program a script starts detached as its last line outlives the run's end, whether or
+        /// not the Mac closes the channel at the trailer: the group's end waits for it to leave.
+        @Test(arguments: [false, true]) func aDetachedProgramStartedLastSurvives(closes: Bool) async throws {
+            let run = try await run("\(detachedSleep) echo $! >| \(SSHCommand.shellQuoted(pidFile.path))")
+            #expect(await run.trailer(within: .seconds(3)) == "exit 0")
+            if closes { await run.channel.close() }
+            let pid = try #require(await writtenPid(pidFile))
+            defer { kill(pid, SIGKILL) }
+            #expect(await within(.seconds(4) + Self.slack) { isGone(run.channel.pid) })
+            #expect(!isGone(pid))
+        }
+
         /// A script and its children end at the limit; ones that ignore TERM, 2 s later, by KILL.
         @Test(arguments: [false, true]) func aTimeoutEndsTheScriptAndItsChildren(trapsTerm: Bool) async throws
         {

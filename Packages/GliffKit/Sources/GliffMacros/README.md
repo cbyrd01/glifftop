@@ -20,8 +20,9 @@ connection, before the session, once the screen exists, on demand and at Disconn
   its errors give the editor's line numbers. A script that can't run builds nothing.
 - `MacroWrapper`: the host side, `sh -c '<wrapper>' glifftop-macro LEN LIMIT TOKEN`. It sends
   its stderr to stdout, runs the text only when all of it arrived, prints a start line and a
-  trailer, and ends the run's process group after the trailer, at the limit, or when the
-  channel's stdin closes. The Mac keeps stdin open while the script runs, reads to the first
+  trailer, and ends the run's process group 1 s after the trailer (a program the script started
+  detached has left it by then, and the Mac's close no longer counts), at the limit, or when
+  the channel's stdin closes first. The Mac keeps stdin open while the script runs, reads to the first
   trailer, then closes the channel.
 - `MacroOutput`: reads a run's bytes: output before the start line (a login banner) is kept,
   the first trailer ends the run, the newline the wrapper adds before it is dropped, a line

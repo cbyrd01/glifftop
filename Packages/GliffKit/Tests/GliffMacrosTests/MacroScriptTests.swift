@@ -30,8 +30,9 @@ import Testing
                 == "glifftop_run() { eval \"unset glifftop_script;$glifftop_script\"; }"
                 + " # Glifftop start macro, prelude 1")
         #expect(
-            lines[1] == "unset glifftop_text glifftop_token glifftop_limit glifftop_pid glifftop_status"
-                + " GLIFF_MOMENT GLIFF_RECONNECT GLIFF_SCREEN GLIFF_MONITOR GLIFF_OUTPUT GLIFF_HEADLESS")
+            lines[1] == "unset glifftop_text glifftop_token glifftop_limit glifftop_pid glifftop_watch"
+                + " glifftop_status GLIFF_MOMENT GLIFF_RECONNECT GLIFF_SCREEN GLIFF_MONITOR GLIFF_OUTPUT GLIFF_HEADLESS"
+        )
     }
 
     @Test func everyValueIsQuoted() throws {

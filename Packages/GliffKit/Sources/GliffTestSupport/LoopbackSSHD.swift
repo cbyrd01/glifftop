@@ -1,25 +1,25 @@
 #if os(macOS)
-    import Foundation
+    public import Foundation
 
     /// The system's sshd, run as this user on a free 127.0.0.1 port, in a directory of its own
     /// with its own host key, `authorized_keys`, `known_hosts` and `ssh_config`: a host to sign
     /// in to without touching the person's ssh files. Signing in is by key only; a user-run sshd
     /// has no PAM, so it can't check a password.
-    final class LoopbackSSHD: Sendable {
+    public final class LoopbackSSHD: Sendable {
         /// The `Host` the config names.
-        static let alias = "glifftop-loopback"
+        public static let alias = "glifftop-loopback"
         /// The encrypted key's passphrase.
-        static let passphrase = "spike-pass"
+        public static let passphrase = "spike-pass"
 
-        let directory: URL
-        let port: Int
+        public let directory: URL
+        public let port: Int
         private let process: Process
         /// Signalled as sshd exits: `waitUntilExit` hears of the exit only through the run loop
         /// of the thread that started it, which a concurrency thread doesn't run.
         private let exited = DispatchSemaphore(value: 0)
 
         /// Starts sshd with `banner` shown before sign-in, and waits until it listens.
-        init(banner: String? = nil) throws {
+        public init(banner: String? = nil) throws {
             let base = URL(filePath: NSTemporaryDirectory()).appending(
                 path: "gl-\(UUID().uuidString.prefix(8))")
             try FileManager.default.createDirectory(
@@ -70,7 +70,7 @@
 
         /// `ssh_config` for `alias`, signing in with `identity` (`id`, or the encrypted `id_enc`),
         /// with `extra` lines (each indented) at the end of its `Host` block.
-        func config(identity: String, extra: [String] = []) throws -> String {
+        public func config(identity: String, extra: [String] = []) throws -> String {
             let path = directory.appending(path: "ssh_config_\(identity)").path
             try Self.write(
                 """
@@ -94,33 +94,33 @@
             return path
         }
 
-        var knownHostsPath: String { directory.appending(path: "known_hosts").path }
-        var knownHosts: String { (try? String(contentsOfFile: knownHostsPath, encoding: .utf8)) ?? "" }
+        public var knownHostsPath: String { directory.appending(path: "known_hosts").path }
+        public var knownHosts: String { (try? String(contentsOfFile: knownHostsPath, encoding: .utf8)) ?? "" }
 
         /// The host key's public line, `ssh-ed25519 AAAA… loopback`.
-        var hostKey: String {
+        public var hostKey: String {
             (try? String(contentsOf: directory.appending(path: "host_key.pub"), encoding: .utf8))?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         }
 
         /// The host key's SHA256 fingerprint, as ssh prints it.
-        func hostFingerprint() throws -> String {
+        public func hostFingerprint() throws -> String {
             let output = try Self.run(
                 "/usr/bin/ssh-keygen", ["-l", "-f", directory.appending(path: "host_key.pub").path])
             return output.split(separator: " ").dropFirst().first.map(String.init) ?? ""
         }
 
         /// Makes this Mac know the host's key.
-        func trustHostKey() throws {
+        public func trustHostKey() throws {
             let key = hostKey.split(separator: " ").prefix(2).joined(separator: " ")
             try Self.write("[127.0.0.1]:\(port) \(key)\n", to: URL(filePath: knownHostsPath))
         }
 
-        var log: String {
+        public var log: String {
             (try? String(contentsOf: directory.appending(path: "sshd.log"), encoding: .utf8)) ?? ""
         }
 
-        func stop() {
+        public func stop() {
             process.terminate()
             exited.wait()
             try? FileManager.default.removeItem(at: directory)
@@ -146,7 +146,7 @@
         }
 
         /// A port the kernel just handed out on 127.0.0.1.
-        static func freePort() throws -> Int {
+        public static func freePort() throws -> Int {
             let held = try HeldPort()
             defer { held.close() }
             return held.port
@@ -155,11 +155,11 @@
 
     /// A listening TCP socket on `address` (numeric) at `port` (0: the kernel picks), without
     /// `SO_REUSEADDR` and an IPv6 one IPv6-only, as a Mac server might hold it; until `close`.
-    struct HeldPort {
-        let socket: Int32
-        let port: Int
+    public struct HeldPort: Sendable {
+        public let socket: Int32
+        public let port: Int
 
-        init(address: String = "127.0.0.1", port: Int = 0) throws {
+        public init(address: String = "127.0.0.1", port: Int = 0) throws {
             var hints = addrinfo()
             hints.ai_flags = AI_NUMERICHOST | AI_NUMERICSERV | AI_PASSIVE
             hints.ai_socktype = SOCK_STREAM
@@ -195,6 +195,6 @@
                     }))
         }
 
-        func close() { Darwin.close(socket) }
+        public func close() { Darwin.close(socket) }
     }
 #endif

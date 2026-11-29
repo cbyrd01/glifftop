@@ -1,5 +1,6 @@
 #if os(macOS)
     import Foundation
+    import GliffTestSupport
     import Testing
 
     @testable import GliffTransport

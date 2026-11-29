@@ -1,5 +1,6 @@
 #if os(macOS)
     import Foundation
+    import GliffTestSupport
     import Synchronization
     import Testing
 

@@ -18,6 +18,17 @@ import Testing
         #expect(Set(assigned) == Set(MacroWrapper.variables))
     }
 
+    /// Once the script ends, the wrapper outlives a cancel's TERM before it ends the watcher:
+    /// else that TERM could end the wrapper after the watcher, and no one would send the KILL.
+    @Test func theWrapperIgnoresTermBeforeEndingTheWatcher() throws {
+        let script = MacroWrapper.script
+        let wait = try #require(script.firstRange(of: "wait \"$glifftop_pid\""))
+        let after = script[wait.upperBound...]
+        let trap = try #require(after.firstRange(of: "trap \"\" TERM;"))
+        let kill = try #require(after.firstRange(of: "kill -KILL \"$glifftop_watch\""))
+        #expect(trap.lowerBound < kill.lowerBound)
+    }
+
     @Test func theWrapperSendsStderrToStdoutFirst() {
         #expect(MacroWrapper.script.hasPrefix("exec 2>&1;"))
     }
