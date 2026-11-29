@@ -9,8 +9,6 @@ nonisolated struct FilesRow: Identifiable, Hashable, Sendable {
     let entry: RemoteEntry
     let path: RemotePath
     let name: String
-    /// The content type a drag out promises.
-    let contentType: UTType
     /// The Kind column: Finder's word for a file's type, else the special kind's.
     let kindText: String
 
@@ -19,13 +17,12 @@ nonisolated struct FilesRow: Identifiable, Hashable, Sendable {
         self.path = path
         name = entry.name.shown
         let kind = entry.shownKind
-        contentType =
-            kind == .directory
-            ? .folder : UTType(filenameExtension: (name as NSString).pathExtension) ?? .data
         kindText =
             switch kind {
             case .directory: "Folder"
-            case .regular: contentType == .data ? "Document" : contentType.localizedDescription ?? "Document"
+            case .regular:
+                UTType(filenameExtension: (name as NSString).pathExtension)?.localizedDescription
+                    ?? "Document"
             case .link: "Link"
             case .fifo: "FIFO"
             case .socket: "Socket"

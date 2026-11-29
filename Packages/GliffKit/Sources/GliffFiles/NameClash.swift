@@ -18,12 +18,20 @@ public enum NameClash {
         return nil
     }
 
+    /// Where `name`'s stem ends, as Finder sees it: at the last extension's dot, or at the end
+    /// for a folder, a name without one, or a name whose only dot leads.
+    public static func stemEnd(of name: String, isFolder: Bool) -> String.Index {
+        guard !isFolder, let dot = name.lastIndex(of: "."), dot != name.startIndex else {
+            return name.endIndex
+        }
+        return dot
+    }
+
     static func numbered(_ name: String, _ number: Int, isFolder: Bool) -> String {
         var stem = Substring(name)
         var suffix = " \(number)"
-        if !isFolder, let dot = name.lastIndex(of: "."), dot != name.startIndex,
-            name[dot...].utf8.count + suffix.utf8.count < 255
-        {
+        let dot = stemEnd(of: name, isFolder: isFolder)
+        if dot != name.endIndex, name[dot...].utf8.count + suffix.utf8.count < 255 {
             stem = name[..<dot]
             suffix += name[dot...]
         }

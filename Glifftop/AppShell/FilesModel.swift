@@ -57,14 +57,14 @@ enum FilesPlace: Hashable {
     var renaming: FilesRow.ID?
     /// The upload's name clash this window asks about; the others wait their turn.
     var clash: ClashQuestion?
+    /// The folder `rows` were listed from; observed, since the toolbar's state reads it.
+    private var listed: RemotePath?
 
     @ObservationIgnored let files: HostFiles?
     @ObservationIgnored private let target: SSHTarget?
     @ObservationIgnored var user: FilesUser?
     /// Closed: a join still on its way leaves at once.
     @ObservationIgnored private var closed = false
-    /// The folder `rows` were listed from.
-    @ObservationIgnored private var listed: RemotePath?
     @ObservationIgnored var waitingClashes: [ClashQuestion] = []
     @ObservationIgnored private var rowIndex: [FilesRow.ID: Int] = [:]
     @ObservationIgnored private var loading: Task<Void, Never>?

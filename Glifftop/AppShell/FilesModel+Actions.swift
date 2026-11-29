@@ -62,27 +62,11 @@ extension FilesModel {
         }
     }
 
-    /// A row dragged out: a file promise (`registerFileRepresentation`) that downloads into a
-    /// temporary folder of its own when the receiver (Finder) asks, with a `Progress` it shows
-    /// and can cancel; the system copies the item before the completion returns, and the
-    /// folder then goes. A special file isn't dragged.
-    func itemProvider(for row: FilesRow) -> NSItemProvider? {
-        guard row.entry.canDownload else { return nil }
-        let provider = NSItemProvider()
-        provider.suggestedName = row.name
-        let (path, host, asker) = (row.path, host, signIn.queue)
-        // The Objective-C form, whose completion is Sendable.
-        provider.registerFileRepresentation(
-            forTypeIdentifier: row.contentType.identifier, fileOptions: [], visibility: .all
-        ) { completion in
-            let progress = Progress(totalUnitCount: 1)
-            Task { @MainActor in
-                await AppFiles.shared.dragOut(
-                    path, host: host, asker: asker, progress: progress, then: completion)
-            }
-            return progress
-        }
-        return provider
+    /// A row dragged out: a file promise that downloads when it drops (`RemoteItemDrag`).
+    func drag(_ row: FilesRow) -> RemoteItemDrag {
+        RemoteItemDrag(
+            path: row.path, name: row.name, isFolder: row.isFolder, canDownload: row.entry.canDownload,
+            host: host, asker: signIn.queue)
     }
 
     /// Asks about a name taken in the upload's folder, one question at a time, in turn; a

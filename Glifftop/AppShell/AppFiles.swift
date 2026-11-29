@@ -3,6 +3,7 @@ import GliffFiles
 import GliffTransport
 import Observation
 import SwiftUI
+import Synchronization
 import os
 
 /// The app's files: one `FilesRegistry` on the shared connections, its ledger in Application
@@ -14,7 +15,8 @@ import os
 /// - A drop's files received from promises sit in a folder of their own, recorded in the ledger
 ///   before it is made, and removed when the batch finishes or is cancelled or dismissed (a
 ///   failed one keeps them for Try Again), or as the app quits; one a crash left is removed at
-///   the next launch.
+///   the next launch. An item dragged out to Finder is downloaded into such a folder, kept
+///   until the app quits.
 /// - Closing a session window while its host has work opens that host's Files window.
 @Observable final class AppFiles {
     static let shared = AppFiles()
@@ -40,6 +42,16 @@ import os
 
     /// Each drop's folder of received promise files, watched while one's batch waits or runs.
     @ObservationIgnored private var promiseFolders: [TransferBatch.ID: URL] = [:]
+    /// The folders of items dragged out, each with when it was handed over, kept while the
+    /// system may still copy from them (`keep`).
+    @ObservationIgnored private var draggedOut: [URL: ContinuousClock.Instant] = [:]
+    /// Each drag out's one download: the system may ask a drag for its file more than once, and
+    /// again as the app quits, when a drag never asked for gets none.
+    @ObservationIgnored private var dragsOut: [UUID: Task<URL, any Error>] = [:]
+    /// Set as the app quits; read off the main actor too, since the system asks a drag's
+    /// promise for its file while terminating, with the main thread waiting on the answer.
+    nonisolated static let quitting = Atomic(false)
+    private var quitting: Bool { Self.quitting.load(ordering: .relaxed) }
     /// The promise folder made ready as a drag comes over a picture, so the drop receives into
     /// it at once (`VideoNSView+Drop`), and the folder once it is.
     @ObservationIgnored private var spare: Task<Void, Never>?
@@ -106,48 +118,76 @@ import os
     }
 
     /// A Files window's row dragged out to Finder: downloaded into a promise folder of its own
-    /// (in a `Finder` folder, which the batch's line names), `progress` following the bytes and
-    /// cancelling the batch; then `completion` is handed the item and the folder goes.
-    func dragOut(
-        _ path: RemotePath, host: String, asker: SignInQueue, progress: Progress,
-        then completion: @escaping @Sendable (URL?, Bool, (any Error)?) -> Void
-    ) async {
-        guard let promises = await makePromiseFolder() else {
-            return completion(nil, false, CocoaError(.fileWriteUnknown))
+    /// as the drag drops, and returned for the system to copy. Cancelling the drop cancels the
+    /// batch; one that fails or is cancelled starts again if asked again.
+    func dragOut(_ drag: UUID, _ path: RemotePath, host: String, asker: SignInQueue) async throws -> URL {
+        let download: Task<URL, any Error>
+        if let started = dragsOut[drag] {
+            download = started
+        } else {
+            guard !quitting else { throw CocoaError(.userCancelled) }
+            download = Task { try await self.download(drag, path, host: host, asker: asker) }
+            dragsOut[drag] = download
         }
-        let folder = promises.appending(path: "Finder", directoryHint: .isDirectory)
         do {
-            try LocalFiles.makeTemporaryFolder(at: folder)
+            return try await withTaskCancellationHandler {
+                try await download.value
+            } onCancel: {
+                download.cancel()
+            }
         } catch {
-            discardPromiseFolder(promises)
-            return completion(nil, false, CocoaError(.fileWriteUnknown))
+            if dragsOut[drag] == download { dragsOut[drag] = nil }
+            throw error
         }
-        guard let batch = await enqueue(.download([path], to: folder), host: host, asker: asker) else {
-            discardPromiseFolder(promises)
-            return completion(nil, false, CocoaError(.fileWriteUnknown))
+    }
+
+    private func download(_ drag: UUID, _ path: RemotePath, host: String, asker: SignInQueue) async throws
+        -> URL
+    {
+        guard let promises = await makePromiseFolder() else { throw CocoaError(.fileWriteUnknown) }
+        var kept = false
+        defer { if !kept { discardPromiseFolder(promises) } }
+        let folder = promises.appending(path: "Finder", directoryHint: .isDirectory)
+        guard !quitting, (try? LocalFiles.makeTemporaryFolder(at: folder)) != nil,
+            let batch = await enqueue(.download([path], to: folder), host: host, asker: asker)
+        else { throw CocoaError(.fileWriteUnknown) }
+        let state = await withTaskCancellationHandler {
+            await batch.progress.ended()
+        } onCancel: {
+            Task { @MainActor in AppFiles.shared.cancel(batch, host: host) }
         }
-        progress.cancellationHandler = { Task { @MainActor in AppFiles.shared.cancel(batch, host: host) } }
-        while batch.progress.counts.state.isPending {
-            let counts = batch.progress.counts
-            progress.totalUnitCount = Int64(clamping: max(counts.bytesTotal, 1))
-            progress.completedUnitCount = Int64(clamping: counts.bytesDone)
-            try? await Task.sleep(for: .milliseconds(200))
-        }
-        switch batch.progress.counts.state {
+        switch state {
         case .finished:
-            let item = (try? LocalFiles.names(in: folder))?.first.map { folder.appending(path: $0) }
-            completion(item, false, item == nil ? CocoaError(.fileReadNoSuchFile) : nil)
+            guard !quitting, let name = (try? LocalFiles.names(in: folder))?.first else {
+                throw CocoaError(.fileReadNoSuchFile)
+            }
+            kept = true
+            keep(promises, for: drag)
+            return folder.appending(path: name)
         case .failed(let error):
-            completion(
-                nil, false,
-                CocoaError(.fileReadUnknown, userInfo: [NSLocalizedDescriptionKey: error.message(host: host)])
-            )
             // Finder says it failed; Try Again would copy into the folder about to go.
             dismiss(batch, host: host)
-        case .queued, .running, .cancelled:
-            completion(nil, false, CocoaError(.userCancelled))
+            throw CocoaError(
+                .fileReadUnknown, userInfo: [NSLocalizedDescriptionKey: error.message(host: host)])
+        case .queued, .running:
+            // The drop was cancelled: the folder goes once the batch has stopped writing to it,
+            // waited for outside this cancelled task.
+            await Task { await self.cancel([(batch, host)]) }.value
+            throw CocoaError(.userCancelled)
+        case .cancelled:
+            throw CocoaError(.userCancelled)
         }
-        discardPromiseFolder(promises)
+    }
+
+    /// Keeps a dragged-out item's folder 5 minutes, as the system doesn't tell when its copy
+    /// from it ends; then the folder goes, and the drag with it.
+    private func keep(_ folder: URL, for drag: UUID) {
+        draggedOut[folder] = .now
+        Task {
+            try? await Task.sleep(for: .seconds(300))
+            dragsOut[drag] = nil
+            if draggedOut.removeValue(forKey: folder) != nil { await ledger.removeLocal(folder) }
+        }
     }
 
     /// Cancels every batch to `host` and gives them up to 5 s to clean up there.
@@ -290,12 +330,16 @@ import os
     }
 
     /// Quitting: every batch is cancelled and given a few seconds to clean up on its host; then
-    /// the promise folders go.
+    /// the promise folders go, but for a dragged-out item's of the last minute, which the system
+    /// may still be copying from: the next launch's ledger pass removes that.
     func quit() async {
+        Self.quitting.store(true, ordering: .relaxed)
         await cancel(pending(on: batches.keys))
         await spare?.value
-        let folders = Array(promiseFolders.values) + [takePromiseFolder()].compactMap(\.self)
-        promiseFolders = [:]
+        let settled = draggedOut.filter { $0.value.duration(to: .now) > .seconds(60) }.map(\.key)
+        let folders =
+            Array(promiseFolders.values) + settled + [takePromiseFolder()].compactMap(\.self)
+        (promiseFolders, draggedOut) = ([:], [:])
         for folder in folders { await ledger.removeLocal(folder) }
     }
 

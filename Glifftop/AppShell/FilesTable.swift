@@ -31,7 +31,7 @@ struct FilesTable: View {
         } rows: {
             ForEach(model.shownRows) { row in
                 TableRow(row)
-                    .itemProvider { model.itemProvider(for: row) }
+                    .draggable(model.drag(row))
                     .dropDestination(for: URL.self) { urls in
                         model.upload(urls, into: row.isFolder ? row.path : nil)
                     }
@@ -68,18 +68,19 @@ struct FilesTable: View {
     }
 }
 
-/// A row's name: its icon, and a field while it is renamed.
+/// A row's name: its icon, and a field while it is renamed, its stem selected as Finder does.
 private struct FilesNameCell: View {
     let model: FilesModel
     let row: FilesRow
     let isRenaming: Bool
     @State private var name = ""
+    @State private var selection: TextSelection?
     @FocusState private var focused: Bool
 
     var body: some View {
         Label {
             if isRenaming {
-                TextField("Name", text: $name)
+                TextField("Name", text: $name, selection: $selection)
                     .focused($focused)
                     .onSubmit { model.rename(row, to: name) }
                     .onExitCommand { model.renaming = nil }
@@ -88,7 +89,12 @@ private struct FilesNameCell: View {
                         focused = true
                     }
                     .onChange(of: focused) { _, isFocused in
-                        if !isFocused, model.renaming == row.id { model.rename(row, to: name) }
+                        if isFocused {
+                            // After the field's own select-all as it takes focus.
+                            Task { selection = TextSelection(range: name.startIndex..<stem) }
+                        } else if model.renaming == row.id {
+                            model.rename(row, to: name)
+                        }
                     }
             } else {
                 Text(row.name).lineLimit(1).truncationMode(.middle)
@@ -97,4 +103,6 @@ private struct FilesNameCell: View {
             Image(systemName: row.symbol).foregroundStyle(row.entry.isSpecial ? .secondary : .primary)
         }
     }
+
+    private var stem: String.Index { NameClash.stemEnd(of: name, isFolder: row.isFolder) }
 }

@@ -18,6 +18,17 @@ import Testing
         #expect(await next("my.photos", isFolder: true, taken: ["my.photos"]) == "my.photos 2")
     }
 
+    @Test func theStemEndsAtTheLastExtension() {
+        func stem(_ name: String, isFolder: Bool = false) -> Substring {
+            name[..<NameClash.stemEnd(of: name, isFolder: isFolder)]
+        }
+        #expect(stem("report.pdf") == "report")
+        #expect(stem("archive.tar.gz") == "archive.tar")
+        #expect(stem(".bashrc") == ".bashrc")
+        #expect(stem("notes") == "notes")
+        #expect(stem("my.photos", isFolder: true) == "my.photos")
+    }
+
     @Test func countingStopsAtAThousand() async {
         let asked = Mutex(0)
         let name = await NameClash.nextFree("report.pdf", isFolder: false) { _ in
