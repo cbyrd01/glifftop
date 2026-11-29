@@ -15,24 +15,31 @@ The sftp client: a session over any byte stream.
   fsync: plus 1 s per 16 MiB written), counted from the last reply or from the write that
   found none outstanding; with none in time, the session ends. An ending
   closes the stream, never the shared connection: a file server held up by a hung mount looks
-  like a dead link, and ssh's keepalive finds a real one.
+  like a dead link, and ssh's keepalive finds a real one. `existing` is LSTAT with nothing
+  there as nil, never following a link.
 - `FilesError`: why an operation failed, with one sentence in Glifftop's words naming the host
   (`message(host:)`). A STATUS keeps its code only: the host's text is never shown. A failure
   on this Mac (`local`, from its `errno` or a Foundation error's POSIX code) names this Mac
-  instead, in the host's wording where the host has the same kind.
+  instead, in the host's wording where the host has the same kind. `isLinkLost` (the link
+  lost, the file server ended, timed out or broke the protocol) is when only a new session
+  helps.
 - `RemoteName` and `RemotePath`: a host's names and absolute paths as raw bytes. A name is
   never empty, `.`, `..`, or holds `/` or NUL or more than 255 bytes; a path is joined only
   from such names, so it never holds `..`. `shown` turns C0 controls and DEL into pictures
   and the rest of GliffTransport's `HostText.isHidden` (bidi, zero-width and tag characters,
   line breaks) into U+FFFD; `localName` is the shown form when it is a usable Mac name; an
-  uploaded name is NFC.
+  uploaded name is NFC. A path's `ancestors` run from `/` down to it.
 - `RemoteListing`: a host folder's items (`RemoteEntry`: kind, size, time), with unusable or
   repeated names counted, hidden names kept for a view to show or not, and the listing stopped
   at 100,000 items (`.` and `..` aside; fewer when the caller asks, as a plan does) or 16 MiB
   of names from the host. Reading sends no
   STAT, so the listing comes back first; `lookUpLinks` then finds the target kind of at most
   256 links, leaving a refused one unknown and throwing any other failure (a STAT stuck in a
-  hung mount holds sftp-server up until the session's time limit ends it).
+  hung mount holds sftp-server up until the session's time limit ends it). `note` says what
+  a listing left out. An entry's `shownKind` is a link's target's kind once looked up;
+  `canDownload` is a file or folder by it, `isSpecial` a device, FIFO or socket.
+- `FolderHistory`: a Files window's way through the folders: Back and Forward as a browser
+  keeps them, Enclosing Folder, and the last five folders shown.
 - `HostFoldersCommand`: the one-line `sh` script that names the host's home (first),
   Downloads, Desktop and Documents (`xdg-user-dir` when set, falling back to
   `$HOME/Downloads`, then `$HOME`). The script prints what it finds, each record ended by NUL
@@ -93,11 +100,16 @@ The sftp client: a session over any byte stream.
 - `TransferProgress`: a batch's state (queued, running, finished, failed, cancelled) and its
   try's counts (items and bytes done of total, top-level items done, files skipped as special
   at open, items renamed inside a download's folder, the folder it copies into and the
-  top-level item it is on) and rate since the try began, polled.
+  top-level item it is on) and rate since the try began, polled; `ended()` waits for a try
+  to end, and a cancelled waiter returns at once.
 - `TransferLine`: a batch's one line and its button, as the app shows it: "Copying 3 items to
   Downloads on omarchy · 412 MB of 1.2 GB" (Cancel), "3 items copied to Downloads on omarchy"
   (Show in Files), `Couldn't copy "report.pdf": permission denied on omarchy` (Try Again),
   or a failure that isn't one item's in its own sentence.
+- `FolderActions`: the Files window's New Folder ("untitled folder", else the first free
+  " 2"…: MKDIR, and LSTAT after a FAILURE) and Rename (`.badName` for a name the host can't
+  take, `.nameTaken` for a taken one, looked up before and after a FAILURE so a link that
+  leads nowhere is never replaced). Neither ever replaces an item.
 - `HostFiles`, one per host (`FilesRegistry`, by the host as typed, whose lookups don't
   wait, and which narrows the hosts a session window streams from, `setStreaming(hosts:)`): the
   host's one sftp channel (`FilesChannels`: a `.subsystem("sftp")` channel on the shared

@@ -17,8 +17,9 @@ public enum TransferState: Equatable, Sendable {
     }
 }
 
-/// How far a batch has come, counted as it runs and read (polled) by whoever shows it. Each try
-/// starts its counts afresh from what it has left to do.
+/// How far a batch has come, counted as it runs and read (polled) by whoever shows it, or
+/// waited on to its end (`ended()`). Each try starts its counts afresh from what it has left
+/// to do.
 public final class TransferProgress: Sendable {
     public struct Counts: Equatable, Sendable {
         public var state = TransferState.queued
@@ -41,6 +42,13 @@ public final class TransferProgress: Sendable {
     }
 
     private let state: Mutex<Counts>
+    /// Those waiting in `ended()`, by a number of their own. Taken before `state` when both are.
+    private let waiters = Mutex(Waiters())
+
+    private struct Waiters {
+        var next = 0
+        var waiting: [Int: CheckedContinuation<TransferState, Never>] = [:]
+    }
 
     /// A batch not yet planned.
     public init() { state = Mutex(Counts()) }
@@ -53,6 +61,29 @@ public final class TransferProgress: Sendable {
         guard let started else { return 0 }
         let seconds = (now - started) / .seconds(1)
         return seconds > 0 ? Double(bytes) / seconds : 0
+    }
+
+    /// Waits until this try ends (finished, failed or cancelled), and says how; a waiter that
+    /// is cancelled returns at once with the state as it stands.
+    public func ended() async -> TransferState {
+        let id = waiters.withLock { waiters in
+            defer { waiters.next += 1 }
+            return waiters.next
+        }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                waiters.withLock { waiters in
+                    let current = counts.state
+                    if !current.isPending || Task.isCancelled {
+                        continuation.resume(returning: current)
+                    } else {
+                        waiters.waiting[id] = continuation
+                    }
+                }
+            }
+        } onCancel: {
+            waiters.withLock { $0.waiting.removeValue(forKey: id) }?.resume(returning: counts.state)
+        }
     }
 
     /// A try starts: nothing done yet, its plan not yet known.
@@ -70,7 +101,15 @@ public final class TransferProgress: Sendable {
         }
     }
 
-    func set(_ state: TransferState) { self.state.withLock { $0.state = state } }
+    func set(_ state: TransferState) {
+        self.state.withLock { $0.state = state }
+        guard !state.isPending else { return }
+        let woken = waiters.withLock { waiters in
+            defer { waiters.waiting = [:] }
+            return Array(waiters.waiting.values)
+        }
+        for waiter in woken { waiter.resume(returning: state) }
+    }
 
     func add(bytes: UInt64) {
         state.withLock { counts in

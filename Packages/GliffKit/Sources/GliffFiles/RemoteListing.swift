@@ -17,6 +17,18 @@ public struct RemoteListing: Equatable, Sendable {
     public var skippedNames = 0
     public var truncated = false
 
+    /// What the listing left out, in one or two sentences; nil when nothing.
+    public var note: String? {
+        var notes: [String] = []
+        if skippedNames == 1 {
+            notes.append("1 item with an unusable name isn't shown.")
+        } else if skippedNames > 1 {
+            notes.append("\(skippedNames) items with unusable names aren't shown.")
+        }
+        if truncated { notes.append("The folder has too many items to show them all.") }
+        return notes.isEmpty ? nil : notes.joined(separator: " ")
+    }
+
     public static let maxEntries = 100_000
     public static let maxNameBytes = 16 << 20
     public static let maxLinkLookups = 256

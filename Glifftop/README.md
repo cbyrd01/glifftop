@@ -93,7 +93,8 @@ The SwiftUI side of the app.
   - It alerts on the window when the listing fails, the host has no monitors, or every one is
     shown.
 - **The View menu:** Actual Size (⌘0; disabled on a virtual screen; turns Scale to Fit off),
-  Scale to Fit (⌥⌘0), Show Status Bar (⌘/; app-wide, off by default), and `ScreenMenus.swift`:
+  Scale to Fit (⌥⌘0), Show Status Bar (⌘/; app-wide, off by default), Show Hidden Files
+  (⇧⌘., a Files window's; app-wide, off by default), and `ScreenMenus.swift`:
   - Text Size, a virtual screen only: its steps show the remote scale on the window's display,
     the ones that change nothing off.
   - Resolution, a virtual screen only: Automatic, Retina and Standard, Standard off on a display
@@ -192,10 +193,36 @@ The SwiftUI side of the app.
     picture), removed when its batch finishes or is cancelled or dismissed (a failed one keeps
     them for Try Again), or at quit. Closing a session window while its host (the one it last
     dropped onto, after a Disconnect) has work opens that host's Files window
-    (`FilesWindow`, one per host by `FilesWindowRequest`, with its `TransfersList`). The app
-    doesn't quit after its last window closes while a transfer runs, and ⌘Q then asks first
-    (`QuitConfirmation`); quitting cancels the batches, gives them 5 s to clean up on their
-    hosts, and removes the promise folders.
+    with its Transfers list in front. The app doesn't quit after its last window closes while a
+    transfer runs, and ⌘Q then asks first (`QuitConfirmation`); quitting cancels the batches,
+    gives them 5 s to clean up on their hosts, and removes the promise folders.
+  - `FilesWindow`: "Files on omarchy", one per host by `FilesWindowRequest` (not restored),
+    opened by Connection ▸ Show Files (⌥⌘F), the toolbar's Files button and Show in Files.
+    - `FilesModel`, the window's: a user of the host's `HostFiles` while open, asking its
+      sign-in questions in this window, and a hold on the host's ports (`AppPorts.filesHold`:
+      it counts as a window to the host). The folder shown, Back and Forward, the last five
+      folders, the listing (links looked up after), selection and sort. A lost link (or an
+      ended file server) dims the list under its sentence with Reconnect; another failure is
+      its one sentence.
+    - `FilesSidebar`: Home, Downloads, Desktop and Documents (those the folders command found),
+      `/`, the recent folders, then Transfers (`TransfersList`, where a finished batch has
+      Dismiss).
+    - `FilesTable` (`FilesRow`): Name, Size, Kind and Date Modified, sortable; a link by its
+      target's kind; a FIFO, socket or device by its kind, never downloaded. Hidden items show
+      with View ▸ Show Hidden Files (⇧⌘., every Files window). Double-click or ⌘↓ opens a
+      folder, ⌘↑ goes up, ⌘[ and ⌘] go back and forward. Rename edits the name in place;
+      New Folder (⇧⌘N) makes "untitled folder" (`FolderActions`, never replacing).
+    - Upload… (an open panel), and Mac files dropped on a folder row (into it) or the list
+      (into the folder shown), ask about each taken name (`NameClashSheet`: Replace, not for a
+      folder; Keep Both; Stop; Apply to all); the folder is listed again once the batch ends.
+      Download copies the selection to this Mac's Downloads, a taken name getting " 2".
+    - A row dragged out is a file promise (`NSItemProvider.registerFileRepresentation`): when
+      Finder asks, `AppFiles.dragOut` downloads it into a promise folder's `Finder` folder,
+      quarantined, with a `Progress` Finder shows and can cancel; the system copies it before
+      the completion returns, and the folder goes.
+    - Closing it while a transfer to the host runs asks "Stop the transfer to omarchy?"
+      (`WindowCloseGuard`, which stands in as the window's delegate: Stop and Close cancels the
+      host's batches and gives them 5 s, then closes; Cancel).
   - `ScreenList`: the host's monitors, listed through a lister closure, by default on the host's
     shared connection, and never saved. One listing at a time, stopped (its error dismissed)
     when a session starts; a refresh keeps the list until the new one arrives. The list belongs

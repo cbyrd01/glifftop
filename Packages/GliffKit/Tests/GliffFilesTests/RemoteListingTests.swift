@@ -160,4 +160,18 @@ import Testing
         #expect(listing.entries.filter { $0.linkTarget == .directory }.count == 256)
         #expect(listing.entries.allSatisfy { $0.kind == .link })
     }
+
+    /// One sentence for what the listing left out; none when it left out nothing.
+    @Test func theNoteSaysWhatIsLeftOut() {
+        var listing = RemoteListing(folder: Self.home)
+        #expect(listing.note == nil)
+        listing.skippedNames = 1
+        #expect(listing.note == "1 item with an unusable name isn't shown.")
+        listing.skippedNames = 3
+        listing.truncated = true
+        #expect(
+            listing.note
+                == "3 items with unusable names aren't shown. The folder has too many items to show them all."
+        )
+    }
 }

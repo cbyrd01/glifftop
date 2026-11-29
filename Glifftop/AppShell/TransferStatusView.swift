@@ -87,7 +87,7 @@ struct TransferStatusView: View {
                 if keepsFinished {
                     dismissButton(batch)
                 } else {
-                    Button("Show in Files") { AppFiles.shared.showFiles(host: host) }
+                    Button("Show in Files") { AppFiles.shared.showFiles(host: host, transfers: true) }
                 }
             case .tryAgain:
                 Button("Try Again") { AppFiles.shared.retry(batch, host: host, from: model) }

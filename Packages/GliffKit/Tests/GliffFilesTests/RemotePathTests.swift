@@ -32,4 +32,13 @@ import Testing
         #expect(path.name == (try name("person")))
         #expect(RemotePath.root.name == nil)
     }
+
+    /// From `/` down to the path itself, for a Files window's path menu.
+    @Test func theAncestorsRunFromTheRoot() throws {
+        let photos = try #require(RemotePath(absolute: Array("/home/person/photos".utf8)))
+        #expect(
+            photos.ancestors.map(\.raw)
+                == ["/", "/home", "/home/person", "/home/person/photos"].map { Array($0.utf8) })
+        #expect(RemotePath.root.ancestors == [.root])
+    }
 }

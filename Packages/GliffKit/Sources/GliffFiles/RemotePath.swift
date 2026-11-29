@@ -42,6 +42,11 @@ public struct RemotePath: Hashable, Sendable {
     /// The folder holding this path; `/` for `/`.
     public var parent: RemotePath { RemotePath(components: components.dropLast()) }
 
+    /// The folders from `/` down to this path, itself last.
+    public var ancestors: [RemotePath] {
+        (0...components.count).map { RemotePath(components: Array(components.prefix($0))) }
+    }
+
     public func appending(_ name: RemoteName) -> RemotePath {
         RemotePath(components: components + [name])
     }

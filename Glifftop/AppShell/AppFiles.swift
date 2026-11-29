@@ -30,6 +30,9 @@ import os
     private var shown: [ObjectIdentifier: TransferBatch.ID] = [:]
     /// The host each window last dropped onto, kept after a Disconnect clears its destination.
     @ObservationIgnored private var dropHosts: [ObjectIdentifier: String] = [:]
+    /// The hosts whose Files window brings its Transfers list to the front as it opens or
+    /// comes forward.
+    var showsTransfers: Set<String> = []
     /// Each batch's tries again, so a line that stopped following an ended try follows the next.
     private(set) var tries: [TransferBatch.ID: Int] = [:]
     /// Opens a host's Files window; set by the first window to appear (`filesWindowOpener()`).
@@ -37,7 +40,6 @@ import os
 
     /// Each drop's folder of received promise files, watched while one's batch waits or runs.
     @ObservationIgnored private var promiseFolders: [TransferBatch.ID: URL] = [:]
-    @ObservationIgnored private var watcher: Task<Void, Never>?
     /// The promise folder made ready as a drag comes over a picture, so the drop receives into
     /// it at once (`VideoNSView+Drop`), and the folder once it is.
     @ObservationIgnored private var spare: Task<Void, Never>?
@@ -74,16 +76,100 @@ import os
             if let promises { discardPromiseFolder(promises) }
             return
         }
-        let files = registry.files(for: target)
-        let (window, asker) = (ObjectIdentifier(model), model.signIn.queue)
+        let (window, host, asker) = (ObjectIdentifier(model), target.value, model.signIn.queue)
         Task {
-            let batch = await files.enqueue(.uploadToDownloads(urls), asker: asker)
-            batches[files.host, default: []].append(batch)
-            (shown[window], dropHosts[window]) = (batch.id, files.host)
-            if let promises {
-                promiseFolders[batch.id] = promises
-                watchPromises()
+            guard
+                let batch = await enqueue(
+                    .uploadToDownloads(urls), host: host, asker: asker, promises: promises)
+            else { return }
+            (shown[window], dropHosts[window]) = (batch.id, host)
+        }
+    }
+
+    /// Queues `request` to `host`, asking through `asker`: the batch, or nil for a host that
+    /// can't be parsed. `promises` goes with the batch.
+    @discardableResult
+    func enqueue(_ request: TransferRequest, host: String, asker: SignInQueue?, promises: URL? = nil) async
+        -> TransferBatch?
+    {
+        guard let files = files(for: host) else {
+            if let promises { discardPromiseFolder(promises) }
+            return nil
+        }
+        let batch = await files.enqueue(request, asker: asker)
+        batches[host, default: []].append(batch)
+        if let promises {
+            promiseFolders[batch.id] = promises
+            watchPromise(of: batch)
+        }
+        return batch
+    }
+
+    /// A Files window's row dragged out to Finder: downloaded into a promise folder of its own
+    /// (in a `Finder` folder, which the batch's line names), `progress` following the bytes and
+    /// cancelling the batch; then `completion` is handed the item and the folder goes.
+    func dragOut(
+        _ path: RemotePath, host: String, asker: SignInQueue, progress: Progress,
+        then completion: @escaping @Sendable (URL?, Bool, (any Error)?) -> Void
+    ) async {
+        guard let promises = await makePromiseFolder() else {
+            return completion(nil, false, CocoaError(.fileWriteUnknown))
+        }
+        let folder = promises.appending(path: "Finder", directoryHint: .isDirectory)
+        do {
+            try LocalFiles.makeTemporaryFolder(at: folder)
+        } catch {
+            discardPromiseFolder(promises)
+            return completion(nil, false, CocoaError(.fileWriteUnknown))
+        }
+        guard let batch = await enqueue(.download([path], to: folder), host: host, asker: asker) else {
+            discardPromiseFolder(promises)
+            return completion(nil, false, CocoaError(.fileWriteUnknown))
+        }
+        progress.cancellationHandler = { Task { @MainActor in AppFiles.shared.cancel(batch, host: host) } }
+        while batch.progress.counts.state.isPending {
+            let counts = batch.progress.counts
+            progress.totalUnitCount = Int64(clamping: max(counts.bytesTotal, 1))
+            progress.completedUnitCount = Int64(clamping: counts.bytesDone)
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        switch batch.progress.counts.state {
+        case .finished:
+            let item = (try? LocalFiles.names(in: folder))?.first.map { folder.appending(path: $0) }
+            completion(item, false, item == nil ? CocoaError(.fileReadNoSuchFile) : nil)
+        case .failed(let error):
+            completion(
+                nil, false,
+                CocoaError(.fileReadUnknown, userInfo: [NSLocalizedDescriptionKey: error.message(host: host)])
+            )
+            // Finder says it failed; Try Again would copy into the folder about to go.
+            dismiss(batch, host: host)
+        case .queued, .running, .cancelled:
+            completion(nil, false, CocoaError(.userCancelled))
+        }
+        discardPromiseFolder(promises)
+    }
+
+    /// Cancels every batch to `host` and gives them up to 5 s to clean up there.
+    func cancelAll(host: String) async { await cancel(pending(on: [host])) }
+
+    /// Cancels `pending` and waits until each has ended, or 5 s have passed.
+    private func cancel(_ pending: [(batch: TransferBatch, host: String)]) async {
+        for (batch, host) in pending { cancel(batch, host: host) }
+        let progresses = pending.map(\.batch.progress)
+        await withTaskGroup { group in
+            group.addTask {
+                for progress in progresses { _ = await progress.ended() }
             }
+            group.addTask { try? await Task.sleep(for: .seconds(5)) }
+            await group.next()
+            group.cancelAll()
+        }
+    }
+
+    private func pending(on hosts: some Sequence<String>) -> [(batch: TransferBatch, host: String)] {
+        hosts.flatMap { host in
+            (batches[host] ?? []).filter(\.progress.counts.state.isPending).map { ($0, host) }
         }
     }
 
@@ -101,7 +187,7 @@ import os
         Task {
             await files.retry(batch.id, asker: asker)
             tries[batch.id, default: 0] += 1
-            watchPromises()
+            if promiseFolders[batch.id] != nil { watchPromise(of: batch) }
         }
     }
 
@@ -118,7 +204,7 @@ import os
     /// A window's finished drop has shown its 3 s.
     func hide(_ batch: TransferBatch) { shown = shown.filter { $0.value != batch.id } }
 
-    private func files(for host: String) -> HostFiles? {
+    func files(for host: String) -> HostFiles? {
         (try? SSHTarget(host)).map(registry.files(for:))
     }
 
@@ -132,12 +218,18 @@ import os
     }
 
     /// The hosts with a batch queued or running.
-    var hostsWithWork: [String] {
-        batches.filter { $0.value.contains { $0.progress.counts.state.isPending } }.keys.sorted()
+    var hostsWithWork: [String] { batches.keys.filter(hasWork(host:)).sorted() }
+
+    /// Whether `host` has a batch queued or running.
+    func hasWork(host: String) -> Bool {
+        batches[host]?.contains { $0.progress.counts.state.isPending } == true
     }
 
     /// Opens `host`'s Files window.
-    func showFiles(host: String) { openWindow?(FilesWindowRequest(host: host)) }
+    func showFiles(host: String, transfers: Bool = false) {
+        if transfers { showsTransfers.insert(host) }
+        openWindow?(FilesWindowRequest(host: host))
+    }
 
     /// `model`'s window closed: its drops lose their window, and while its host (the one it last
     /// dropped onto, after a Disconnect) has work, that host's Files window opens.
@@ -146,8 +238,8 @@ import os
         shown[window] = nil
         let host = model.destination?.value ?? dropHosts[window]
         dropHosts[window] = nil
-        guard let host, hostsWithWork.contains(host) else { return }
-        showFiles(host: host)
+        guard let host, hasWork(host: host) else { return }
+        showFiles(host: host, transfers: true)
     }
 
     // MARK: Promise folders
@@ -183,32 +275,13 @@ import os
         }
     }
 
-    /// While a kept promise folder's batch waits or runs: each whose batch finished or was
-    /// cancelled goes; a failed one's stays, unwatched, for Try Again (which watches anew) or
-    /// Dismiss.
-    private func watchPromises() {
-        guard watcher == nil else { return }
-        watcher = Task {
-            while true {
-                var pending = false
-                for (id, folder) in promiseFolders {
-                    switch state(of: id) {
-                    case .queued, .running: pending = true
-                    case .failed: break
-                    case .finished, .cancelled, nil:
-                        promiseFolders[id] = nil
-                        discardPromiseFolder(folder)
-                    }
-                }
-                guard pending else { break }
-                try? await Task.sleep(for: .milliseconds(500))
-            }
-            watcher = nil
+    /// Once `batch`'s try ends: its promise folder goes if it finished or was cancelled; a
+    /// failed one's stays for Try Again (which watches anew) or Dismiss.
+    private func watchPromise(of batch: TransferBatch) {
+        Task {
+            if case .failed = await batch.progress.ended() { return }
+            if let folder = promiseFolders.removeValue(forKey: batch.id) { discardPromiseFolder(folder) }
         }
-    }
-
-    private func state(of id: TransferBatch.ID) -> TransferState? {
-        batches.values.joined().first { $0.id == id }?.progress.counts.state
     }
 
     /// Removes a promise folder and what it holds, off the main actor.
@@ -219,13 +292,7 @@ import os
     /// Quitting: every batch is cancelled and given a few seconds to clean up on its host; then
     /// the promise folders go.
     func quit() async {
-        for (host, list) in batches {
-            for batch in list where batch.progress.counts.state.isPending { cancel(batch, host: host) }
-        }
-        let deadline = ContinuousClock.now + .seconds(5)
-        while !hostsWithWork.isEmpty, ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(100))
-        }
+        await cancel(pending(on: batches.keys))
         await spare?.value
         let folders = Array(promiseFolders.values) + [takePromiseFolder()].compactMap(\.self)
         promiseFolders = [:]

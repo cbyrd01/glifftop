@@ -63,6 +63,13 @@ import Observation
         track()
     }
 
+    /// A Files window's hold on its host's ports while it is open: it counts as a window to
+    /// the host, so the forwards stay up while it browses. Call what it returns as it closes.
+    func filesHold(_ target: SSHTarget) -> () -> Void {
+        let holding = Holding(registry: registry, target: target, saved: [])
+        return { holding.end() }
+    }
+
     /// Applies what the windows want now, and again on their next change.
     private func track() {
         let wanted = withObservationTracking {

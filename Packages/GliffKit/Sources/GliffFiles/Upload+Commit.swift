@@ -46,22 +46,13 @@ extension Upload {
         _ temporary: RemotePath, to name: RemoteName, isFolder: Bool
     ) async throws(FilesError) -> SFTPAttributes? {
         let target = temporary.parent.appending(name)
-        if isFolder, let existing = try await existing(target) { return existing }
+        if isFolder, let existing = try await session.existing(target.raw) { return existing }
         do {
             try await session.rename(from: temporary.raw, to: target.raw)
             return nil
         } catch .failure {
-            guard let existing = try await existing(target) else { throw .failure }
+            guard let existing = try await session.existing(target.raw) else { throw .failure }
             return existing
-        }
-    }
-
-    /// What is at `path`, never following a link; nil when nothing is.
-    private func existing(_ path: RemotePath) async throws(FilesError) -> SFTPAttributes? {
-        do {
-            return try await session.lstat(path.raw)
-        } catch .noSuchFile {
-            return nil
         }
     }
 

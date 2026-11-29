@@ -27,4 +27,17 @@ import Testing
         #expect(FilesError(status: .connectionLost) == .connectionLost)
         #expect(FilesError(status: .failure) == .failure)
     }
+
+    /// A link that went away, a file server that ended, stopped answering or broke the protocol
+    /// all need a new connection; a refusal doesn't.
+    @Test func whichFailuresLoseTheLink() {
+        for error in [FilesError.connectionLost, .ended, .timedOut, .protocolBroken] {
+            #expect(error.isLinkLost)
+        }
+        for error in [
+            FilesError.failure, .permissionDenied, .noSuchFile, .cancelled, .nameTaken, .local(.noSpace),
+        ] {
+            #expect(!error.isLinkLost)
+        }
+    }
 }

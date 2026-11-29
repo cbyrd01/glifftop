@@ -39,6 +39,15 @@ extension SFTPSession {
         try await attributes(.lstat(path: path))
     }
 
+    /// What is at `path`, never following a link; nil when nothing is.
+    public func existing(_ path: [UInt8]) async throws(FilesError) -> SFTPAttributes? {
+        do {
+            return try await lstat(path)
+        } catch .noSuchFile {
+            return nil
+        }
+    }
+
     public func stat(_ path: [UInt8]) async throws(FilesError) -> SFTPAttributes {
         try await attributes(.stat(path: path))
     }

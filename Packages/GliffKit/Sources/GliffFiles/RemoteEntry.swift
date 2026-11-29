@@ -13,6 +13,19 @@ public struct RemoteEntry: Equatable, Sendable {
     /// For a link: what it points to, from STAT; nil when not looked up or not found.
     public var linkTarget: SFTPFileType?
 
+    /// What it is, a link by what it points to; a link not looked up, or leading nowhere, is a
+    /// link, and one with no permissions unknown.
+    public var shownKind: SFTPFileType {
+        let own = kind ?? .unknown
+        return own == .link ? linkTarget ?? .link : own
+    }
+
+    /// A device, FIFO or socket (a link's by its target): shown, never downloaded.
+    public var isSpecial: Bool { [.fifo, .socket, .device].contains(shownKind) }
+
+    /// A file or a folder (a link's by its target): what a download copies.
+    public var canDownload: Bool { shownKind == .regular || shownKind == .directory }
+
     public init(name: RemoteName, attributes: SFTPAttributes) {
         self.name = name
         permissions = attributes.permissions

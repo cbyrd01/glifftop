@@ -8,19 +8,9 @@
 
     /// The session against the system's own `sftp-server`, over its stdin and stdout.
     @Suite struct SFTPSessionTests {
-        static let server = URL(filePath: "/usr/libexec/sftp-server")
-
         /// Runs `body` on a session, closing it on every path so no sftp-server outlives the test.
         func withSession(_ body: (SFTPSession) async throws -> Void) async throws {
-            let connection = try await ProcessTransport(executable: Self.server, arguments: []).connect()
-            let session = try await SFTPSession.start(over: connection)
-            do {
-                try await body(session)
-            } catch {
-                await session.close()
-                throw error
-            }
-            await session.close()
+            try await onSystemSFTPServer(body)
         }
 
         @Test func startReadsTheExtensions() async throws {

@@ -25,8 +25,20 @@ public enum FilesError: Error, Equatable, Sendable {
     case cancelled
     /// A batch past `TransferLimits`.
     case tooLarge
+    /// A rename's new name is taken (`FolderActions`).
+    case nameTaken
+    /// A name the host can't take: empty, `.` or `..`, with a `/` or a NUL, or over 255 bytes.
+    case badName
     /// An operation on this Mac failed.
     case local(LocalFailure)
+
+    /// The file server is gone or can't be trusted: only a new connection (Reconnect) helps.
+    public var isLinkLost: Bool {
+        switch self {
+        case .connectionLost, .ended, .timedOut, .protocolBroken: true
+        default: false
+        }
+    }
 
     /// The error for a STATUS code that isn't OK; the host's text is never kept.
     init(status code: SFTPStatusCode) {
@@ -81,6 +93,8 @@ public enum FilesError: Error, Equatable, Sendable {
         case .cancelled: "The transfer was stopped."
         case .tooLarge:
             "There are too many items to copy at once (at most \(TransferLimits.maxEntries.formatted(.number.locale(Locale(identifier: "en_US")))), \(TransferLimits.maxDepth) folders deep)."
+        case .nameTaken: "An item with that name already exists on \(host)."
+        case .badName: "That name can't be used on \(host)."
         case .local(let failure): failure.message
         }
     }
