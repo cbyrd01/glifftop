@@ -7,6 +7,9 @@ public enum ConnectFailure: Equatable, Sendable {
     case permissionDenied
     case agentRefused
     case hostNotFound
+    /// ssh couldn't resolve a `.local` name: an mDNS lookup on the local network, which macOS
+    /// may refuse Glifftop.
+    case localNameNotFound
     case connectionRefused
     case unreachable
     /// ssh had no route to the host: the host is off the network, or macOS refuses Glifftop
@@ -34,6 +37,11 @@ public enum ConnectFailure: Equatable, Sendable {
     /// Anything else: the last line ssh printed, or the exit status.
     case other(String)
 
+    /// Where macOS's Local Network consent is, for a failure it may cause.
+    private static let localNetworkHint =
+        "If it is on your local network, check that Glifftop is allowed in System Settings "
+        + "▸ Privacy & Security ▸ Local Network."
+
     public var message: String {
         switch self {
         case .unknownHostKey:
@@ -53,11 +61,10 @@ public enum ConnectFailure: Equatable, Sendable {
             "Your ssh agent declined to sign in. Approve the request in your agent (for example, "
                 + "1Password) and try again."
         case .hostNotFound: "That host name couldn't be found."
+        case .localNameNotFound: "That host name couldn't be found. " + Self.localNetworkHint
         case .connectionRefused: "The host refused the connection. Is ssh running there?"
         case .unreachable: "The host couldn't be reached."
-        case .noRoute:
-            "The host couldn't be reached. If it is on your local network, check that Glifftop is "
-                + "allowed in System Settings ▸ Privacy & Security ▸ Local Network."
+        case .noRoute: "The host couldn't be reached. " + Self.localNetworkHint
         case .serverNotInstalled: "gliff-server isn't installed on the host, or isn't on its PATH."
         case .channelRefused: "The host refused another session on this connection."
         case .sharedConnectionLost: "The connection to the host was lost."
