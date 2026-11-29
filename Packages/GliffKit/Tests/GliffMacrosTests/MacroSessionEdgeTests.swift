@@ -9,6 +9,46 @@ import Testing
 @Suite struct MacroSessionEdgeTests {
     var fixture = MacroSessionFixture()
 
+    /// View ▸ Screen after the session ended starts the connection again, as Try Again does: a
+    /// `before` macro that stopped it stops this one too.
+    @Test func aSwitchAfterTheEndStartsTheConnection() {
+        #expect(MacroConnectKind.screenSwitch(sessionEnded: false, reconnecting: false) == .screenSwitch)
+        #expect(MacroConnectKind.screenSwitch(sessionEnded: true, reconnecting: false) == .tryAgain)
+    }
+
+    /// A switch during a reconnect's wait (the session ended, its end not shown) stays in the
+    /// connection, as the reconnect does.
+    @Test func aSwitchWhileReconnectingStaysInTheConnection() {
+        #expect(MacroConnectKind.screenSwitch(sessionEnded: true, reconnecting: true) == .screenSwitch)
+    }
+
+    /// A Focused Monitor mirror restarted in place on another screen carries on the same
+    /// connect: its `before` macros, already run, don't run again, and its `ready` ones run
+    /// once the restart's session reaches HelloAck.
+    @Test mutating func aRestartInPlaceRunsNoBeforeMacroAgain() {
+        let list = [fixture.macro("Wake", .before, stops: true), fixture.macro("Layout", .ready)]
+        #expect(fixture.finish(fixture.connect(.person, list)).startsSession)
+        let restart = fixture.connect(.restart, list)
+        #expect(restart.batches.isEmpty && restart.startsSession)
+        #expect(fixture.reach(list).ran == ["Layout"])
+        #expect(
+            fixture.session.continues(
+                .restart, machineID: fixture.machineID, destination: fixture.destination))
+    }
+
+    /// A try or a switch to the same machine and destination goes on with these rules; a new
+    /// connection, another machine or another destination starts new ones.
+    @Test func whichConnectsGoOnWithTheseRules() {
+        let session = fixture.session
+        let (id, destination) = (fixture.machineID, fixture.destination)
+        #expect(session.continues(.reconnectTry, machineID: id, destination: destination))
+        #expect(session.continues(.screenSwitch, machineID: id, destination: destination))
+        #expect(!session.continues(.person, machineID: id, destination: destination))
+        #expect(!session.continues(.tryAgain, machineID: id, destination: destination))
+        #expect(!session.continues(.reconnectTry, machineID: UUID(), destination: destination))
+        #expect(!session.continues(.screenSwitch, machineID: id, destination: "person@192.0.2.10"))
+    }
+
     @Test mutating func aHelloAckAfterTheEndDoesNothing() {
         let list = [fixture.macro("Layout", .ready)]
         _ = fixture.finish(fixture.connect(.person, list))

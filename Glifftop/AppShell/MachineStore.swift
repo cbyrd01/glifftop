@@ -1,5 +1,6 @@
 import Foundation
 import GliffMachines
+import GliffMacros
 import Observation
 
 /// The saved machines, kept in `UserDefaults` (key `machines`) as GliffMachines' JSON and
@@ -40,8 +41,17 @@ import Observation
         store()
     }
 
+    /// Removes the machine, and its macro log.
     func remove(id: UUID) {
         list.remove(id: id)
+        store()
+        MacroEnvironment.logs.clear(machineID: id)
+    }
+
+    /// Always Run: `shown`'s approval, kept while its text and moment are the stored ones
+    /// (`MachineList.approve`).
+    func approve(_ shown: Macro, destination: String, machineID: UUID) {
+        list.approve(shown, destination: destination, of: machineID, sealer: MacroEnvironment.sealer)
         store()
     }
 

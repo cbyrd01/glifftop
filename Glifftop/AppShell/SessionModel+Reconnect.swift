@@ -1,5 +1,6 @@
 import Foundation
 import GliffMachines
+import GliffMacros
 import GliffSession
 import GliffTransport
 import GliffVideo
@@ -69,18 +70,23 @@ extension SessionModel {
     }
 
     /// Whether Reconnect has something to do.
-    var canReconnect: Bool { isActive && (isReconnecting || canTryAgain || isInterrupted) }
+    var canReconnect: Bool { isActive && (isReconnecting || offersTryAgain || isInterrupted) }
 
     /// Whether the ended session has a destination to try again (a session that failed to
     /// start has none).
     var canTryAgain: Bool { phase == .ended && destination != nil }
+
+    /// Whether the ended screen and Reconnect offer Try Again: not after a `before` macro
+    /// stopped the session.
+    var offersTryAgain: Bool { canTryAgain && snapshot.end?.offersTryAgain != false }
 
     /// Try Again on the ended screen: a new session to the same destination, with the window's
     /// options (the screen the sheet saved since, if any; else the window's own, asked for as a
     /// reconnect's try asks).
     func tryAgain() {
         guard let destination else { return }
-        start(destination, screen: sheetScreen ?? screenChoice, restoring: sheetScreen == nil)
+        start(
+            destination, screen: sheetScreen ?? screenChoice, restoring: sheetScreen == nil, kind: .tryAgain)
     }
 
     /// The monitor the window shows, or is about to: a reconnecting Focused Monitor mirror's, the
@@ -89,10 +95,13 @@ extension SessionModel {
 
     /// A session that asked for the monitor a Focused Monitor mirror last showed ended with it
     /// missing (`ReconnectScreen`): the same try, or Try Again, asks for the focused monitor at
-    /// once, its end never shown nor counted as a reconnect's try.
+    /// once, its end never shown nor counted as a reconnect's try. Its macros carry on the same
+    /// connect: no `before` macro runs again.
     func restartsFocused(after end: SessionEnd, on destination: SSHTarget, reconnecting: Bool) -> Bool {
         guard !quitting, reconnectScreen.forgetsMissing(end) else { return false }
-        start(destination, screen: screenChoice, reconnecting: reconnecting, restoring: true)
+        start(
+            destination, screen: screenChoice, reconnecting: reconnecting, restoring: true,
+            kind: .restart)
         return true
     }
 
@@ -115,7 +124,10 @@ extension SessionModel {
             reconnectScreen.streamed(screenChoice, output: outputName)
             resumeAttempt(.streaming)
             if let destination { OpenSessions.shared.reached(destination, by: self) }
+        case .waitingForVideo:
+            if let info = snapshot.session { macros.reached(info) }
         case .ended:
+            macros.linkLost()
             let end = snapshot.end ?? .connectionLost
             if reconnectRun?.waiter != nil {
                 resumeAttempt(.ended(end))

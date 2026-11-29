@@ -2,6 +2,7 @@ import GliffInput
 import GliffProtocol
 import GliffSession
 import GliffVideo
+import Metal
 
 /// The picture shown and its window sizing, the cursor shapes the video view shows, the
 /// activation target and the view target the remote screen follows.
@@ -13,6 +14,27 @@ extension SessionModel {
         if let shownStream { return (shownStream, renderer) }
         if let heldPicture { return (heldPicture.stream, renderer) }
         return nil
+    }
+
+    /// The decoder for a new session, publishing into `slot`, on the renderer's device.
+    func makeDecoder() throws(VideoError) -> VideoToolboxDecoder {
+        try VideoToolboxDecoder(device: try sharedRenderer().device, slot: slot)
+    }
+
+    /// `renderer`, made on first use.
+    func sharedRenderer() throws(VideoError) -> PictureRenderer {
+        if let renderer { return renderer }
+        guard let device = MTLCreateSystemDefaultDevice() else { throw .noMetalDevice }
+        let made = try PictureRenderer(device: device)
+        renderer = made
+        return made
+    }
+
+    /// View ▸ Actual Size: the picture 1:1, so Scale to Fit goes off (and off on the machine,
+    /// as unticking it does), and the window fitted to it again.
+    func actualSize() {
+        scaleToFit = false
+        actualSizeRequests += 1
     }
 
     /// Sets `hasPicture` when `picture` comes or goes.

@@ -1,4 +1,5 @@
 import Foundation
+import GliffMacros
 import GliffSession
 import GliffTransport
 
@@ -16,13 +17,22 @@ enum AppConnections {
 
     /// A session's way to the host: gliff-server as a channel on its shared connection.
     /// `fresh`: the person's own attempt, which asks for a sign-in again. `asker`: the window
-    /// that answers the sign-in's questions.
+    /// that answers the sign-in's questions. `before`: the connect's `before` macros, which the
+    /// channel waits for (`BeforeSessionTransport`).
     static func session(
-        on target: SSHTarget, serverArguments: [String], fresh: Bool, asker: any SignInAsker
-    ) -> ChannelTransport {
+        on target: SSHTarget, serverArguments: [String], fresh: Bool, asker: any SignInAsker,
+        before: BeforeGate? = nil
+    ) -> any Transport {
         let command = SSHCommand(target: target, serverArguments: serverArguments).remoteCommand
-        return ChannelTransport(
+        let channel = ChannelTransport(
             connections: shared, target: target, command: command, fresh: fresh, asker: asker)
+        guard let before else { return channel }
+        return BeforeSessionTransport(inner: channel, prepare: before.wait)
+    }
+
+    /// Runs macros on `target`'s shared connection, as one-shot channels.
+    static func macroRunner(on target: SSHTarget) -> MacroRunner {
+        MacroRunner(connections: shared, target: target)
     }
 
     /// Ends every connection: at quit, once the sessions have said Bye.

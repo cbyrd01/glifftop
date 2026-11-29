@@ -1,3 +1,4 @@
+import GliffMacros
 import GliffSession
 import GliffTransport
 
@@ -6,11 +7,15 @@ import GliffTransport
 extension SessionModel {
     /// View ▸ Screen: a new session to the same host showing `choice`, keeping the window's
     /// text size and Scale to Fit. gliff-server picks its output only at start. The
-    /// same choice again only once the session has ended: it tries that screen once more.
+    /// same choice again only once the session has ended: it tries that screen once more. Once
+    /// the session has ended for good, not reconnecting, its macros run as Try Again's.
     func switchScreen(_ choice: ScreenChoice) {
-        guard let destination, choice != screenChoice || snapshot.phase == .ended else { return }
+        let ended = snapshot.phase == .ended
+        guard let destination, choice != screenChoice || ended else { return }
         isSwitching = true
-        start(destination, screen: choice)
+        start(
+            destination, screen: choice,
+            kind: .screenSwitch(sessionEnded: ended, reconnecting: isReconnecting))
     }
 
     /// The monitor the ended session asked for by name, when the host has no such monitor

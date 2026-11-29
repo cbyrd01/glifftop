@@ -30,7 +30,7 @@ struct SessionEndedView: View {
                 }
                 Button("Close", action: model.backToMachines)
                     .keyboardShortcut(.cancelAction)
-                if model.canTryAgain {
+                if model.offersTryAgain {
                     Button("Try Again", action: model.tryAgain)
                         .keyboardShortcut(model.missingMonitor == nil ? .defaultAction : nil)
                 }

@@ -67,7 +67,8 @@ connection, before the session, once the screen exists, on demand and at Disconn
   the time and the stored list, returning what to do. It asks only at a person's connect (Try
   Again included) and at Run Macro, before the host is reached; elsewhere an unapproved macro is
   logged "Not run: not approved". Answers hold for the connection, for that text and moment.
-  A try or a Screen switch stays in the connection; a switch runs no `disconnect` macros.
+  A try, a Screen switch (but one after the session ended for good) and a restart in place stay
+  in the connection; a switch runs no `disconnect` macros, and a restart no `before` macro again.
   Disconnect, closing and quitting cancel the window's other runs and run the `disconnect`
   macros only when the session reached HelloAck and isn't interrupted, reconnecting or ended,
   then end the departing session when they finish or at 5 s. "Stop the session if this fails"
@@ -82,6 +83,12 @@ connection, before the session, once the screen exists, on demand and at Disconn
   throw; `macroFailed` ends the session `.connectFailed(.macroFailed)`, and a sign-in failure
   thrown passes through as the session's own. `MacroAction.startResult` turns the action that
   ends a `before` batch (`startSession`, `stopSession`, `failStart`) into what `prepare` does.
+- `BeforeGate`: one connect's `before` outcome, between the window and its
+  `BeforeSessionTransport`: settled once (the first outcome holds), waited for by `prepare`, a
+  cancel ending the wait `.cancelled`. It holds values only, never a window.
+- `MacroSession.continues`: whether a connect (a try, a Screen switch) keeps the window's rules,
+  for the same machine and destination; a person's connect, Try Again and a switch after the
+  session ended start the connection again.
 - `MacroSequence`: a batch's runs one at a time, in order; a failure doesn't stop the next, and
   after a cancel the rest are "Stopped" without starting.
 - **Trust:** only the person's own scripts run, each approved once with its full text in front

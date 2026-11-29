@@ -45,8 +45,8 @@ public struct MacroSession: Sendable {
         var deadline: ContinuousClock.Instant?
     }
 
-    let machineID: UUID
-    let destination: String
+    public let machineID: UUID
+    public let destination: String
     let sealer: any MacroSealer
 
     var automatic = true
@@ -61,6 +61,13 @@ public struct MacroSession: Sendable {
     /// The window's machine, as stored, with its destination: approvals are checked for it.
     public init(machineID: UUID, destination: String, sealer: any MacroSealer) {
         (self.machineID, self.destination, self.sealer) = (machineID, destination, sealer)
+    }
+
+    /// Whether a connect of `kind` to machine `machineID` at `destination` goes on with these
+    /// rules: a reconnect's try or a switch of the same machine and destination. Any other
+    /// connect starts new rules, and the window ends these ones' runs.
+    public func continues(_ kind: MacroConnectKind, machineID: UUID, destination: String) -> Bool {
+        !kind.startsConnection && machineID == self.machineID && destination == self.destination
     }
 
     public mutating func handle(_ event: MacroEvent, now: ContinuousClock.Instant) -> [MacroAction] {
@@ -95,6 +102,10 @@ public struct MacroSession: Sendable {
     private mutating func connect(
         _ kind: MacroConnectKind, list: [Macro], screen: ScreenChoice, access: MacroAccess
     ) -> [MacroAction] {
+        if kind == .restart {
+            (self.screen, phase) = (screen, .connecting)
+            return cancel { $0.moment == .before || $0.moment == .ready } + [.startSession]
+        }
         var actions = closeQuestions()
         if kind.startsConnection {
             (answers, ranOnce) = ([:], [])

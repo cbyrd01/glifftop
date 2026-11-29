@@ -1,11 +1,11 @@
 import Foundation
 import GliffClipboard
 import GliffMachines
+import GliffMacros
 import GliffProtocol
 import GliffSession
 import GliffTransport
 import GliffVideo
-import Metal
 import Observation
 import os
 
@@ -21,7 +21,10 @@ import os
                 if let stream { showing(stream) }
             }
             refreshHasPicture()
-            if snapshot.isInterrupted != isInterrupted { isInterrupted = snapshot.isInterrupted }
+            if snapshot.isInterrupted != isInterrupted {
+                isInterrupted = snapshot.isInterrupted
+                macros.interrupted(isInterrupted)
+            }
             if snapshot.phase != phase { phase = snapshot.phase }
             if snapshot.clipboard != clipboardActivity { clipboardActivity = snapshot.clipboard }
             let active = snapshot.phase != .idle
@@ -135,6 +138,8 @@ import os
     private(set) var phase = SessionSnapshot.Phase.idle
     /// The host's read of the Mac clipboard, set only when it changes: the toolbar shows it.
     private(set) var clipboardActivity: ClipboardActivity?
+    /// The window's macros: its connections' runs and questions.
+    let macros = MacroController()
     /// Input capture (keys and pointer) for this window's session.
     let capture = CaptureController()
     /// This window's, never another's: the Debug inspector's key.
@@ -212,7 +217,7 @@ import os
         var testCursorShape = false
     #endif
     /// Draws pictures into the video view: made on the first connect, then kept.
-    private(set) var renderer: PictureRenderer?
+    var renderer: PictureRenderer?
     /// Connection Info's popover (⌘I, the toolbar's ⓘ); closed at each session's start and at
     /// Back.
     var showsConnectionInfo = false
@@ -223,7 +228,7 @@ import os
     /// by the toolbar and the status bar; a new session's runs count again.
     var dismissedClipboardRun: Int?
     /// Counts View ▸ Actual Size: each one fits the window to the remote view again.
-    private(set) var actualSizeRequests = 0
+    var actualSizeRequests = 0
 
     private static let logger = Logger(subsystem: "io.github.cbyrd01.Glifftop", category: "session")
 
@@ -239,9 +244,11 @@ import os
 
     /// Ends any session, then starts one with `destination` showing `screen`; a reconnect's
     /// try (or a revival) keeps the window's size. It, or Try Again (`restoring`), asks for
-    /// what `reconnectScreen` says; any other start follows the host's focus afresh.
+    /// what `reconnectScreen` says; any other start follows the host's focus afresh. `kind`, for
+    /// the macros: by default a reconnect's try, else the person's connect.
     func start(
-        _ destination: SSHTarget, screen: ScreenChoice, reconnecting: Bool = false, restoring: Bool = false
+        _ destination: SSHTarget, screen: ScreenChoice, reconnecting: Bool = false, restoring: Bool = false,
+        kind: MacroConnectKind? = nil
     ) {
         guard !quitting else {
             isSwitching = false
@@ -283,9 +290,14 @@ import os
             snapshot.apply(.ended(.decoderFailed(error.setupFailure)))
             return
         }
+        let fresh = asksAgain(reconnecting)
+        let before = macroStart(
+            destination: destination, screen: screen,
+            kind: kind ?? (reconnecting ? .reconnectTry : .person), fresh: fresh
+        )
         let session = makeSession(
-            to: destination, screen: restores ? reconnectScreen.screen(for: screen) : screen,
-            reconnecting: reconnecting, decoder: decoder)
+            to: destination, screen: restores ? reconnectScreen.screen(for: screen) : screen, fresh: fresh,
+            before: before, decoder: decoder)
         self.session = session
         sendViewTarget()
         if inLiveResize { session.setLiveResize(true) }
@@ -311,27 +323,6 @@ import os
         }
     }
 
-    /// The decoder for a new session, publishing into `slot`, on the renderer's device.
-    private func makeDecoder() throws(VideoError) -> VideoToolboxDecoder {
-        try VideoToolboxDecoder(device: try sharedRenderer().device, slot: slot)
-    }
-
-    /// `renderer`, made on first use.
-    private func sharedRenderer() throws(VideoError) -> PictureRenderer {
-        if let renderer { return renderer }
-        guard let device = MTLCreateSystemDefaultDevice() else { throw .noMetalDevice }
-        let made = try PictureRenderer(device: device)
-        renderer = made
-        return made
-    }
-
-    /// View ▸ Actual Size: the picture 1:1, so Scale to Fit goes off (and off on the machine,
-    /// as unticking it does), and the window fitted to it again.
-    func actualSize() {
-        scaleToFit = false
-        actualSizeRequests += 1
-    }
-
     /// Stops any reconnect, then ends the session (`endSession`), the window staying where it
     /// is: for closing the window and quitting. Disconnect is `backToMachines()`.
     func stopSession() {
@@ -345,7 +336,7 @@ import os
     func endSession(abandoningAQuietLink: Bool = false) {
         capture.detach()
         clipboard.detach()
-        guard let session else { return }
+        guard let session, !macros.isDeparting(session) else { return }
         Task { await session.disconnect(abandoningAQuietLink: abandoningAQuietLink) }
     }
 
@@ -355,6 +346,8 @@ import os
     func shutdown() async {
         quitting = true
         screenList.stop()
+        // Before the Bye: the session departs with its `disconnect` macros when they run.
+        macros.ending(session)
         stopSession()
         await running?.value
     }
@@ -371,6 +364,8 @@ import os
     /// doing, reconnecting too; Close puts an ended one away. The end screen is only for ends
     /// the person didn't choose.
     func backToMachines() {
+        // Before the Bye: the session departs with its `disconnect` macros when they run.
+        macros.ending(session)
         stopSession()
         clearSession()
     }

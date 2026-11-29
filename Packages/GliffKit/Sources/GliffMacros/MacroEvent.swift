@@ -2,15 +2,24 @@ public import Foundation
 public import GliffTransport
 
 /// How a connect came about (spec 3.1). A person's connect and Try Again start a connection; a
-/// reconnect's try and a View ▸ Screen switch stay in it.
+/// reconnect's try, a View ▸ Screen switch and a restart in place stay in it.
 public enum MacroConnectKind: Equatable, Sendable {
     case person
     case tryAgain
     case reconnectTry
     case screenSwitch
+    /// The same connect started again in place on another screen (a Focused Monitor mirror
+    /// whose monitor is gone): its `before` macros, already run, don't run again.
+    case restart
 
     /// Whether this starts a connection, and so may ask about macros.
-    var startsConnection: Bool { self == .person || self == .tryAgain }
+    public var startsConnection: Bool { self == .person || self == .tryAgain }
+
+    /// View ▸ Screen's start: a switch of a live session or of one reconnecting, or, once the
+    /// session has ended for good, a start of the connection again, as Try Again's.
+    public static func screenSwitch(sessionEnded: Bool, reconnecting: Bool) -> MacroConnectKind {
+        sessionEnded && !reconnecting ? .tryAgain : .screenSwitch
+    }
 }
 
 /// The person's answer to a macro's question. Always Run is `.run`, its approval stored by the

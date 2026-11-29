@@ -34,6 +34,9 @@ enum AppSettings {
     /// order (`MonitorPlacement`); off by default. An app setting: it depends on this Mac's
     /// displays.
     static let placeMonitorWindowsKey = "placeMonitorWindows"
+    /// Settings ▸ Run macros automatically: on unless turned off; off, only Connection ▸ Run
+    /// Macro runs them.
+    static let runsMacrosAutomaticallyKey = "macrosRunAutomatically"
 
     /// Settings' input mode, which each new window starts in.
     static var inputMode: CaptureMode {
@@ -51,6 +54,9 @@ enum AppSettings {
             reconnects: defaults.object(forKey: reconnectsKey) as? Bool ?? true)
     }
     static var placesMonitorWindows: Bool { UserDefaults.standard.bool(forKey: placeMonitorWindowsKey) }
+    static var runsMacrosAutomatically: Bool {
+        UserDefaults.standard.object(forKey: runsMacrosAutomaticallyKey) as? Bool ?? true
+    }
     /// Settings' Share the clipboard, which a machine with no setting of its own follows.
     static var clipboardSharing: ClipboardSharing {
         let defaults = UserDefaults.standard

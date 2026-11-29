@@ -10,9 +10,11 @@ struct GlifftopApp: App {
             SessionWindow(request: request)
                 .onAppear {
                     AppPorts.shared.start()
+                    MacroEnvironment.prepare()
                     appDelegate.beforeQuit = {
                         await OpenSessions.shared.shutdownAll()
                         await AppConnections.closeAll()
+                        await MacroEnvironment.flush()
                     }
                     appDelegate.guardsQuit = { OpenSessions.shared.models.contains { $0.canDisconnect } }
                 }
