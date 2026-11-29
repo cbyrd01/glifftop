@@ -42,6 +42,12 @@ public enum SSHErrorClassifier {
             // sshd closing the connection before its greeting: still starting, or too busy.
             // One that never greets within `ConnectTimeout` is a timeout, below.
             if has("Connection refused") || has("kex_exchange_identification") { return .connectionRefused }
+            // This Mac's own connect. A jump host's, in its "channel 0: open failed" line, is an
+            // unreachable host.
+            let ownConnect = stderr.split(whereSeparator: \.isNewline).contains {
+                $0.hasPrefix("ssh: connect to host ") && $0.hasSuffix("No route to host")
+            }
+            if ownConnect { return .noRoute }
             if unreachablePhrases.contains(where: has) { return .unreachable }
         }
         // 127 is the shell's "command not found", in whatever words the shell uses.

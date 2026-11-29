@@ -9,6 +9,9 @@ public enum ConnectFailure: Equatable, Sendable {
     case hostNotFound
     case connectionRefused
     case unreachable
+    /// ssh had no route to the host: the host is off the network, or macOS refuses Glifftop
+    /// the local network.
+    case noRoute
     case serverNotInstalled
     /// The host refused another session on the shared connection (sshd's `MaxSessions`).
     case channelRefused
@@ -52,6 +55,9 @@ public enum ConnectFailure: Equatable, Sendable {
         case .hostNotFound: "That host name couldn't be found."
         case .connectionRefused: "The host refused the connection. Is ssh running there?"
         case .unreachable: "The host couldn't be reached."
+        case .noRoute:
+            "The host couldn't be reached. If it is on your local network, check that Glifftop is "
+                + "allowed in System Settings ▸ Privacy & Security ▸ Local Network."
         case .serverNotInstalled: "gliff-server isn't installed on the host, or isn't on its PATH."
         case .channelRefused: "The host refused another session on this connection."
         case .sharedConnectionLost: "The connection to the host was lost."
