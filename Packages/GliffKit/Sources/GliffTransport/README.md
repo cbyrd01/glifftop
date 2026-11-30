@@ -19,6 +19,11 @@ Owns the byte stream to a gliff-server: the `Transport` seam, and ssh.
   `SSHErrorClassifier` turns ssh's stderr into a `ConnectFailure` with a plain-language
   `message` (for a changed host key, with the key ssh printed; the `ssh-keygen -R` name of the
   old key comes from the person's ssh config, never from that text, which a host can write).
+  This Mac's own "No route to host" (ssh's connect, or macOS nc's as a ProxyCommand) is
+  `noRoute`, and ssh's unresolved `.local` name `localNameNotFound`: macOS refuses an app the
+  local network that way, so their messages say where to allow Glifftop. Only lines in this
+  Mac's own words count: a jump host's "No route to host" is `unreachable`, and the host's own
+  text never gives the hint.
 - **Host text:** `HostText.isHidden` is what text from a host never shows as it came: control
   and format characters and line and paragraph breaks (`HostText.hiddenCategories`). ssh's
   lines, sign-in questions, GliffPorts' process names and GliffFiles' names all follow it.

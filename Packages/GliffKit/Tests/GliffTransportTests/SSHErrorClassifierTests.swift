@@ -28,6 +28,18 @@ import Testing
         Case(
             stderr: "ssh: Could not resolve hostname nope: nodename nor servname provided, or not known\n",
             status: 255, failure: .hostNotFound),
+        // A .local name is an mDNS lookup on the local network, which macOS may refuse Glifftop.
+        Case(
+            stderr:
+                "ssh: Could not resolve hostname omarchy.local: nodename nor servname provided, or not known\n",
+            status: 255, failure: .localNameNotFound),
+        Case(
+            stderr:
+                "ssh: Could not resolve hostname omarchy.LOCAL.: nodename nor servname provided, or not known\n",
+            status: 255, failure: .localNameNotFound),
+        Case(
+            stderr: "ssh: Could not resolve hostname localhost.example: nodename nor servname provided\n",
+            status: 255, failure: .hostNotFound),
         Case(
             stderr: "ssh: connect to host omarchy port 22: Connection refused\n", status: 255,
             failure: .connectionRefused),
@@ -52,7 +64,26 @@ import Testing
             failure: .unreachable),
         Case(
             stderr: "ssh: connect to host omarchy port 22: No route to host\n", status: 255,
+            failure: .noRoute),
+        // A jump host's connect, not this Mac's: no hint about this Mac's Local Network setting.
+        Case(
+            stderr:
+                "channel 0: open failed: connect failed: No route to host\r\nstdio forwarding failed\r\nConnection closed by UNKNOWN port 65535\r\n",
+            status: 255, failure: .unreachable),
+        // A ProxyCommand runs on this Mac, so its connect is this Mac's too.
+        Case(
+            stderr: "nc: connectx to omarchy port 22 (tcp) failed: No route to host\n"
+                + "Connection closed by UNKNOWN port 65535\n",
+            status: 255, failure: .noRoute),
+        // A jump host's nc (`ProxyCommand ssh jump nc %h %p`), in Linux's words: not this Mac's.
+        Case(
+            stderr: "nc: connect to omarchy port 22 (tcp) failed: No route to host\n", status: 255,
             failure: .unreachable),
+        // Text the host wrote, such as a banner, is never this Mac's connect or lookup.
+        Case(
+            stderr: "Welcome! No route to host omarchy.local today\n"
+                + "Could not resolve hostname omarchy.local: x\nConnection closed by 10.0.0.1 port 22\n",
+            status: 255, failure: .hostNotFound),
         Case(
             stderr: "ssh: connect to host omarchy port 22: Network is unreachable\n", status: 255,
             failure: .unreachable),
@@ -225,7 +256,8 @@ import Testing
     @Test func everyFailureHasAMessage() {
         let all: [ConnectFailure] = [
             .unknownHostKey, .changedHostKey(), .permissionDenied, .agentRefused, .hostNotFound,
-            .connectionRefused, .unreachable, .serverNotInstalled, .hostKeyDenied, .signInCancelled,
+            .localNameNotFound, .connectionRefused, .unreachable, .noRoute, .serverNotInstalled,
+            .hostKeyDenied, .signInCancelled,
             .tooManyQuestions, .hostKeyUnchecked, .unknownQuestion,
             .changedHostKey(fingerprint: "SHA256:abc", knownHostsName: "omarchy"),
         ]
@@ -235,5 +267,8 @@ import Testing
         // Plain text: SwiftUI shows a String verbatim, so no Markdown or placeholders.
         for failure in all { #expect(!failure.message.contains("`") && !failure.message.contains("<")) }
         #expect(!ConnectFailure.changedHostKey().message.contains("ssh-keygen"))
+        #expect(ConnectFailure.noRoute.message.contains("Local Network"))
+        #expect(!ConnectFailure.unreachable.message.contains("Local Network"))
+        #expect(ConnectFailure.localNameNotFound.message.contains("Local Network"))
     }
 }

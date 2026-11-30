@@ -141,7 +141,7 @@ public enum SessionEnd: Error, Equatable, Sendable {
         switch self {
         // serverError is only ever a code outside 1–255, which upstream says a retry may fix.
         case .connectionLost, .serverSetupFailed, .serverError, .connectFailed(.unreachable),
-            .connectFailed(.channelRefused), .connectFailed(.sharedConnectionLost):
+            .connectFailed(.noRoute), .connectFailed(.channelRefused), .connectFailed(.sharedConnectionLost):
             true
         default: false
         }

@@ -24,7 +24,8 @@ struct ReconnectPolicyTests {
 
     @Test(arguments: [
         SessionEnd.connectionLost, .serverSetupFailed("x"), .serverError(code: 300, message: "x"),
-        .connectFailed(.unreachable), .connectFailed(.channelRefused), .connectFailed(.sharedConnectionLost),
+        .connectFailed(.unreachable), .connectFailed(.noRoute), .connectFailed(.channelRefused),
+        .connectFailed(.sharedConnectionLost),
     ])
     func anEndThatMayReconnectRetries(_ end: SessionEnd) {
         var policy = ReconnectPolicy()
@@ -33,7 +34,9 @@ struct ReconnectPolicyTests {
 
     /// After a wake or a network change, DNS or the host's sshd may still be coming back, or ssh
     /// may fail in words it doesn't classify ("Connection closed by … port 22").
-    @Test(arguments: [ConnectFailure.hostNotFound, .connectionRefused, .other("Connection closed")])
+    @Test(arguments: [
+        ConnectFailure.hostNotFound, .localNameNotFound, .connectionRefused, .other("Connection closed"),
+    ])
     func aPassingConnectFailureRetriesOnARetry(_ failure: ConnectFailure) {
         var policy = ReconnectPolicy()
         _ = policy.next(after: .connectionLost)
@@ -41,7 +44,7 @@ struct ReconnectPolicyTests {
     }
 
     /// A host that was never reached (a typo) isn't tried again.
-    @Test(arguments: [ConnectFailure.hostNotFound, .connectionRefused, .other("x")])
+    @Test(arguments: [ConnectFailure.hostNotFound, .localNameNotFound, .connectionRefused, .other("x")])
     func aConnectFailureFirstNeverRetries(_ failure: ConnectFailure) {
         var policy = ReconnectPolicy()
         #expect(policy.next(after: .connectFailed(failure)) == nil)

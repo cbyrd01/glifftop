@@ -55,6 +55,9 @@ there the Mac pointer is hidden and the host's shows, a frame behind.
   `ssh <host>`. Glifftop asks ssh's questions in the window: a host key it doesn't know (Allow
   adds it to `~/.ssh/known_hosts`), a password, a key's passphrase or the host's own question.
   It never accepts a changed host key.
+- For a host on your local network, macOS asks once whether Glifftop may use the local
+  network, as the ssh it starts counts as Glifftop's own traffic. If that was refused, a
+  connect says where to allow it: System Settings ▸ Privacy & Security ▸ Local Network.
 
 Tested with gliff-server 0.4.3 and Hyprland 0.56.2 on an NVIDIA RTX 3070 Ti (Vulkan Video
 encode).
