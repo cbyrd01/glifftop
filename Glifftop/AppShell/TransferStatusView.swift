@@ -9,8 +9,10 @@ import SwiftUI
 struct TransferStatusView: View {
     let batch: TransferBatch?
     let host: String
-    /// The window whose sign-in questions a try again asks.
+    /// The session window whose sign-in questions a try again asks.
     let model: SessionModel?
+    /// The Files window whose sign-in and name questions a try again asks.
+    var files: FilesModel? = nil
     /// Space before it while shown (none while hidden).
     var leading: CGFloat = 0
     /// The Transfers list keeps a finished line.
@@ -90,11 +92,21 @@ struct TransferStatusView: View {
                     Button("Show in Files") { AppFiles.shared.showFiles(host: host, transfers: true) }
                 }
             case .tryAgain:
-                Button("Try Again") { AppFiles.shared.retry(batch, host: host, from: model) }
+                Button("Try Again") {
+                    AppFiles.shared.retry(
+                        batch, host: host, asker: (model?.signIn ?? files?.signIn)?.queue, clash: clash(batch)
+                    )
+                }
                 dismissButton(batch)
             }
         }
         .controlSize(.small)
+    }
+
+    /// For an upload into a folder, the Files window's asking; otherwise each name taken is kept.
+    private func clash(_ batch: TransferBatch) -> NameClashPolicy {
+        guard let files, case .upload(_, let destination, _) = batch.request else { return .keepBoth }
+        return files.clashPolicy(into: destination)
     }
 }
 

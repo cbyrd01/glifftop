@@ -13,8 +13,10 @@ import GliffSFTP
 ///   per-file temporary or `fsync`; its folders' times are set once they are full, then it is
 ///   renamed in.
 /// - Each temporary is in the ledger before it is made, and forgotten once renamed in or
-///   removed. A failure or a cancel removes it, and what the batch made in it, by name; one
-///   that can't be removed stays in the ledger for a later session.
+///   removed. A failure or a cancel removes it, with what it holds (`RemoteLeftovers`), once
+///   it may exist (an OPEN or MKDIR cut off may have made it); one that can't be removed stays
+///   in the ledger for a later session. A lost link during its RENAME in leaves it to the next
+///   try, which looks first (`TransferProgress.cutOffCommit`).
 /// - The batch stops at the first item that fails; items already copied stay.
 public struct Upload: Sendable {
     let session: SFTPSession
@@ -56,24 +58,26 @@ public struct Upload: Sendable {
         let temporary = destination.appending(temporaryName)
         let entry = LedgerEntry.remote(host: host, path: temporary, isFolder: top.isFolder)
         try await ledger.record(entry)
-        // Until the temporary is made, its name isn't the batch's to remove.
-        var made: Int?
+        // Until the temporary may exist, its name isn't the batch's to remove.
+        var made = false
+        var committing = false
         do throws(FilesError) {
             var copied = true
             if top.isFolder {
                 try await fill(top, at: temporary, contents: contents, settings: settings, made: &made)
             } else {
-                var created = false
-                defer { made = created ? 0 : nil }
                 copied = try await copy(
-                    top, to: temporary, block: settings.block, flush: settings.flush, created: &created)
+                    top, to: temporary, block: settings.block, flush: settings.flush, created: &made)
             }
             if copied {
+                committing = true
                 try await commit(temporary, as: name, isFolder: top.isFolder, remembered: &remembered)
             }
         } catch {
-            if let made {
-                await remove(entry, temporary: temporary, isFolder: top.isFolder, made: contents.prefix(made))
+            if committing, error.isLinkLost {
+                progress.cutOffCommit(entry)
+            } else if made {
+                await remove(entry)
             } else {
                 await ledger.forget(entry)
             }
@@ -83,17 +87,21 @@ public struct Upload: Sendable {
     }
 
     /// Makes the folder at `temporary` and fills it (`FolderFill`). `made` is set once the
-    /// folder is made, and counts the items of `contents` begun.
+    /// folder may exist.
     private func fill(
         _ top: UploadPlan.Item, at temporary: RemotePath, contents: ArraySlice<UploadPlan.Item>,
-        settings: TransferSettings, made: inout Int?
+        settings: TransferSettings, made: inout Bool
     ) async throws(FilesError) {
-        try await session.mkdir(temporary.raw, attributes: SFTPAttributes(permissions: Self.mode(top)))
-        made = 0
+        do throws(FilesError) {
+            try await session.mkdir(temporary.raw, attributes: SFTPAttributes(permissions: Self.mode(top)))
+        } catch {
+            made = error.isOutcomeUnknown
+            throw error
+        }
+        made = true
         progress.finishItem()
         try await FolderFill.run(contents, atOnce: settings.filesAtOnce) {
             (item) async throws(FilesError) -> FolderFill.Copy? in
-            made? += 1
             let path = Self.path(of: item, in: temporary)
             guard !item.isFolder else {
                 try await session.mkdir(path.raw, attributes: SFTPAttributes(permissions: Self.mode(item)))
@@ -114,7 +122,7 @@ public struct Upload: Sendable {
         }
     }
 
-    /// Copies one file to the new name `path`, setting `created` once the host has made it;
+    /// Copies one file to the new name `path`, setting `created` once the host may have made it;
     /// false when the Mac's item is no longer a regular file (skipped, counted and done).
     private func copy(
         _ item: UploadPlan.Item, to path: RemotePath, block: UInt32, flush: Bool, created: inout Bool
@@ -124,9 +132,15 @@ public struct Upload: Sendable {
             progress.finishItem()
             return false
         }
-        let handle = try await session.open(
-            path.raw, flags: [.write, .create, .exclusive],
-            attributes: SFTPAttributes(permissions: Self.mode(item)))
+        let handle: [UInt8]
+        do throws(FilesError) {
+            handle = try await session.open(
+                path.raw, flags: [.write, .create, .exclusive],
+                attributes: SFTPAttributes(permissions: Self.mode(item)))
+        } catch {
+            created = error.isOutcomeUnknown
+            throw error
+        }
         created = true
         do throws(FilesError) {
             try await pipeline.send(

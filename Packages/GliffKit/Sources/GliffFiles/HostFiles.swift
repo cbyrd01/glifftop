@@ -140,14 +140,14 @@ public actor HostFiles {
         nextOpening += 1
         let id = nextOpening
         let (channels, host, ledger) = (channels, host, ledger)
-        let (readsFolders, removesLeftovers) = (folders == nil, running == nil)
+        let (readsFolders, removesLeftovers, cutOffs) = (folders == nil, running == nil, cutOffs)
         let asker: (any SignInAsker)? = currentAsker() == nil ? nil : UsersAsker(files: self)
         opening = (
             id,
             Task {
                 let result = await Self.open(
                     channels: channels, asker: asker, host: host, ledger: ledger,
-                    readsFolders: readsFolders, removesLeftovers: removesLeftovers)
+                    readsFolders: readsFolders, removesLeftovers: removesLeftovers, except: cutOffs)
                 await finishOpening(id, result)
             }
         )
@@ -155,7 +155,7 @@ public actor HostFiles {
 
     private static func open(
         channels: FilesChannels, asker: (any SignInAsker)?, host: String, ledger: TemporaryLedger,
-        readsFolders: Bool, removesLeftovers: Bool
+        readsFolders: Bool, removesLeftovers: Bool, except cutOffs: Set<LedgerEntry>
     ) async -> Result<Opened, FilesError> {
         let connection: any ByteConnection
         do {
@@ -176,7 +176,8 @@ public actor HostFiles {
             : nil
         // An abandoned opening leaves the leftovers to the next: a try may be running by now.
         if removesLeftovers, !Task.isCancelled {
-            await RemoteLeftovers.remove(await ledger.remoteEntries(for: host), on: session, ledger: ledger)
+            await RemoteLeftovers.remove(
+                await ledger.remoteEntries(for: host, except: cutOffs), on: session, ledger: ledger)
         }
         return .success(Opened(session: session, folders: await folders))
     }

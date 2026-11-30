@@ -218,14 +218,15 @@ import os
         Task { await files.cancel(batch.id) }
     }
 
-    /// Tries a failed batch again, asking through `model`'s window, else through any session
-    /// window to the host.
-    func retry(_ batch: TransferBatch, host: String, from model: SessionModel?) {
+    /// Tries a failed batch again, asking its sign-in questions through `asker`, else through
+    /// any session window to the host; an upload that asks about taken names asks as `clash`
+    /// does.
+    func retry(_ batch: TransferBatch, host: String, asker: SignInQueue?, clash: NameClashPolicy) {
         guard let files = files(for: host) else { return }
-        let window = model ?? OpenSessions.shared.models.first { $0.destination?.value == host }
-        let asker = window?.signIn.queue
+        let asker =
+            asker ?? OpenSessions.shared.models.first { $0.destination?.value == host }?.signIn.queue
         Task {
-            await files.retry(batch.id, asker: asker)
+            await files.retry(batch.id, asker: asker, clash: clash)
             tries[batch.id, default: 0] += 1
             if promiseFolders[batch.id] != nil { watchPromise(of: batch) }
         }

@@ -86,7 +86,9 @@ The sftp client: a session over any byte stream.
   with their final permissions, renamed in when whole (plain RENAME, so a name taken meanwhile
   is never overwritten; Replace is `posix-rename`). A folder is filled under real names, up
   to 8 files at once, and the first failure stops the rest. Every temporary is in the ledger
-  before it is made; a failure or cancel removes it by name once it was made.
+  before it is made; a failure or cancel removes it by name, with what it holds, as a leftover
+  is removed, once it may exist (an OPEN or MKDIR cut off may have made it). A RENAME in cut
+  off by a lost link leaves the temporary out of the leftover passes for the next try.
 - `Download`: a batch from the host to this Mac under such names, made with `O_EXCL` and never
   over anything, each item quarantined and given its final permissions and time, then moved
   in with `RENAME_EXCL` or as "name 2". Inside a folder, a name this Mac takes as one already
@@ -123,13 +125,15 @@ The sftp client: a session over any byte stream.
     Downloads. A command that hasn't ended within 15 s counts as failed.
   - A session opened with no try running removes the host's leftovers by exact name
     (`RemoteLeftovers`). A folder, when LSTAT still finds a real directory, goes with what it
-    holds; anything else gets REMOVE, so no link is followed.
+    holds, LSTAT looking again at it and every folder above it up to the temporary before each
+    item; anything else gets REMOVE, so no link is followed.
   - Its pipeline narrows to 8 while a session window to the host streams.
 - The queue (`HostFiles+Queue`, `TransferBatch`): one batch at a time, in order, browsing
   between its requests. A drop's batch (`uploadToDownloads`) goes to the host's Downloads,
   read as the session opened, keeping both names.
   - Each try first removes the host's leftovers, then starts over the top-level items not
-    finished. Dismiss removes them when connected with no try running.
+    finished. Dismiss removes them when connected with no try running. An item whose RENAME
+    in a lost link cut off counts as finished when the next try finds its temporary gone.
   - Try Again takes the window that tries again: its asker, and, for an upload that asks about
     taken names, its asking.
   - `TransferActivity` (`ProcessInfo`'s, user-initiated with idle sleep held off) is held

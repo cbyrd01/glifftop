@@ -63,10 +63,10 @@ public actor TemporaryLedger {
         entries.compactMap { if case .local(let path) = $0, earlier.contains($0) { path } else { nil } }
     }
 
-    /// Every temporary recorded for `host` and not yet forgotten. A host's batches run one at a
-    /// time, so outside a running try each is a leftover.
-    public func remoteEntries(for host: String) -> [LedgerEntry] {
-        entries.filter { if case .remote(host, _, _) = $0 { true } else { false } }
+    /// Every temporary recorded for `host` and not yet forgotten, but those `kept`. A host's
+    /// batches run one at a time, so outside a running try each is a leftover.
+    public func remoteEntries(for host: String, except kept: Set<LedgerEntry> = []) -> [LedgerEntry] {
+        entries.filter { if case .remote(host, _, _) = $0, !kept.contains($0) { true } else { false } }
     }
 
     /// Removes each recorded local temporary (a folder with what the batch put in it; a link

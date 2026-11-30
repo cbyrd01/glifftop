@@ -63,8 +63,8 @@ enum FilesPlace: Hashable {
     @ObservationIgnored let files: HostFiles?
     @ObservationIgnored private let target: SSHTarget?
     @ObservationIgnored var user: FilesUser?
-    /// Closed: a join still on its way leaves at once.
-    @ObservationIgnored private var closed = false
+    /// Each opening's number: a join still on its way from an earlier one leaves at once.
+    @ObservationIgnored private var opening = 0
     @ObservationIgnored var waitingClashes: [ClashQuestion] = []
     @ObservationIgnored private var rowIndex: [FilesRow.ID: Int] = [:]
     @ObservationIgnored private var loading: Task<Void, Never>?
@@ -82,13 +82,14 @@ enum FilesPlace: Hashable {
     /// The window opened: joins the host's users, holds its ports as a window to the host does,
     /// and shows the home folder.
     func open() {
-        guard let files, let target, user == nil else { return }
-        closed = false
+        guard let files, let target, endPortsHold == nil else { return }
+        opening += 1
+        let mine = opening
         endPortsHold = AppPorts.shared.filesHold(target)
         let asker = signIn.queue
         Task {
             let user = await files.join(asker: asker)
-            guard !closed else { return await files.leave(user) }
+            guard opening == mine else { return await files.leave(user) }
             self.user = user
             await start()
         }
@@ -97,7 +98,7 @@ enum FilesPlace: Hashable {
     /// The window closed: its questions are answered Stop, and it leaves the users (the last
     /// one out closes the channel).
     func close() {
-        closed = true
+        opening += 1
         loading?.cancel()
         endPortsHold?()
         endPortsHold = nil

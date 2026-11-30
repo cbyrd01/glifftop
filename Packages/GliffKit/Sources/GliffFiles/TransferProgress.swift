@@ -44,6 +44,8 @@ public final class TransferProgress: Sendable {
     private let state: Mutex<Counts>
     /// Those waiting in `ended()`, by a number of their own. Taken before `state` when both are.
     private let waiters = Mutex(Waiters())
+    /// The temporary of the item whose RENAME in a lost link cut off this try, if one was.
+    private let cutOff = Mutex<LedgerEntry?>(nil)
 
     private struct Waiters {
         var next = 0
@@ -87,7 +89,16 @@ public final class TransferProgress: Sendable {
     }
 
     /// A try starts: nothing done yet, its plan not yet known.
-    func restart() { state.withLock { $0 = Counts(state: .running) } }
+    func restart() {
+        state.withLock { $0 = Counts(state: .running) }
+        cutOff.withLock { $0 = nil }
+    }
+
+    /// A lost link cut off the RENAME in of the item at `temporary`: it may be in place.
+    func cutOffCommit(_ temporary: LedgerEntry) { cutOff.withLock { $0 = temporary } }
+
+    /// The temporary whose RENAME in a lost link cut off this try, if one was.
+    var cutOffTemporary: LedgerEntry? { cutOff.withLock { $0 } }
 
     /// A try begins on `plan`, copying into the folder shown as `destination`: the counts
     /// start again from it.

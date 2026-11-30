@@ -101,6 +101,36 @@ import Testing
         #expect(store.load().isEmpty)
     }
 
+    /// An OPEN of a temporary cut off by a cancel may have made it: it is removed by name.
+    @Test func aTemporaryWhoseOpenWasCutOffIsRemoved() async throws {
+        defer { source.remove() }
+        try source.file("report.pdf", "x")
+        let peer = UploadPeer(silentOn: .open)
+        let (task, session) = try await start(peer, ["report.pdf"])
+        #expect(await eventually { peer.connection.requests.contains { $0.type == .open } })
+        task.cancel()
+        await #expect(throws: FilesError.cancelled) { try await task.valueWithin() }
+        await session.close()
+        let removed = peer.connection.requests.filter { $0.type == .remove }.map(UploadPeer.path)
+        #expect(removed.count == 1 && removed[0].contains("/.report.pdf.glifftop-"))
+        #expect(store.load().isEmpty)
+    }
+
+    /// A MKDIR of a temporary cut off by a cancel may have made it: it is removed by name.
+    @Test func aTemporaryWhoseMkdirWasCutOffIsRemoved() async throws {
+        defer { source.remove() }
+        try source.file("photos/a.jpg", "a")
+        let peer = UploadPeer(silentOn: .mkdir)
+        let (task, session) = try await start(peer, ["photos"])
+        #expect(await eventually { peer.connection.requests.contains { $0.type == .mkdir } })
+        task.cancel()
+        await #expect(throws: FilesError.cancelled) { try await task.valueWithin() }
+        await session.close()
+        let removed = peer.connection.requests.filter { $0.type == .rmdir }.map(UploadPeer.path)
+        #expect(removed.count == 1 && removed[0].contains("/.photos.glifftop-"))
+        #expect(store.load().isEmpty)
+    }
+
     /// A file that turned special after planning is skipped, counted, and counts as done.
     @Test func aFileTurnedSpecialIsSkippedAndDone() async throws {
         defer { source.remove() }

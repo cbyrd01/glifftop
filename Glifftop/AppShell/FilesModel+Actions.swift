@@ -39,15 +39,19 @@ extension FilesModel {
     /// about each name taken; the folder is listed again once the batch ends.
     func upload(_ urls: [URL], into destination: RemotePath? = nil) {
         guard let destination = destination ?? folder, !urls.isEmpty else { return }
-        let folderName = destination.shownName
-        let clash = NameClashPolicy.ask { [weak self] name, canReplace in
-            await self?.ask(name: name, in: folderName, canReplace: canReplace) ?? ClashAnswer(.stop)
-        }
-        let request = TransferRequest.upload(urls, to: destination, clash: clash)
+        let request = TransferRequest.upload(urls, to: destination, clash: clashPolicy(into: destination))
         Task { [weak self, host, asker = signIn.queue] in
             guard let batch = await AppFiles.shared.enqueue(request, host: host, asker: asker) else { return }
             _ = await batch.progress.ended()
             if self?.folder == destination { self?.reload() }
+        }
+    }
+
+    /// Asking in this window about each name taken in `destination`; Stop once it is gone.
+    func clashPolicy(into destination: RemotePath) -> NameClashPolicy {
+        let folderName = destination.shownName
+        return .ask { [weak self] name, canReplace in
+            await self?.ask(name: name, in: folderName, canReplace: canReplace) ?? ClashAnswer(.stop)
         }
     }
 

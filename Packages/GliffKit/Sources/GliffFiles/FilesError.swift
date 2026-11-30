@@ -40,6 +40,10 @@ public enum FilesError: Error, Equatable, Sendable {
         }
     }
 
+    /// A request cut off before its reply, by a lost link or a cancel: the host may have carried
+    /// it out.
+    public var isOutcomeUnknown: Bool { isLinkLost || self == .cancelled }
+
     /// The error for a STATUS code that isn't OK; the host's text is never kept.
     init(status code: SFTPStatusCode) {
         self =

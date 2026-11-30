@@ -40,4 +40,15 @@ import Testing
             #expect(!error.isLinkLost)
         }
     }
+
+    /// A request cut off by a lost link or a cancel may still have been carried out; one the
+    /// host answered was or wasn't.
+    @Test func whichFailuresLeaveTheOutcomeUnknown() {
+        for error in [FilesError.connectionLost, .ended, .timedOut, .protocolBroken, .cancelled] {
+            #expect(error.isOutcomeUnknown)
+        }
+        for error in [FilesError.failure, .permissionDenied, .noSuchFile, .nameTaken, .local(.noSpace)] {
+            #expect(!error.isOutcomeUnknown)
+        }
+    }
 }

@@ -33,6 +33,9 @@ struct QueuedBatch {
     var user: FilesUser?
     var plan: Plan?
     var done = 0
+    /// The temporary of the next item, whose RENAME in a lost link cut off: kept from the
+    /// leftover passes (`HostFiles.leftovers`) until the next try looks whether it is still there.
+    var cutOff: LedgerEntry?
     /// The request's, or, when it asks, the asking of the window that last tried again.
     var clash: NameClashPolicy
 

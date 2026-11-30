@@ -49,7 +49,7 @@ struct FilesWindow: View {
 
     @ViewBuilder private var detail: some View {
         if model.place == .transfers {
-            TransfersList(host: request.host)
+            TransfersList(host: request.host, files: model)
         } else {
             FilesTable(model: model)
                 .opacity(model.failure?.isLinkLost == true ? 0.4 : 1)

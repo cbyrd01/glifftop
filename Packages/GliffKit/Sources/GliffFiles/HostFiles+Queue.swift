@@ -26,7 +26,7 @@ extension HostFiles {
         if running?.id == id {
             running?.task.cancel()
         } else if let index = index(id), let user = queue[index].user {
-            queue[index].user = nil
+            (queue[index].user, queue[index].cutOff) = (nil, nil)
             queue[index].batch.progress.set(.cancelled)
             await leave(user)
             updateActivity()
@@ -50,13 +50,19 @@ extension HostFiles {
         guard let index = index(id), queue[index].user == nil else { return }
         queue.remove(at: index)
         guard running == nil, let session, await !session.isEnded else { return }
-        let leftovers = await ledger.remoteEntries(for: host)
+        let leftovers = await leftovers()
         // A try that starts from here on records nothing it hasn't fetched a session for.
         guard running == nil else { return }
         await RemoteLeftovers.remove(leftovers, on: session, ledger: ledger)
     }
 
     func index(_ id: TransferBatch.ID) -> Int? { queue.firstIndex { $0.batch.id == id } }
+
+    /// The temporaries of a RENAME in cut off, which the batch's next try looks at first.
+    var cutOffs: Set<LedgerEntry> { Set(queue.compactMap(\.cutOff)) }
+
+    /// The host's leftovers: every temporary the ledger holds for it but the cut-off ones.
+    func leftovers() async -> [LedgerEntry] { await ledger.remoteEntries(for: host, except: cutOffs) }
 
     /// Starts the first queued batch when none is running.
     func startNext() {
@@ -95,10 +101,13 @@ extension HostFiles {
         if let index = self.index(id) {
             queue[index].done += entry.batch.progress.counts.topLevelDone
             queue[index].user = nil
-            // Only a failed batch is tried again, from its plan.
+            // Only a failed batch is tried again, from its plan; another's cut-off temporary is a
+            // leftover.
             switch state {
-            case .failed: break
-            default: queue[index].plan = nil
+            case .failed:
+                queue[index].cutOff = entry.batch.progress.cutOffTemporary ?? queue[index].cutOff
+            default:
+                (queue[index].plan, queue[index].cutOff) = (nil, nil)
             }
         }
         entry.batch.progress.set(state)
@@ -110,7 +119,17 @@ extension HostFiles {
     /// Off the actor: planning walks this Mac's folders.
     private nonisolated func attempt(_ entry: QueuedBatch, as user: FilesUser) async throws(FilesError) {
         let session = try await session(for: user)
-        await RemoteLeftovers.remove(await ledger.remoteEntries(for: host), on: session, ledger: ledger)
+        var entry = entry
+        if let cutOff = entry.cutOff, case .remote(_, let temporary, _) = cutOff {
+            // Its temporary gone, the RENAME was carried out: the item is in place.
+            let committed = try await session.existing(temporary.raw) == nil
+            if committed {
+                entry.done += 1
+                await ledger.forget(cutOff)
+            }
+            await settle(entry.batch.id, done: entry.done)
+        }
+        await RemoteLeftovers.remove(await leftovers(), on: session, ledger: ledger)
         let plan: QueuedBatch.Plan
         if let planned = entry.plan {
             plan = planned
@@ -147,6 +166,11 @@ extension HostFiles {
         case .download(let paths, let destination):
             .download(try await DownloadPlan.download(paths, on: session, to: destination))
         }
+    }
+
+    /// The next try has looked at a cut-off RENAME's temporary: the leftover passes may take it.
+    private func settle(_ id: TransferBatch.ID, done: Int) {
+        if let index = index(id) { (queue[index].cutOff, queue[index].done) = (nil, done) }
     }
 
     private func keep(_ plan: QueuedBatch.Plan, for id: TransferBatch.ID) {

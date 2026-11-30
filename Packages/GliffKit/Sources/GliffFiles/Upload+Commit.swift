@@ -56,23 +56,12 @@ extension Upload {
         }
     }
 
-    /// Removes a temporary and the items of `made` in it, children first, in a task of its own
-    /// so a cancelled batch still cleans up; forgets it once it is gone. sftp-server answers in
-    /// order, so these go after every abandoned request's reply.
-    func remove(
-        _ entry: LedgerEntry, temporary: RemotePath, isFolder: Bool, made: ArraySlice<UploadPlan.Item>
-    ) async {
-        let session = session
-        let removed = await Task {
-            for item in made.reversed() {
-                guard
-                    await RemoteLeftovers.removeItem(
-                        Self.path(of: item, in: temporary), isFolder: item.isFolder, on: session)
-                else { return false }
-            }
-            return await RemoteLeftovers.removeItem(temporary, isFolder: isFolder, on: session)
-        }.value
-        if removed { await ledger.forget(entry) }
+    /// Removes the temporary with what it holds, in a task of its own so a cancelled batch still
+    /// cleans up; forgets it once it is gone. sftp-server answers in order, so these go after
+    /// every abandoned request's reply.
+    func remove(_ entry: LedgerEntry) async {
+        let (session, ledger) = (session, ledger)
+        await Task { await RemoteLeftovers.remove([entry], on: session, ledger: ledger) }.value
     }
 }
 
