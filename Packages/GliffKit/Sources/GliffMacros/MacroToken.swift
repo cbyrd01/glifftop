@@ -25,6 +25,9 @@ public struct MacroToken: Sendable, Equatable {
     /// `exit N` or `timeout`, and a newline follow.
     var trailerMarker: [UInt8] { Array("\n#\(hex) ".utf8) }
 
+    /// The editor's sample: zeros, never a run's.
+    static let sample = MacroToken(words: [0, 0])
+
     /// 128 bits from `SystemRandomNumberGenerator`.
     public static func random() -> MacroToken {
         var generator = SystemRandomNumberGenerator()

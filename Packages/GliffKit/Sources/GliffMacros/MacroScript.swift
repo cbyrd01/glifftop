@@ -44,4 +44,10 @@ public enum MacroScript {
             ]
         return Array((lines.joined(separator: "\n") + "\n").utf8)
     }
+
+    /// The text the editor shows for `script`: `text(for:context:token:)`'s, with a sample
+    /// token of zeros.
+    public static func preview(for script: String, context: MacroContext) throws(MacroTextError) -> String {
+        String(decoding: try text(for: script, context: context, token: .sample), as: UTF8.self)
+    }
 }

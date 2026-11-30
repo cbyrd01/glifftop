@@ -140,3 +140,22 @@ extension MachineOptions {
         return options
     }
 }
+
+extension Machine {
+    /// The machine sheet's drag: the macros `ids` names, in their list order, moved before
+    /// `target` (where it was, if it is one of them), or to the end for nil.
+    public mutating func moveMacros(_ ids: [UUID], before target: UUID?) {
+        let moving = Set(ids)
+        let anchor = target.flatMap { target in
+            macros.drop { $0.id != target }.first { !moving.contains($0.id) }?.id
+        }
+        var moved: [Macro] = []
+        macros.removeAll { macro in
+            guard moving.contains(macro.id) else { return false }
+            moved.append(macro)
+            return true
+        }
+        let index = anchor.flatMap { anchor in macros.firstIndex { $0.id == anchor } } ?? macros.endIndex
+        macros.insert(contentsOf: moved, at: index)
+    }
+}

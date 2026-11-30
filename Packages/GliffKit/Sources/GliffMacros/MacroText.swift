@@ -83,6 +83,26 @@ public enum MacroText {
         return (text, escaped.count { $0 })
     }
 
+    /// Whether the editor marks `scalar`: a refused character, or whitespace outside ASCII
+    /// (an NBSP looks like a space but isn't one to `sh`).
+    public static func isMarked(_ scalar: Unicode.Scalar) -> Bool {
+        refusal(of: scalar) != nil || (!scalar.isASCII && scalar.properties.isWhitespace)
+    }
+
+    /// Whether `script`'s first line is a `#!` line naming anything but `sh`: every macro runs
+    /// with `sh`, so the editor says the line is ignored.
+    public static func namesAnotherShell(_ script: String) -> Bool {
+        let first = String(
+            String.UnicodeScalarView(script.unicodeScalars.prefix { !lineBreaks.contains($0) }))
+        guard first.hasPrefix("#!") else { return false }
+        let words = first.dropFirst(2).split { $0 == " " || $0 == "\t" }
+        guard let program = words.first?.split(separator: "/").last else { return true }
+        guard program == "env" else { return program != "sh" }
+        // env's options and NAME=value words come before the program it runs.
+        let named = words.dropFirst().first { !$0.hasPrefix("-") && !$0.contains("=") }
+        return named?.split(separator: "/").last != "sh"
+    }
+
     /// Pasted text with `\r\n` and lone `\r` turned into `\n`.
     public static func normalisingLineEnds(_ pasted: String) -> String {
         var text = String.UnicodeScalarView()

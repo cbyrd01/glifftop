@@ -67,7 +67,7 @@ enum AppSettings {
 }
 
 /// Settings ▸ General: the options each new host or machine starts from, the clipboard, and
-/// the input mode, forwarding new ports, and where Show as Windows puts its windows.
+/// the input mode, forwarding new ports, where Show as Windows puts its windows, and macros.
 struct SettingsView: View {
     @AppStorage(AppSettings.connectScreenKey) private var connectScreen = "focused"
     @AppStorage(AppSettings.virtualTextSizeKey) private var virtualTextSize = TextSize.mac.factor
@@ -117,6 +117,7 @@ struct SettingsView: View {
             )
             .font(.callout)
             .foregroundStyle(.secondary)
+            MacroSettingsSection()
         }
         .formStyle(.grouped)
         .clipboardSharingConfirmation($askingClipboard) {

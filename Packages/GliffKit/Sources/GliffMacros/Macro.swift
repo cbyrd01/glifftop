@@ -30,14 +30,17 @@ public enum MacroMoment: String, Codable, Sendable, CaseIterable {
         }
     }
 
-    /// How often a new macro of this moment runs; only `before` and `ready` macros read it.
+    /// How often a new macro of this moment runs (`readsRuns`).
     public var defaultRuns: MacroRuns {
         self == .before ? .firstConnect : .everyConnect
     }
+
+    /// Whether a macro of this moment reads `runs`: only `before` and `ready` ones do.
+    public var readsRuns: Bool { self == .before || self == .ready }
 }
 
 /// How often a `before` or `ready` macro runs in one connection.
-public enum MacroRuns: String, Codable, Sendable {
+public enum MacroRuns: String, Codable, Sendable, CaseIterable {
     /// At each try and each Screen switch.
     case everyConnect
     /// Once per connection.

@@ -19,6 +19,6 @@ public enum MacroPlan {
 
     /// Whether `macro` runs only once per connection.
     static func runsOnce(_ macro: Macro) -> Bool {
-        (macro.moment == .before || macro.moment == .ready) && macro.runs == .firstConnect
+        macro.moment.readsRuns && macro.runs == .firstConnect
     }
 }
