@@ -9,7 +9,7 @@ import SwiftUI
 /// window may take a new sheet: Glifftop is active and the window isn't minimized
 /// (`signInSheet` waits for that).
 struct AttentionTracker: NSViewRepresentable {
-    /// The question shown (`SignInQueue.Pending.id`), nil while none is.
+    /// The question shown (`SignInQueue.Pending.id`, else a macro question's), nil while none is.
     let question: Int?
     let readyChanged: (Bool) -> Void
 

@@ -6,11 +6,20 @@ import SwiftUI
 /// to …" when it never got through, else "Disconnected from …"; the reason; and Try Again
 /// (when there's a host to try), Edit Machine… (once the host is a machine) and Close (back to
 /// the machines). A monitor the host doesn't have is said plainly, with the screens that are
-/// always there to use instead.
+/// always there to use instead. A `before` macro that stopped the session has its own panel
+/// (`MacroFailedView`).
 struct SessionEndedView: View {
     let model: SessionModel
 
     var body: some View {
+        if model.snapshot.end == .connectFailed(.macroFailed) {
+            MacroFailedView(model: model)
+        } else {
+            ended
+        }
+    }
+
+    private var ended: some View {
         VStack(spacing: 12) {
             Text(headline)
                 .font(.headline)

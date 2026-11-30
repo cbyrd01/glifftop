@@ -11,9 +11,6 @@ struct MacroListSection: View {
     @Binding var machine: Machine
     /// The macro in the editor: a copy, which Done gives back.
     @State private var editing: Macro?
-    /// Show Log found no log yet.
-    @State private var noLog = false
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
         Section("Macros") {
@@ -35,16 +32,8 @@ struct MacroListSection: View {
                 .fixedSize()
                 .disabled(machine.macros.count >= MacroLimits.macrosPerMachine)
                 Spacer()
-                if noLog {
-                    Text("No runs yet")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
-                Button("Show Log", action: showLog)
-                Button("Clear Log") {
-                    MacroEnvironment.logs.clear(machineID: machine.id)
-                    noLog = false
-                }
+                MacroLogButton(machineID: machine.id)
+                Button("Clear Log") { MacroEnvironment.logs.clear(machineID: machine.id) }
             }
         }
         .reorderContainer(for: Macro.self) { difference in
@@ -77,15 +66,6 @@ struct MacroListSection: View {
             machine.macros[index] = macro
         } else {
             machine.macros.append(macro)
-        }
-    }
-
-    private func showLog() {
-        let id = machine.id
-        Task {
-            let url = await MacroEnvironment.logs.url(machineID: id)
-            noLog = url == nil
-            if let url { openURL(url) }
         }
     }
 }

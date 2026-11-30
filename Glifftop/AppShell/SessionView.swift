@@ -37,7 +37,9 @@ struct SessionView: View {
             switch model.snapshot.phase {
             case .idle, .connecting, .handshaking:
                 ProgressView()
-                Text("Connecting to \(model.host)…")
+                Text(
+                    model.macros.runningBefore.map { "Running “\($0)” on \(model.host)…" }
+                        ?? "Connecting to \(model.host)…")
                 Button("Cancel", action: model.backToMachines)
                     .keyboardShortcut(.cancelAction)
             case .waitingForVideo, .streaming:

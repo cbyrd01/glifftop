@@ -40,10 +40,9 @@ enum MacroLog {
 
     static func format(_ entry: MacroLogEntry, at date: Date) -> String {
         let run = entry.run
-        let tenths = Int((run.duration / .milliseconds(100)).rounded())
         var text = "\(header)\(date.formatted(Date.ISO8601FormatStyle())) \(entry.moment.rawValue) "
         text += "\"\(entry.name)\" " + (entry.reconnecting ? "reconnect, " : "") + run.result.words
-        text += ", \(tenths / 10).\(tenths % 10) s, \(run.output.count + run.droppedBytes) bytes\n"
+        text += ", \(run.time), \(run.output.count + run.droppedBytes) bytes\n"
         var lines = MacroText.shownOutput(String(decoding: run.output, as: UTF8.self))
             .split(separator: "\n", omittingEmptySubsequences: false)
         if lines.last == "" { lines.removeLast() }

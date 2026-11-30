@@ -119,4 +119,9 @@ import Testing
         for marker in ["SCRIPT-MARKER", "MONITOR-MARKER", "OUTPUT-MARKER"] { #expect(!text.contains(marker)) }
         #expect(text.contains("  done\n"))
     }
+
+    @Test(arguments: [(0.0, "0.0 s"), (0.84, "0.8 s"), (0.86, "0.9 s"), (12.0, "12.0 s")])
+    func aRunsTimeReadsInTenths(_ seconds: Double, _ shown: String) {
+        #expect(MacroRun(result: .exited(0), duration: .seconds(seconds)).time == shown)
+    }
 }

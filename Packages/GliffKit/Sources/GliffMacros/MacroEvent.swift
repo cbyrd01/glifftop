@@ -65,6 +65,12 @@ public enum MacroEvent: Sendable {
     case automaticRuns(Bool)
 }
 
+/// The `before` macro whose failure stopped the session, and how it ended, for the window.
+public struct MacroFailure: Equatable, Sendable {
+    public let name: String
+    public let result: MacroResult
+}
+
 /// What the caller does for `MacroSession`.
 public enum MacroAction: Sendable {
     /// Ask about these macros, one sheet each, before the host is reached.
@@ -76,8 +82,8 @@ public enum MacroAction: Sendable {
     case cancel([UUID])
     /// The `before` macros are done: the session may start.
     case startSession
-    /// End the session `.connectFailed(.macroFailed)`.
-    case stopSession
+    /// End the session `.connectFailed(.macroFailed)`: this macro failed.
+    case stopSession(MacroFailure)
     /// A `before` run couldn't sign in: end the session's connect with this failure, as its own
     /// sign-in would have.
     case failStart(TransportError)

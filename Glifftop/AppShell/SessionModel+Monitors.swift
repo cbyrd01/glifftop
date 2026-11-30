@@ -22,7 +22,7 @@ extension SessionModel {
     var canShowAllMonitors: Bool { streamsOverLiveLink && destination != nil && !screenList.isListing }
 
     /// The window streams over a live link, and the app isn't quitting.
-    private var streamsOverLiveLink: Bool {
+    var streamsOverLiveLink: Bool {
         phase == .streaming && !isInterrupted && !isReconnecting && !quitting
     }
 

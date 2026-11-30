@@ -138,9 +138,7 @@ public struct MacroSession: Sendable {
     /// is being asked and that macro isn't running. A macro neither approved nor answered Run in
     /// this connection (at its own moment or at Run Macro) is asked about, Don't Run included.
     private mutating func runMacro(id: UUID, list: [Macro]) -> [MacroAction] {
-        guard isLive, questions == nil, !isRunning(id),
-            let macro = list.first(where: { $0.id == id && $0.isEnabled && $0.canRun })
-        else { return [] }
+        guard let macro = list.first(where: { $0.id == id }), canRun(macro) else { return [] }
         guard answer(for: macro) == .run || answer(for: macro, at: .manual) == .run || isApproved(macro)
         else {
             questions = Questions(open: [macro.id: macro], then: .manual(macro))
@@ -179,6 +177,16 @@ public struct MacroSession: Sendable {
             guard answer == .run, isLive else { return [] }
             return runManual(macro)
         }
+    }
+
+    /// Whether Run Macro would run `macro` (or ask about it) now.
+    public func canRun(_ macro: Macro) -> Bool {
+        isLive && questions == nil && !isRunning(macro.id) && macro.isEnabled && macro.canRun
+    }
+
+    /// Whether the open questions are Run Macro's, which runs the macro now as `manual`.
+    public var asksAtRunMacro: Bool {
+        if case .manual? = questions?.then { true } else { false }
     }
 
     /// Whether the session reached HelloAck and its link isn't known lost.

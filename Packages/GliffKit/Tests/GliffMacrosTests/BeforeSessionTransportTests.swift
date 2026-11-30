@@ -77,7 +77,9 @@ struct BeforeSessionTransportTests {
     @Test func aBeforeBatchsEndIsTheConnectsOutcome() throws {
         let failure = TransportError.exited(status: 255, failure: .permissionDenied)
         try #require(MacroAction.startSession.startResult).get()
-        #expect(throws: BeforeSessionTransport.macroFailed) { try MacroAction.stopSession.startResult?.get() }
+        #expect(throws: BeforeSessionTransport.macroFailed) {
+            try MacroAction.stopSession(MacroFailure(name: "Wake", result: .exited(1))).startResult?.get()
+        }
         #expect(throws: failure) { try MacroAction.failStart(failure).startResult?.get() }
         #expect(MacroAction.closeQuestions.startResult == nil)
         #expect(MacroAction.cancel([]).startResult == nil)

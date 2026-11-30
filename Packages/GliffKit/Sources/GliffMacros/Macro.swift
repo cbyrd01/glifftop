@@ -37,6 +37,12 @@ public enum MacroMoment: String, Codable, Sendable, CaseIterable {
 
     /// Whether a macro of this moment reads `runs`: only `before` and `ready` ones do.
     public var readsRuns: Bool { self == .before || self == .ready }
+
+    /// Whether a failed run of this moment badges Connection Info (spec 7.4): one that runs in
+    /// a streaming session. A `before` failure comes before the session (a stopping one has its
+    /// own panel), a `disconnect` one once the window has gone; Connection Info and the log
+    /// list both.
+    public var badgesFailure: Bool { self == .ready || self == .manual }
 }
 
 /// How often a `before` or `ready` macro runs in one connection.

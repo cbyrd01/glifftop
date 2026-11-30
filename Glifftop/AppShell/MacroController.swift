@@ -6,12 +6,15 @@ import GliffSession
 import GliffTransport
 import Observation
 
-/// One run in this connection, as Connection Info lists it: running until its result comes.
+/// One run in this connection, as Connection Info lists it: waiting for its turn, running from
+/// `started`, then ended with its result after its time.
 struct MacroRunRow: Identifiable {
     let id: UUID
+    let macroID: UUID
     let name: String
     let moment: MacroMoment
-    var result: MacroResult?
+    var started: Date?
+    var ended: (result: MacroResult, time: String)?
 }
 
 /// One window's macros (spec 3): a thin shell over `MacroSession`, which holds every rule. It
@@ -22,8 +25,12 @@ struct MacroRunRow: Identifiable {
     private(set) var pendingApprovals: [Macro] = []
     /// This connection's runs, oldest first.
     private(set) var runs: [MacroRunRow] = []
-    /// A run of this connection failed since Connection Info last showed it.
-    var hasUnseenFailure = false
+    /// A `ready` or `manual` run of this connection failed since Connection Info last showed it.
+    private(set) var hasUnseenFailure = false
+    /// The `before` macro whose failure stopped the session, for the ended screen.
+    private(set) var stoppingFailure: MacroFailure?
+    /// The questions are Run Macro's, not a connect's.
+    var asksAtRunMacro: Bool { rules?.session.asksAtRunMacro ?? false }
     /// The host as typed, for the approval sheet: the connection's destination.
     var host: String { rules?.session.destination ?? "" }
 
@@ -37,22 +44,20 @@ struct MacroRunRow: Identifiable {
 
     /// A connect: its machine's macros, as stored now, see it (`MacroSession`). Returns the
     /// gate its transport waits at (`BeforeSessionTransport`), nil for a destination with no
-    /// saved machine, or a new connection to a machine with no macros. A try or a switch of a
-    /// connection with rules goes through them, macros or none, so the last try's runs end.
+    /// saved machine. A saved machine has rules even with no macros, so Run Macro runs one added
+    /// during the connection.
     func connecting(
         _ kind: MacroConnectKind, machine: Machine?, destination: SSHTarget, screen: ScreenChoice,
         access: MacroAccess
     ) -> BeforeGate? {
         gate?.settle(.failure(.cancelled))
-        gate = nil
+        (gate, stoppingFailure) = (nil, nil)
         guard let machine else {
             replaceRules(with: nil)
             return nil
         }
         if rules?.session.continues(kind, machineID: machine.id, destination: destination.value) != true {
-            replaceRules(
-                with: machine.macros.isEmpty
-                    ? nil : MacroRules(machineID: machine.id, destination: destination))
+            replaceRules(with: MacroRules(machineID: machine.id, destination: destination))
         }
         guard let rules else { return nil }
         let gate = BeforeGate()
@@ -85,6 +90,32 @@ struct MacroRunRow: Identifiable {
     /// Connection ▸ Run Macro.
     func run(id: UUID) { send { .runMacro(id: id, list: $0.list) } }
 
+    /// Run Macro's list: the enabled macros of the connection's machine, as stored now.
+    var menuMacros: [Macro] { rules?.list.filter(\.isEnabled) ?? [] }
+
+    /// Whether Run Macro can run `macro` now (`MacroSession.canRun`).
+    func canRun(_ macro: Macro) -> Bool { rules?.session.canRun(macro) ?? false }
+
+    /// Connection Info showed this connection's runs; written only when it changes, as every
+    /// write redraws the toolbar.
+    func sawFailures() {
+        if hasUnseenFailure { hasUnseenFailure = false }
+    }
+
+    /// Connection Info's Stop.
+    func stop(runID: UUID) { rules?.sequence.stop(runID: runID) }
+
+    /// The `before` macro running now, for the connecting view.
+    var runningBefore: String? {
+        runs.first { $0.moment == .before && $0.started != nil && $0.ended == nil }?.name
+    }
+
+    /// Each macro's latest run this connection, for Connection Info.
+    var latestRuns: [MacroRunRow] {
+        var seen = Set<UUID>()
+        return runs.reversed().filter { seen.insert($0.macroID).inserted }.reversed()
+    }
+
     /// The approval sheet's answer for `macro`; Always Run also stores the approval.
     func answer(_ macro: Macro, _ answer: MacroAnswer, always: Bool = false) {
         guard let rules else { return }
@@ -109,7 +140,7 @@ struct MacroRunRow: Identifiable {
     /// session's, end now.
     private func replaceRules(with new: MacroRules?) {
         for (id, task) in batches where departures[id] == nil { task.cancel() }
-        (rules, pendingApprovals, runs, hasUnseenFailure) = (new, [], [], false)
+        (rules, pendingApprovals, runs, hasUnseenFailure, stoppingFailure) = (new, [], [], false, nil)
     }
 
     private func perform(_ actions: [MacroAction], _ rules: MacroRules) {
@@ -121,7 +152,9 @@ struct MacroRunRow: Identifiable {
             case .run(let batch): start(batch, rules, shown: current)
             case .cancel(let ids): for id in ids { batches[id]?.cancel() }
             case .startSession, .stopSession, .failStart:
-                if current, let result = action.startResult { gate?.settle(result) }
+                guard current else { break }
+                if case .stopSession(let failure) = action { stoppingFailure = failure }
+                if let result = action.startResult { gate?.settle(result) }
             case .log(let entry):
                 // A removed machine's log is gone, and stays gone.
                 guard MachineStore.shared.machine(id: rules.session.machineID) != nil else { break }
@@ -143,15 +176,20 @@ struct MacroRunRow: Identifiable {
     private func start(_ batch: MacroBatch, _ rules: MacroRules, shown: Bool) {
         if shown {
             runs += batch.requests.map {
-                MacroRunRow(id: $0.runID, name: $0.macro.name, moment: $0.macro.moment)
+                MacroRunRow(id: $0.runID, macroID: $0.macro.id, name: $0.macro.name, moment: $0.macro.moment)
             }
         }
         batches[batch.id] = Task { [weak self] in
-            await rules.sequence.run(batch) { runID, run in
+            await rules.sequence.run(batch) { runID in
+                guard let index = self?.runs.firstIndex(where: { $0.id == runID }) else { return }
+                self?.runs[index].started = .now
+            } report: { runID, run in
                 guard let self else { return }
                 if let index = self.runs.firstIndex(where: { $0.id == runID }) {
-                    self.runs[index].result = run.result
-                    if run.result.countsAsFailure { self.hasUnseenFailure = true }
+                    self.runs[index].ended = (run.result, run.time)
+                    if self.runs[index].moment.badgesFailure, run.result.countsAsFailure {
+                        self.hasUnseenFailure = true
+                    }
                 }
                 self.perform(rules.handle(.finished(runID: runID, run)), rules)
             }
@@ -161,8 +199,9 @@ struct MacroRunRow: Identifiable {
 }
 
 /// One machine's `MacroSession`, with what its runs need: kept by its batches, so a departing
-/// session's results reach the rules they were started under.
-final class MacroRules {
+/// session's results reach the rules they were started under. Observed, so Run Macro follows
+/// `session.canRun`.
+@Observable final class MacroRules {
     var session: MacroSession
     let sequence: MacroSequence
 

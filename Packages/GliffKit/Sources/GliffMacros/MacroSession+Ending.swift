@@ -38,10 +38,10 @@ extension MacroSession {
         } catch {
             let result: MacroResult = error == .badMonitorName ? .badMonitorName : .badOutputName
             let logs = chosen.logs + chosen.macros.map { .notRun($0, reconnecting: reconnecting, result) }
-            return (
-                nil,
-                stops && chosen.macros.contains(where: \.stopsSessionOnFailure) ? logs + [.stopSession] : logs
-            )
+            guard stops, let stopping = chosen.macros.first(where: \.stopsSessionOnFailure) else {
+                return (nil, logs)
+            }
+            return (nil, logs + [.stopSession(MacroFailure(name: stopping.name, result: result))])
         }
         for macro in chosen.macros where MacroPlan.runsOnce(macro) { ranOnce.insert(macro.id) }
         let requests = chosen.macros.map {
@@ -85,7 +85,7 @@ extension MacroSession {
             {
                 .failStart(error)
             } else if batch.stops, request.macro.stopsSessionOnFailure, run.result.countsAsFailure {
-                .stopSession
+                .stopSession(MacroFailure(name: request.macro.name, result: run.result))
             } else {
                 nil
             }

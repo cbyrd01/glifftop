@@ -44,12 +44,12 @@ struct MacroVariablesView: View {
     }
 
     private var preview: String {
-        let context = MacroContext.preview(for: macro.moment, screen: screen)
-        do throws(MacroTextError) {
-            return try MacroScript.preview(for: macro.script, context: context)
-        } catch {
-            return "Shown once the script can run."
-        }
+        Self.sent(macro.script, moment: macro.moment, screen: screen) ?? "Shown once the script can run."
+    }
+
+    /// The text a run of `script` at `moment` sends, with sample values; nil when it can't run.
+    static func sent(_ script: String, moment: MacroMoment, screen: ScreenChoice) -> String? {
+        try? MacroScript.preview(for: script, context: MacroContext.preview(for: moment, screen: screen))
     }
 
     private static let variables: [(name: String, meaning: String)] = [

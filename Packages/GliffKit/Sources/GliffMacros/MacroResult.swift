@@ -93,6 +93,12 @@ public struct MacroRun: Sendable {
     /// one, or a refusal): a `before` run passes the sign-in's failure on.
     public let channelError: TransportError?
 
+    /// How long it ran, in tenths of a second: "0.8 s".
+    public var time: String {
+        let tenths = Int((duration / .milliseconds(100)).rounded())
+        return "\(tenths / 10).\(tenths % 10) s"
+    }
+
     public init(
         result: MacroResult, duration: Duration, output: [UInt8] = [], droppedBytes: Int = 0,
         channelError: TransportError? = nil
