@@ -89,7 +89,10 @@ encode).
    sends them, with ⇧, ⌃ or ⌥ too, to the host while input is captured: anywhere under
    Capture, only over the picture under Integrated. While another app has secure input on (a
    password field, Terminal's Secure Keyboard Entry), the Mac keeps them, and Settings says
-   so.
+   so. Two limits: a chord pressed just as input leaves the host (within about a twentieth
+   of a second) can reach neither the host nor the Mac, so press it again; and while a
+   launcher's panel that leaves Glifftop in front, such as Raycast's or Alfred's, has the
+   keyboard, they still go to the host.
 3. **View ▸ Actual Size** (⌘0) shows the remote 1:1, turning Scale to Fit off; **View ▸ Scale
    to Fit** (⌥⌘0) scales a smaller screen up.
 4. **Settings ▸ Clipboard**, or the clipboard button in the toolbar, shares the clipboard,

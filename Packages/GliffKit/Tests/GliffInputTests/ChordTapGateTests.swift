@@ -145,6 +145,17 @@ import Testing
         #expect(enabled == 1)
     }
 
+    /// A ⌘ down as the tap comes back went down while it was off, and may hold the Mac's
+    /// switcher open: chords stay the Mac's until ⌘ is up.
+    @Test func reenablingWithCommandHeldKeepsItTheMacs() {
+        let gate = ChordTapGate()
+        gate.publish(armed, at: .zero)
+        #expect(gate.reenables(at: .milliseconds(1), commandHeld: true))
+        #expect(gate.decide(tabDown(), at: .milliseconds(2)) == .pass)
+        #expect(gate.decide(commandUp, at: .milliseconds(3)) == .pass)
+        #expect(gate.decide(tabDown(), at: .milliseconds(4)) == .repost)
+    }
+
     /// While macOS had the tap disabled, keys went by unseen: a held chord key's up among them.
     @Test func reenablingForgetsTheChordState() {
         let gate = ChordTapGate()

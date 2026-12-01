@@ -12,6 +12,11 @@ nonisolated final class SystemShortcutsTap: Sendable {
     /// The mark on a re-post (`eventSourceUserData`): "GFTP".
     static let marker: Int64 = 0x4746_5450
 
+    /// Either ⌘ is down now, whether or not the tap saw it go down; any thread.
+    static func commandIsDown() -> Bool {
+        CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand)
+    }
+
     /// The tap's own re-post: it carries the mark.
     static func isRepost(_ event: CGEvent) -> Bool {
         event.getIntegerValueField(.eventSourceUserData) == marker
@@ -42,12 +47,17 @@ nonisolated final class SystemShortcutsTap: Sendable {
         // The handler is set before the thread starts, which orders its writes before the
         // thread's reads.
         let thread = Thread {
-            // No source once `invalidate` came first.
-            guard let port = handler.port, let source = CFMachPortCreateRunLoopSource(nil, port, 0)
-            else { return }
-            CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
-            // Returns once `invalidate` took the port's source away.
-            CFRunLoopRun()
+            let runs = handler.runLoop.withLock { slot in
+                // Not once `invalidate` came first.
+                guard !slot.ended, let port = handler.port,
+                    let source = CFMachPortCreateRunLoopSource(nil, port, 0)
+                else { return false }
+                slot.loop = CFRunLoopGetCurrent()
+                CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
+                return true
+            }
+            // Returns once `invalidate` took the port's source away and woke it.
+            if runs { CFRunLoopRun() }
             withExtendedLifetime(handler) {}
         }
         thread.name = "Glifftop shortcuts tap"
@@ -63,11 +73,16 @@ nonisolated final class SystemShortcutsTap: Sendable {
         handler.port.map { CGEvent.tapIsEnabled(tap: $0) } ?? false
     }
 
-    /// Disabled for good: the port invalidated, which ends its thread's run loop.
+    /// Disabled for good: the port invalidated, and its thread's run loop, left with no source,
+    /// woken so that it ends (invalidating alone leaves it waiting).
     func invalidate() {
         guard let port = handler.port else { return }
         CGEvent.tapEnable(tap: port, enable: false)
-        CFMachPortInvalidate(port)
+        handler.runLoop.withLock { slot in
+            slot.ended = true
+            CFMachPortInvalidate(port)
+            if let loop = slot.loop { CFRunLoopWakeUp(loop) }
+        }
     }
 
     /// How often macOS disabled the tap for a slow callback, and how many of its own re-posts
@@ -83,6 +98,8 @@ private nonisolated final class TapHandler: @unchecked Sendable {
     let gate: ChordTapGate
     let origin: ContinuousClock.Instant
     var port: CFMachPort?
+    /// The tap thread's run loop once it has the port's source, and whether `invalidate` came.
+    let runLoop = Mutex(RunLoopSlot())
     let timeouts = Atomic(0)
     let marked = Atomic(0)
 
@@ -95,7 +112,11 @@ private nonisolated final class TapHandler: @unchecked Sendable {
         let now = ContinuousClock.now - origin
         if type == .tapDisabledByTimeout {
             timeouts.add(1, ordering: .relaxed)
-            if let port { gate.reenables(at: now) { CGEvent.tapEnable(tap: port, enable: true) } }
+            if let port {
+                gate.reenables(at: now, commandHeld: SystemShortcutsTap.commandIsDown()) {
+                    CGEvent.tapEnable(tap: port, enable: true)
+                }
+            }
         }
         // `.tapDisabledByUserInput` (the tap's own disable posts it) and anything else pass
         // untouched.
@@ -112,4 +133,9 @@ private nonisolated final class TapHandler: @unchecked Sendable {
         }
         return nil
     }
+}
+
+private nonisolated struct RunLoopSlot {
+    var loop: CFRunLoop?
+    var ended = false
 }

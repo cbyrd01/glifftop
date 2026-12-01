@@ -53,6 +53,8 @@ import os
     /// (renewing the lease while armed), and turns the tap and the renewal on or off.
     func refresh() {
         let wanted = enabled && trusted
+        // Read before a tap turned off is dropped, for the disarm's log.
+        let counts = tap?.counts
         if wanted, tap == nil {
             tap = SystemShortcutsTap(gate: gate, origin: origin)
             Self.log.notice("tap \(self.tap == nil ? "not created" : "created", privacy: .public)")
@@ -80,15 +82,13 @@ import os
                 ChordTapSnapshot.disarmed
             }
         let now = ContinuousClock.now - origin
-        let commandHeld =
-            isArmed && !armed && CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand)
-        gate.publish(snapshot, at: now, commandHeld: commandHeld)
+        gate.publish(snapshot, at: now, commandHeld: isArmed && !armed && SystemShortcutsTap.commandIsDown())
         if isArmed != armed {
             armed = isArmed
             tap?.setEnabled(isArmed)
             if isArmed {
                 Self.log.notice("armed")
-            } else if let counts = tap?.counts {
+            } else if let counts {
                 Self.log.notice("disarmed, timeouts \(counts.timeouts), own re-posts seen \(counts.marked)")
             } else {
                 Self.log.notice("disarmed")
@@ -96,7 +96,7 @@ import os
         } else if isArmed, let tap, !tap.isEnabled {
             // macOS disabled it for a slow callback while the lease was stale; the lease is
             // fresh now.
-            gate.reenables(at: now) { tap.setEnabled(true) }
+            gate.reenables(at: now, commandHeld: SystemShortcutsTap.commandIsDown()) { tap.setEnabled(true) }
         }
         updateRenewal(ChordTapArming.renews(facts))
     }

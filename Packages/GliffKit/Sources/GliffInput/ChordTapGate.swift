@@ -65,12 +65,17 @@ public final class ChordTapGate: Sendable {
 
     /// After macOS disabled the tap for a slow callback: enable it again (`enable`, run under
     /// the lock, so a disarm can't fall between) only while armed with a fresh lease, and then
-    /// reset the chord state, as keys went by unseen meanwhile.
+    /// reset the chord state, as keys went by unseen meanwhile; with ⌘ down (`commandHeld`),
+    /// chords stay the Mac's until it is up, as when arming. A Tab of the host's chord held
+    /// across the gap then opens the Mac's switcher, which ⌘'s release closes; the other way,
+    /// a switcher the Mac opened in the gap would never see ⌘'s release.
     @discardableResult
-    public func reenables(at now: Duration, enabling enable: () -> Void = {}) -> Bool {
+    public func reenables(
+        at now: Duration, commandHeld: Bool = false, enabling enable: () -> Void = {}
+    ) -> Bool {
         state.withLock {
             guard $0.isLive(at: now) else { return false }
-            $0.chords.reset()
+            if commandHeld { $0.chords.commandWentDownUnseen() } else { $0.chords.reset() }
             enable()
             return true
         }

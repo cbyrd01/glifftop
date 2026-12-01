@@ -149,7 +149,8 @@ the remote holds, and when input is captured. Values in, values out: no I/O beyo
   arming with ⌘ down (the tap, off while disarmed, saw no press) keeps chords the Mac's until
   ⌘ is up.
   After macOS disabled the tap for a slow callback, it is enabled again only while armed with
-  a fresh lease, under the gate's lock, resetting the state.
+  a fresh lease, under the gate's lock, resetting the state (⌘ down keeps chords the Mac's,
+  as when arming).
   Times are `Duration`s since an origin the caller picks.
 - **`QuitHold`:** the ⌘Q guard's timing, from values and with no clock: a first press shows the
   message, ⌘ and the key held 1 s (confirmed by the keys' real state at the tick) quits,
