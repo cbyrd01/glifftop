@@ -27,7 +27,8 @@
     /// The link is shaped outside the test (`scripts/shape-link.sh`). Off unless
     /// `GLIFFTOP_LIVE_HOST` and `GLIFFTOP_LIVE_LINK` (the run's label) are set; each phase lasts
     /// `GLIFFTOP_LIVE_LINK_SECONDS` when that is set. Only numbers are reported, as
-    /// `live-link-LABEL.txt`.
+    /// `live-link-LABEL.txt`. `measuresTheSeparateConnection` compares the separate connection
+    /// for forwards and files with the shared one (`LiveLinkTests+Separate`).
     @Suite(
         .enabled(
             if: LiveHost.target != nil && LiveLink.label != nil,
@@ -35,7 +36,11 @@
         .serialized,
         .timeLimit(.minutes(10)))
     struct LiveLinkTests {
-        @Test func measuresWhatTheLinkDoes() async throws {
+        @Test func measuresWhatTheLinkDoes() async throws { try await Self.measuring(Self.measure) }
+
+        /// Runs `measure` with the run's label, checked (and the phases' length when set), then
+        /// sweeps what it left on the host, whether it threw or not.
+        static func measuring(_ measure: (String) async throws -> Void) async throws {
             let label = try #require(LiveLink.label)
             try #require(label.wholeMatch(of: /[a-z0-9-]+/) != nil, "a label is lowercase letters, digits, -")
             if LiveLink.secondsSetting != nil {
@@ -43,12 +48,30 @@
                     (LiveLink.seconds ?? 0) > 0, "GLIFFTOP_LIVE_LINK_SECONDS is a whole number above 0")
             }
             do {
-                try await Self.measure(label)
+                try await measure(label)
             } catch {
                 await LiveLinkSweep.sweep()
                 throw error
             }
             await LiveLinkSweep.sweep()
+        }
+
+        /// `phase` with `transfer` running beside it until the phase's end, cancelled when the
+        /// phase throws; the phase and the bytes the transfer moved.
+        static func phase(
+            _ name: String, seconds: Int, _ screen: LiveScreens.Screen,
+            during transfer: @escaping @Sendable (ContinuousClock.Instant) async throws -> UInt64
+        ) async throws -> (LiveLinkReport.Phase, UInt64) {
+            let end = ContinuousClock.now + .seconds(LiveLink.seconds ?? seconds)
+            let traffic = Task { try await transfer(end) }
+            do {
+                let phase = try await Self.phase(name, seconds: seconds, screen)
+                return (phase, try await traffic.value)
+            } catch {
+                traffic.cancel()
+                _ = try? await traffic.value
+                throw error
+            }
         }
 
         /// The seven phases on one virtual screen, reported as `live-link-LABEL.txt`.

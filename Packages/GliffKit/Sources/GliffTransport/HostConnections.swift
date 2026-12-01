@@ -158,6 +158,10 @@ public actor HostConnections {
 
     /// How many connections to `target` are open: for tests.
     func connectionCount(for target: SSHTarget) -> Int { hosts[target.value]?.live.count ?? 0 }
+    /// How many ordinary leases hold `target`'s connections: for tests.
+    func leaseCount(for target: SSHTarget) -> Int {
+        hosts[target.value]?.live.reduce(0) { $0 + $1.leases } ?? 0
+    }
     /// How many destinations are remembered: for tests.
     var hostCount: Int { hosts.count }
     /// How many wait for `target`'s open: for tests.
