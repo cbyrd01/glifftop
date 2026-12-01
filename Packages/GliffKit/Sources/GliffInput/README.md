@@ -142,10 +142,12 @@ the remote holds, and when input is captured. Values in, values out: no I/O beyo
   main thread keeps asking.
   The main thread publishes a snapshot: armed or not, the mode, and Integrated's region (the
   picture less attached windows and menu-bar strips, global display coordinates); Capture
-  takes anywhere. The gate holds it, a 150 ms lease the main thread renews, and the
+  takes anywhere. The gate holds it, a 500 ms lease the main thread renews every 50 ms, and the
   `ChordTapState` under one `Mutex`, so the tap's thread asks in O(1): a marked event (the
   tap's own re-post) passes unseen; under a disarmed gate or a stale lease every event passes,
-  and the state still sees it as not taken. Disarming ends the lease and resets the state.
+  and the state still sees it as not taken. Disarming ends the lease and resets the state;
+  arming with ⌘ down (the tap, off while disarmed, saw no press) keeps chords the Mac's until
+  ⌘ is up.
   After macOS disabled the tap for a slow callback, it is enabled again only while armed with
   a fresh lease, under the gate's lock, resetting the state.
   Times are `Duration`s since an origin the caller picks.

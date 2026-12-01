@@ -12,6 +12,11 @@ nonisolated final class SystemShortcutsTap: Sendable {
     /// The mark on a re-post (`eventSourceUserData`): "GFTP".
     static let marker: Int64 = 0x4746_5450
 
+    /// The tap's own re-post: it carries the mark.
+    static func isRepost(_ event: CGEvent) -> Bool {
+        event.getIntegerValueField(.eventSourceUserData) == marker
+    }
+
     private let handler: TapHandler
 
     /// nil when macOS refuses the tap: no Accessibility.
@@ -95,7 +100,7 @@ private nonisolated final class TapHandler: @unchecked Sendable {
         // `.tapDisabledByUserInput` (the tap's own disable posts it) and anything else pass
         // untouched.
         guard let key = MacKeyEvent(event, type: type) else { return Unmanaged.passUnretained(event) }
-        let isMarked = event.getIntegerValueField(.eventSourceUserData) == SystemShortcutsTap.marker
+        let isMarked = SystemShortcutsTap.isRepost(event)
         if isMarked { marked.add(1, ordering: .relaxed) }
         let location = event.location
         let decision = gate.decide(

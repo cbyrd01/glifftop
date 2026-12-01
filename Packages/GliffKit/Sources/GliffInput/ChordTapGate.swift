@@ -33,12 +33,16 @@ public final class ChordTapGate: Sendable {
     }
 
     /// The main thread's view. Armed renews the lease and keeps the chord state; disarmed ends
-    /// the lease and resets the chord state.
-    public func publish(_ snapshot: ChordTapSnapshot, at now: Duration) {
+    /// the lease and resets the chord state. `commandHeld`: ⌘ is down now. Arming with it down
+    /// (the tap, off while disarmed, didn't see it pressed, and it may hold the Mac's switcher
+    /// open) keeps chords the Mac's until ⌘ is up.
+    public func publish(_ snapshot: ChordTapSnapshot, at now: Duration, commandHeld: Bool = false) {
         state.withLock {
+            let arming = snapshot.armed && !$0.snapshot.armed
             $0.snapshot = snapshot
             if snapshot.armed {
                 $0.lease.renew(at: now)
+                if arming, commandHeld { $0.chords.commandWentDownUnseen() }
             } else {
                 $0.lease.end()
                 $0.chords.reset()

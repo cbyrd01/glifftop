@@ -7,7 +7,7 @@ import os
 
 /// Settings' "Send ⌘Tab and ⌘Space to the host", and the main thread's side of its tap: it
 /// gathers the facts (`SystemShortcuts+Facts.swift`), publishes the snapshot the tap's thread
-/// reads, renews its lease every 50 ms while armed, and asks for Accessibility.
+/// reads, renews its lease (`ChordTapLease`) while armed, and asks for Accessibility.
 @Observable final class SystemShortcuts {
     static let shared = SystemShortcuts()
     static let enabledKey = "sendSystemShortcuts"
@@ -33,7 +33,7 @@ import os
     /// front.
     @ObservationIgnored var awayCauses: Set<AwayNotifications.Cause> = []
     @ObservationIgnored private var armed = false
-    /// Renews the lease every 50 ms while it may arm, secure input aside.
+    /// Renews the lease every `ChordTapLease.renewalInterval` while it may arm, secure input aside.
     @ObservationIgnored private var renewal: Task<Void, Never>?
     @ObservationIgnored var observers: [(NotificationCenter, any NSObjectProtocol)] = []
 
@@ -80,7 +80,9 @@ import os
                 ChordTapSnapshot.disarmed
             }
         let now = ContinuousClock.now - origin
-        gate.publish(snapshot, at: now)
+        let commandHeld =
+            isArmed && !armed && CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand)
+        gate.publish(snapshot, at: now, commandHeld: commandHeld)
         if isArmed != armed {
             armed = isArmed
             tap?.setEnabled(isArmed)
@@ -103,7 +105,7 @@ import os
         if on, renewal == nil {
             renewal = Task { [weak self] in
                 while true {
-                    do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
+                    do { try await Task.sleep(for: ChordTapLease.renewalInterval) } catch { return }
                     self?.refresh()
                 }
             }

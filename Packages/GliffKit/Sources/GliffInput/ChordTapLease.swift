@@ -1,8 +1,11 @@
-/// The main thread's promise that it is alive: renewed every 50 ms while the tap is armed, and
-/// the tap passes everything once it lapses. A hung Glifftop gives the Mac its shortcuts back
-/// within `length`. Times are `Duration`s since an origin the caller picks.
+/// The main thread's promise that it is alive: renewed every `renewalInterval` while the tap is
+/// armed, and the tap passes everything once it lapses. A main thread stalled for less than
+/// `length` keeps the chords the host's; a hung Glifftop gives the Mac its shortcuts back within
+/// `length`. Times are `Duration`s since an origin the caller picks.
 public struct ChordTapLease: Sendable {
-    public static let length: Duration = .milliseconds(150)
+    public static let length: Duration = .milliseconds(500)
+    /// How often the main thread renews it while armed.
+    public static let renewalInterval: Duration = .milliseconds(50)
 
     private var renewal: Duration?
 

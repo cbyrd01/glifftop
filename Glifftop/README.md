@@ -369,8 +369,8 @@ AppKit adapters for what SwiftUI can't do:
 - input capture, keys and pointer together: `CaptureController` (one per window's session) feeds
   GliffInput's `InputController` the window, app, picture, link, popover, sleep and lock changes
   (its observers in `CaptureController+Observers.swift`), swallows the window's key events while
-  captured (a local monitor, only while there is a picture; a key event with no window, as a
-  re-post posted to the app, is the key window's), takes the pointer events
+  captured (a local monitor, only while there is a picture; the shortcuts tap's marked
+  re-post, posted to the app with no window, is the key window's), takes the pointer events
   `VideoNSView` hands it (`onPointer`), sends what it says through `Session.send`, and shows the
   mode's hint for 3 s. It holds the mode, Integrated or Capture, applied on change and to each
   session attached. An overlay holds capture off: any menu of the app open (`MenuTracker`) or
@@ -427,8 +427,8 @@ AppKit adapters for what SwiftUI can't do:
   the app becoming active), and `IsSecureEventInputEnabled`), makes or drops the tap, sets the
   status Settings shows, publishes the snapshot (Integrated's region: the video view's frame
   less attached windows and `ChromeProbe.menuBarStrips()`, shown or hidden, in global
-  coordinates) and renews the lease every 50 ms while armed, so a hung main thread lets every
-  key pass within 150 ms. It logs the status, armed and disarmed with counts, never a key. The
+  coordinates, with whether ⌘ is down as it arms) and renews the lease every 50 ms while
+  armed, so a hung main thread lets every key pass within 500 ms. It logs the status, armed and disarmed with counts, never a key. The
   tap reads an event's raw key code (`MacKeyEvent(_:type:)`): its chords are not among an ISO
   keyboard's swapped keys;
 - Capture mode's confined pointer (`CaptureController+Confinement.swift`): once GliffInput says

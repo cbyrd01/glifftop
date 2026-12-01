@@ -58,6 +58,13 @@ public struct ChordTapState: Sendable {
         return decision
     }
 
+    /// ⌘ is down, pressed while the tap saw nothing: it may hold the Mac's switcher open, so
+    /// chords stay the Mac's until ⌘ is up.
+    public mutating func commandWentDownUnseen() {
+        reset()
+        commandIsTheMacs = true
+    }
+
     /// Nothing held, the queue closed. A ⌘ hold the Mac has stays the Mac's until an event
     /// without ⌘, or a fresh press of either ⌘ (its release went by unseen).
     public mutating func reset() {
