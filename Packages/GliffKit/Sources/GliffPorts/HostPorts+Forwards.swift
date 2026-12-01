@@ -120,8 +120,8 @@ extension HostPorts {
         publish()
     }
 
-    /// Applies the waiting forwards one at a time, config first, then saved, then those made
-    /// this session, while attached to the shared connection, each on the connection
+    /// Applies the waiting forwards one at a time, a moving one first, then config, saved and
+    /// those made this session, while attached to the shared connection, each on the connection
     /// `forwardingLease()` picks; returns once none is left, a connection is gone, the separate
     /// one's open was cancelled or the grace has run out.
     func drain() async {
@@ -146,10 +146,13 @@ extension HostPorts {
         if !applied.isEmpty { HostPortsLog.applied(applied, of: entries) }
     }
 
-    /// The first waiting forward, in `order`.
+    /// The first waiting forward: one moving first, so no other takes the Mac port its move just
+    /// freed; then in `order`.
     private var nextWaiting: Entry? {
-        Self.order.lazy.compactMap { kind in self.entries.first { $0.kind == kind && $0.state == .waiting } }
-            .first
+        entries.first { $0.state == .waiting && $0.moving != nil }
+            ?? Self.order.lazy.compactMap { kind in
+                self.entries.first { $0.kind == kind && $0.state == .waiting }
+            }.first
     }
 
     static let order: [ForwardKind] = [.config, .saved, .manual, .automatic]

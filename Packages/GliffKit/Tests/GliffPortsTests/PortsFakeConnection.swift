@@ -24,6 +24,8 @@ final class PortsFakeConnection: HostConnection {
         var channels: [PortsChannel] = []
         var refusals = 0
         var closed = false
+        /// Under `bindExclusively()`: the forwards made and not cancelled.
+        var bound: Set<PortsCall>?
     }
 
     private let state: Mutex<State>
@@ -33,6 +35,10 @@ final class PortsFakeConnection: HostConnection {
     }
 
     var calls: [PortsCall] { state.withLock { $0.calls } }
+
+    /// From now, a forward on a Mac port and loopback this connection already forwards fails as
+    /// in use, as ssh's bind does.
+    func bindExclusively() { state.withLock { $0.bound = [] } }
 
     /// The next `call` fails with `error`.
     func answer(_ call: PortsCall, with error: ForwardError) {
@@ -100,13 +106,22 @@ final class PortsFakeConnection: HostConnection {
     private func take(_ call: PortsCall) async throws(ForwardError) {
         let error = state.withLock { state -> ForwardError? in
             if state.end != nil { return .connectionLost }
+            if state.bound?.contains(call) == true { return .localPortInUse }
             guard var answers = state.answers[call], !answers.isEmpty else { return nil }
             let first = answers.removeFirst()
             state.answers[call] = answers
             return first
         }
         await gate(call)
-        state.withLock { $0.calls.append(call) }
+        state.withLock { state in
+            state.calls.append(call)
+            guard error == nil else { return }
+            if case .cancel(let port, let loopback) = call {
+                state.bound?.remove(.forward(port, loopback))
+            } else if case .forward = call {
+                state.bound?.insert(call)
+            }
+        }
         if let error { throw error }
     }
 

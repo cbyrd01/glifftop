@@ -209,6 +209,28 @@ import Testing
         await tab.end()
     }
 
+    /// A forward that came to wait while a move's cancel ran (a new hold's saved port) is applied
+    /// after the move, so it can't take the Mac port the move just freed.
+    @Test func aMoveKeepsItsPortFromAForwardWaitingMeanwhile() async throws {
+        let tab = try await bench.tab()
+        let hold = try await bench.hold()
+        let ports = try await bench.ports()
+        await ports.forward(remote: 5173, destination: .localhost, localPort: nil)
+        #expect(await bench.becomes(5173, .active(local: 5173, loopbacks: .both)))
+        bench.sharedOpener.made[0].bindExclusively()
+        bench.separateOpener.made[0].block(.cancel(5173, .ipv4))
+        bench.route.setUsesSeparate(false)
+        #expect(await eventually { bench.separateOpener.made[0].isParked(.cancel(5173, .ipv4)) })
+        let second = try await bench.hold(saved: [Bench.forward(5173, remote: 9000)])
+        #expect(await bench.becomes(9000, .waiting))
+        bench.separateOpener.made[0].release(.cancel(5173, .ipv4))
+        #expect(await bench.becomes(9000, .active(local: 5174, loopbacks: .both)))
+        #expect(try await bench.state(of: 5173) == .active(local: 5173, loopbacks: .both))
+        await second.end()
+        await hold.end()
+        await tab.end()
+    }
+
     /// A stop while the move's cancel is under way, the cancel then refused: the stop cancels
     /// it again, where it was, and forgets it.
     @Test func aStopDuringARefusedMoveStillStopsIt() async throws {
