@@ -33,6 +33,12 @@ the latest commit on `main` is supported.
 - **The remote computer** is trusted with what you send it: your keystrokes while captured,
   and your clipboard while sharing is on. Everything it sends back (video, cursor images,
   clipboard data, the monitor list) is read as untrusted and checked for size and shape.
+- **Accessibility** is asked for only when you turn on **Send ⌘Tab and ⌘Space to the host**.
+  Glifftop uses it for one event tap that reads key events and takes only ⌘Tab and ⌘Space
+  (with ⇧, ⌃ or ⌥), only while a Glifftop window has input captured, re-posting them to
+  Glifftop alone, with the modifier changes made while such a chord is held; every other key
+  passes untouched, and nothing is recorded or logged but counts. It lets go at once if Glifftop stops answering (a lease of 150 ms), and another
+  app's secure input blinds it.
 - **The clipboard** is shared only after you turn it on and confirm. While Glifftop is in
   front, what you copy on the Mac, passwords included, goes to the remote computer; an item
   marked as a password is flagged so the remote's clipboard history can leave it out. A copy
