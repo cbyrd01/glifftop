@@ -14,7 +14,7 @@ public enum ChordTapArming {
     public struct Facts: Sendable, Equatable {
         /// The setting is on.
         public var enabled: Bool
-        /// Accessibility is granted and the tap was made.
+        /// Accessibility is granted, and macOS hasn't refused the tap since that was read.
         public var permitted: Bool
         public var appActive: Bool
         /// The key window has input captured.

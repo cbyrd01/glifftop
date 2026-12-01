@@ -6,8 +6,8 @@ import Synchronization
 /// The event tap that takes ⌘Tab and ⌘Space for the host: an active, head-inserted session tap
 /// on key events, on a thread and run loop of its own, asking `ChordTapGate` for each event. A
 /// taken event is swallowed and a copy, marked as the tap's own, is posted to Glifftop alone,
-/// where the window's key monitor handles it as any other. Made only with Accessibility
-/// granted, and created disabled.
+/// where the window's key monitor handles it as any other. Made when the tap arms and
+/// invalidated when it disarms (`ChordTapPresence`), so none exists while disarmed.
 nonisolated final class SystemShortcutsTap: Sendable {
     /// The mark on a re-post (`eventSourceUserData`): "GFTP".
     static let marker: Int64 = 0x4746_5450
@@ -41,6 +41,7 @@ nonisolated final class SystemShortcutsTap: Sendable {
                     return Unmanaged<TapHandler>.fromOpaque(info).takeUnretainedValue().handle(type, event)
                 }, userInfo: Unmanaged.passUnretained(handler).toOpaque())
         else { return nil }
+        // Enabled by its thread once that services it, so no key waits on it before.
         CGEvent.tapEnable(tap: port, enable: false)
         handler.port = port
         self.handler = handler
@@ -54,6 +55,7 @@ nonisolated final class SystemShortcutsTap: Sendable {
                 else { return false }
                 slot.loop = CFRunLoopGetCurrent()
                 CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
+                CGEvent.tapEnable(tap: port, enable: true)
                 return true
             }
             // Returns once `invalidate` took the port's source away and woke it.

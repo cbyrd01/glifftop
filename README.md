@@ -93,7 +93,10 @@ encode).
    so. Two limits: a chord pressed just as input leaves the host (within about a twentieth
    of a second) can reach neither the host nor the Mac, so press it again; and while a
    launcher's panel that leaves Glifftop in front, such as Raycast's or Alfred's, has the
-   keyboard, they still go to the host.
+   keyboard, they still go to the host. The event tap behind it exists only while Glifftop is
+   in front with input captured. Revoking an app's Accessibility while its tap exists can stop
+   the Mac's keyboard until you log out (a macOS bug), so turn the setting off, or switch to
+   another app, before revoking Glifftop's by script.
 3. **View ▸ Actual Size** (⌘0) shows the remote 1:1, turning Scale to Fit off; **View ▸ Scale
    to Fit** (⌥⌘0) scales a smaller screen up.
 4. **Settings ▸ Clipboard**, or the clipboard button in the toolbar, shares the clipboard,

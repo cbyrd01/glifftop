@@ -422,8 +422,9 @@ AppKit adapters for what SwiftUI can't do:
   `PointerPlace.classify` decide: the chrome is the session window's title bar, toolbar, tab bar
   and status bar, its popovers (child windows), and the menu bar;
 - the system shortcuts' event tap, under Settings' "Send ⌘Tab and ⌘Space to the host" and the
-  Accessibility permission. `SystemShortcutsTap` is an active session tap on key events, made
-  disabled, on a thread and run loop of its own; for each event it asks GliffInput's
+  Accessibility permission. `SystemShortcutsTap` is an active session tap on key events, on
+  a thread and run loop of its own, made on arming and invalidated on disarming (its run loop
+  woken so the thread ends), so no tap exists while disarmed; for each event it asks GliffInput's
   `ChordTapGate` (O(1)), and a taken event is swallowed and a copy, marked as its own
   (`eventSourceUserData`), posted to Glifftop alone, where the key window's monitor handles it as
   any other. When macOS disables it for a slow callback it is enabled again only under a fresh
@@ -431,11 +432,14 @@ AppKit adapters for what SwiftUI can't do:
   `AXIsProcessTrusted` when the app becomes active and when Settings shows the status, the app
   active, the key window captured, `AwayNotifications` (sleep, the screen lock and another user,
   as capture follows them; each cause lasts until its own return, the system's wake (sleep) or
-  the app becoming active), and `IsSecureEventInputEnabled`), makes or drops the tap, sets the
-  status Settings shows, publishes the snapshot (Integrated's region: the video view's frame
+  the app becoming active), and `IsSecureEventInputEnabled`), sets the status Settings shows,
+  makes the tap when it arms and removes it when it disarms (GliffInput's `ChordTapPresence`;
+  the disarmed snapshot first, so every event passes before the tap goes; a tap macOS refuses
+  isn't asked for again until the permission is read again), publishes the snapshot (Integrated's region: the video view's frame
   less attached windows and `ChromeProbe.menuBarStrips()`, shown or hidden, in global
   coordinates, with whether ⌘ is down as it arms) and renews the lease every 50 ms while
-  armed, so a hung main thread lets every key pass within 500 ms. It logs the status, armed and disarmed with counts, never a key. The
+  armed, so a hung main thread lets every key pass within 500 ms. It logs the status, "tap
+  created", "tap not created" and "tap removed" with counts, never a key. The
   tap reads an event's raw key code (`MacKeyEvent(_:type:)`): its chords are not among an ISO
   keyboard's swapped keys;
 - Capture mode's confined pointer (`CaptureController+Confinement.swift`): once GliffInput says

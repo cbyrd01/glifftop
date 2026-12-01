@@ -18,21 +18,21 @@ import os
         didSet {
             guard enabled != oldValue else { return }
             UserDefaults.standard.set(enabled, forKey: Self.enabledKey)
-            trusted = AXIsProcessTrusted()
-            refresh()
+            recheck()
         }
     }
     private(set) var status = SystemShortcutsStatus.off
 
     @ObservationIgnored private let gate = ChordTapGate()
     @ObservationIgnored private let origin = ContinuousClock.now
+    /// The tap, only while armed.
     @ObservationIgnored private var tap: SystemShortcutsTap?
-    /// `AXIsProcessTrusted()`, read again by `recheck()` and when the setting changes.
+    @ObservationIgnored private var presence = ChordTapPresence()
+    /// `AXIsProcessTrusted()`, read again by `recheck()`. Reading it needs no tap.
     @ObservationIgnored var trusted = AXIsProcessTrusted()
     /// Why the Mac is away: asleep, the screens asleep, locked, or another user's session in
     /// front.
     @ObservationIgnored var awayCauses: Set<AwayNotifications.Cause> = []
-    @ObservationIgnored private var armed = false
     /// Renews the lease every `ChordTapLease.renewalInterval` while it may arm, secure input aside.
     @ObservationIgnored private var renewal: Task<Void, Never>?
     @ObservationIgnored var observers: [(NotificationCenter, any NSObjectProtocol)] = []
@@ -43,62 +43,69 @@ import os
     }
 
     /// Reads the permission again, then the facts: the permission and secure input change
-    /// without telling the app (when it becomes active, and when Settings shows the status).
+    /// without telling the app (when it becomes active, when Settings shows the status, and
+    /// when the setting changes). A tap macOS refused may be asked for again.
     func recheck() {
         trusted = AXIsProcessTrusted()
+        presence.permissionRead()
         refresh()
     }
 
-    /// Reads the facts again: makes or drops the tap, sets the status, publishes the snapshot
-    /// (renewing the lease while armed), and turns the tap and the renewal on or off.
+    /// Reads the facts again: sets the status, publishes the snapshot (renewing the lease while
+    /// armed), makes the tap on arming and removes it on disarming, and turns the renewal on or
+    /// off.
     func refresh() {
-        let wanted = enabled && trusted
-        // Read before a tap turned off is dropped, for the disarm's log.
-        let counts = tap?.counts
-        if wanted, tap == nil {
-            tap = SystemShortcutsTap(gate: gate, origin: origin)
-            Self.log.notice("tap \(self.tap == nil ? "not created" : "created", privacy: .public)")
-        } else if !wanted, let tap {
-            tap.invalidate()
-            self.tap = nil
-        }
         let key = CaptureController.all.allObjects.first { $0.window?.isKeyWindow == true }
-        let facts = ChordTapArming.Facts(
-            enabled: enabled, permitted: tap != nil, appActive: NSApp.isActive,
+        var facts = ChordTapArming.Facts(
+            enabled: enabled, permitted: trusted && presence.mayCreate, appActive: NSApp.isActive,
             captured: key?.isCaptured ?? false, away: !awayCauses.isEmpty,
             secureInput: IsSecureEventInputEnabled())
+        let now = ContinuousClock.now - origin
+        if ChordTapArming.armed(facts), let key {
+            // Published before a new tap exists, so its first event finds the gate armed.
+            let snapshot = ChordTapSnapshot(
+                armed: true, mode: key.mode, region: key.mode == .integrated ? region(for: key) : nil)
+            let arming = !presence.exists
+            gate.publish(snapshot, at: now, commandHeld: arming && SystemShortcutsTap.commandIsDown())
+            if presence.change(armed: true) == .create, !createTap() {
+                gate.publish(.disarmed, at: now)
+            } else if !arming, let tap, !tap.isEnabled {
+                // macOS disabled it for a slow callback while the lease was stale; the lease is
+                // fresh now.
+                gate.reenables(at: now, commandHeld: SystemShortcutsTap.commandIsDown()) {
+                    tap.setEnabled(true)
+                }
+            }
+        } else {
+            // Every event passes before the tap goes.
+            gate.publish(.disarmed, at: now)
+            if presence.change(armed: false) == .remove { removeTap() }
+        }
+        // A refusal shows until a tap is made, though the next arm may ask again.
+        facts.permitted = trusted && !presence.refused
         let newStatus = ChordTapArming.status(facts)
         if newStatus != status {
             status = newStatus
             Self.log.notice("status \(String(describing: newStatus), privacy: .public)")
         }
-        let isArmed = ChordTapArming.armed(facts)
-        let snapshot =
-            if isArmed, let key {
-                // Capture takes anywhere: no region to gather.
-                ChordTapSnapshot(
-                    armed: true, mode: key.mode, region: key.mode == .integrated ? region(for: key) : nil)
-            } else {
-                ChordTapSnapshot.disarmed
-            }
-        let now = ContinuousClock.now - origin
-        gate.publish(snapshot, at: now, commandHeld: isArmed && !armed && SystemShortcutsTap.commandIsDown())
-        if isArmed != armed {
-            armed = isArmed
-            tap?.setEnabled(isArmed)
-            if isArmed {
-                Self.log.notice("armed")
-            } else if let counts {
-                Self.log.notice("disarmed, timeouts \(counts.timeouts), own re-posts seen \(counts.marked)")
-            } else {
-                Self.log.notice("disarmed")
-            }
-        } else if isArmed, let tap, !tap.isEnabled {
-            // macOS disabled it for a slow callback while the lease was stale; the lease is
-            // fresh now.
-            gate.reenables(at: now, commandHeld: SystemShortcutsTap.commandIsDown()) { tap.setEnabled(true) }
-        }
         updateRenewal(ChordTapArming.renews(facts))
+    }
+
+    /// Makes the tap, enabled; false when macOS refuses it.
+    private func createTap() -> Bool {
+        tap = SystemShortcutsTap(gate: gate, origin: origin)
+        presence.created(tap != nil)
+        Self.log.notice("tap \(self.tap == nil ? "not created" : "created", privacy: .public)")
+        return tap != nil
+    }
+
+    /// Invalidates the tap: its port, its run loop source and its thread end.
+    private func removeTap() {
+        guard let tap else { return }
+        let counts = tap.counts
+        tap.invalidate()
+        self.tap = nil
+        Self.log.notice("tap removed, timeouts \(counts.timeouts), own re-posts seen \(counts.marked)")
     }
 
     private func updateRenewal(_ on: Bool) {

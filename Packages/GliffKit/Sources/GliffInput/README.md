@@ -134,8 +134,12 @@ the remote holds, and when input is captured. Values in, values out: no I/O beyo
   A chord that passes lets go of the held keys and closes the queue, and chords stay the Mac's
   until ⌘ is up or pressed afresh. `reset` forgets the held keys and closes the queue; a ⌘ hold
   the Mac has outlasts it.
-- **`ChordTapArming`, `ChordTapSnapshot`, `TapRegion`, `ChordTapLease`, `ChordTapGate`:** when
-  the tap acts. Armed only with the setting on, Accessibility granted (and the tap made), the
+- **`ChordTapArming`, `ChordTapSnapshot`, `TapRegion`, `ChordTapLease`, `ChordTapGate`,
+  `ChordTapPresence`:** when the tap acts, and when it exists: only while armed (revoking
+  Accessibility from an app whose tap exists can stop the Mac's keyboard until logout), a
+  disarm always ending with none, and a tap macOS refused not asked for again until the
+  permission is read again. Armed only with the setting on, Accessibility granted (and the
+  tap not refused), the
   app active, the key window captured, not away (asleep, locked) and no secure input;
   `status` is what Settings says (off, needs Accessibility, paused by secure input, active);
   `renews`: armed, or held off by secure input alone, which ends without a notification, so the
