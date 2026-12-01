@@ -144,7 +144,6 @@ extension HostPorts {
     func apply(_ entry: Entry, _ kind: ConnectionKind, on lease: any ForwardingLease) async -> Bool? {
         let made = await make(entry, on: lease)
         let index = entries.firstIndex { $0.id == entry.id }
-        // A move asks for its port unchecked once.
         guard isCurrent(lease, kind), let index else {
             // Stopped, or its connection ended, while it was applied: what was made goes, and
             // a forward still kept is applied on the next connection.

@@ -4,14 +4,14 @@ import GliffPorts
 import GliffTransport
 import Observation
 
-/// The app's ports: one `PortsRegistry` on the shared connections, a hold on each active
+/// The app's ports: one `PortsRegistry` on the route's connections, a hold on each active
 /// session window's host with its machine's "Forward when connected" ports, each window's
 /// `PortsModel`, and "Forward new ports automatically". The holds follow `OpenSessions` and
 /// each model's session and machine (`withObservationTracking`).
 @Observable final class AppPorts {
     static let shared = AppPorts()
 
-    @ObservationIgnored let registry = PortsRegistry(connections: AppConnections.shared)
+    @ObservationIgnored let registry = PortsRegistry(route: AppConnections.route)
 
     /// "Forward new ports automatically", for every host, off at first; kept in `UserDefaults`.
     var automatic = UserDefaults.standard.bool(forKey: AppSettings.forwardNewPortsKey) {

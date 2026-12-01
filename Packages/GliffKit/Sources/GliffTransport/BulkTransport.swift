@@ -48,7 +48,7 @@ public struct BulkTransport: Transport {
         }
         let connection = try await shared.connect()
         if let failed {
-            route.separateFailed(for: target, mark: failed.mark)
+            route.separateFailed(for: target, mark: failed.mark, network: BulkRoute.isNetwork(failed.error))
             if case .exited(_, .changedHostKey) = failed.error {
                 Self.log.error("separate connection met a changed host key: on the shared one")
             } else {

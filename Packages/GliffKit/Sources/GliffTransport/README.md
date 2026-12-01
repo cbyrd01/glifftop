@@ -91,10 +91,11 @@ Owns the byte stream to a gliff-server: the `Transport` seam, and ssh.
   `HostConnections` (`shared`, the sessions'; `separate`, for forwards and files, opened with no
   asker, so in batch mode), the person's setting (`usesSeparate`, always false without
   `separate`, observers told of each change), and the hosts whose separate open failed: those use
-  the shared connection until `connected(_:)`, a connect the person starts. `BulkTransport` opens
-  a channel on the separate connection while the route allows it, with no asker; on a failure it
+  the shared connection until `connected(_:fresh:)` with `fresh`, a connect the person starts, or
+  after a network failure (`isNetwork(_:)`), until any session start. `BulkTransport` opens a
+  channel on the separate connection while the route allows it, with no asker; on a failure it
   opens it on the shared one, asking through the caller's asker, and marks the host once that
-  opened (not when the caller was cancelled, nor for an open begun before the last connect). A
+  opened (not when the caller was cancelled, nor for an open begun before the last session start). A
   changed host key there is logged as an error; the shared connection carries on.
   `ForwardingLease` is what forwards are asked of: a `PassiveLease` (the shared connection) or a
   `HostLease` (the separate one, kept open while held); `ConnectionKind` says which.

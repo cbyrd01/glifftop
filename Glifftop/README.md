@@ -121,7 +121,10 @@ The SwiftUI side of the app.
     and every window to the machine follows it;
   - the Input mode each new window starts in (`AppSettings.inputMode`, stored and named through
     `CaptureMode+Labels`). A window keeps its own through reconnects, and the Input menu changes
-    only that window's.
+    only that window's;
+  - `ConnectionSettingsSection`, last: "Use a separate connection for port forwards and files"
+    (`AppSettings.usesSeparateConnection`, on unless turned off), which tells
+    `AppConnections.route` at once.
 - **Macros** (GliffMacros' rules; their words in `MacroLabels.swift`):
   - `MacroListSection`, in the machine sheet: each macro with its checkbox, when it runs, "Asks
     first" or "Can't run", Edit… and remove; drag to reorder (`Machine.moveMacros`); Add Macro
@@ -202,16 +205,19 @@ The SwiftUI side of the app.
       and Close; Disconnect and Cancel go straight back to the machines.
   - `AppConnections`: the app's one `HostConnections`, each session and Get Screens a channel on
     its host's one signed-in ssh, which asks its questions through the bundle's askpass helper;
-    and its one `InputBarrier`, handed to every session, so another tab's input waits until a
-    modifier release is answered by its server.
-  - `AppPorts`: the app's one `PortsRegistry` on those connections, started at launch. It holds
+    a second, `separate`, which never asks (batch mode, no helper); the `BulkRoute` between them
+    that port forwards and files follow, told of each connect the person starts (`fresh`) so a
+    host found shared-only is tried again; and its one `InputBarrier`, handed to every session,
+    so another tab's input waits until a modifier release is answered by its server. Quit closes
+    both connections at once.
+  - `AppPorts`: the app's one `PortsRegistry` on the route, started at launch. It holds
     each open window's host while its session is active, with its machine's "Forward when
     connected" ports, following `OpenSessions` and each model's session and machine. Each window
     has a `PortsModel`, the host's latest snapshot and the actions on it. "Forward new ports
     automatically" is kept in `UserDefaults` and shown in Settings by `PortsSettingsSection` and
     in the popover. The machine sheet's `MachinePortsSection` holds its saved ports; its typed
     port takes Return from the sheet's Save, which keeps it (`PendingEntryKey`).
-  - `AppFiles`: the app's one `FilesRegistry` on those connections, its `TemporaryLedger` in
+  - `AppFiles`: the app's one `FilesRegistry` on the route, its `TemporaryLedger` in
     Application Support (this Mac's leftovers removed at launch), and every batch queued, by
     host, until dismissed (a cancelled one at once). A drop on a picture
     (`SessionModel+Files.swift`, the window's view, derived) copies to the host's Downloads with

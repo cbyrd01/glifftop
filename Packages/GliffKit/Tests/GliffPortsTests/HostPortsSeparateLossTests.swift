@@ -123,4 +123,20 @@ import Testing
         await hold.end()
         await tab.end()
     }
+
+    /// The separate connections closed, as at quit, is no loss: its forwards wait, no new
+    /// connection is opened for them, and the host isn't marked shared only.
+    @Test func aClosedSeparateConnectionIsNotReopened() async throws {
+        let tab = try await bench.tab()
+        let hold = try await bench.hold(saved: [Bench.forward(5173)])
+        #expect(await bench.becomes(5173, .active(local: 5173, loopbacks: .both)))
+        await bench.separate.closeAll()
+        #expect(await bench.becomes(5173, .waiting))
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(bench.separateOpener.made.count == 1)
+        #expect(try await bench.state(of: 5173) == .waiting)
+        #expect(try bench.mayOpenSeparate())
+        await hold.end()
+        await tab.end()
+    }
 }

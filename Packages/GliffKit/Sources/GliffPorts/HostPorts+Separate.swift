@@ -48,7 +48,7 @@ extension HostPorts {
         // Still attached after the wait: a failure is the host's answer, not the network's.
         guard let lease = self.lease else { return nil }
         if let failure {
-            route.separateFailed(for: target, mark: mark)
+            route.separateFailed(for: target, mark: mark, network: BulkRoute.isNetwork(failure))
             HostPortsLog.fellBack(failure)
         }
         return separate.map { (.separate, $0) } ?? (.shared, lease)
@@ -84,7 +84,10 @@ extension HostPorts {
     /// that stay as they are (a config one only while the config keeps its line, else it is
     /// cancelled), and the config lines none of them forwards.
     func keepSeparate(_ config: [Entry]) async -> (kept: Set<ForwardID>, added: [Entry]) {
-        for entry in entries where entry.isLiveOnSeparate && entry.kind == .config {
+        for id in entries.filter({ $0.isLiveOnSeparate && $0.kind == .config }).map(\.id) {
+            // Read again after each cancel: the person may have stopped it meanwhile.
+            guard let index = self.index(of: id), entries[index].isLiveOnSeparate else { continue }
+            let entry = entries[index]
             let line = config.contains {
                 $0.forwards(entry.destination, entry.remotePort, localPort: entry.wanted)
             }
@@ -110,23 +113,27 @@ extension HostPorts {
         }
     }
 
-    /// The held separate connection ended: its forwards wait, and are applied again at once.
+    /// The held separate connection ended: its forwards wait. Lost, they are applied again at
+    /// once; closed (`closeAll()`, as at quit), they wait for the next change, so no connection
+    /// opens after the close.
     private func handleSeparate(_ event: ConnectionEvent) async {
-        guard !isFinished, case .ended(let id, _) = event, let held = separate, held.connectionID == id
+        guard !isFinished, case .ended(let id, let failure) = event, let held = separate,
+            held.connectionID == id
         else { return }
-        await dropSeparate()
-        await settle()
+        let lost = failure != nil
+        await dropSeparate(lost: lost)
+        if lost { await settle() }
     }
 
     /// Lets go of the separate lease: its forwards wait, before anything else can be made on a
     /// new one.
-    private func dropSeparate() async {
+    private func dropSeparate(lost: Bool = true) async {
         guard let held = separate else { return }
         separate = nil
         // Lost before it carried a forward while the shared one lives: a failed open, as of a
         // host that drops each new master.
-        if !separateCarried, lease != nil {
-            route.separateFailed(for: target)
+        if lost, !separateCarried, lease != nil {
+            route.separateFailed(for: target, network: true)
             HostPortsLog.lostUnused()
         }
         makeWaiting(on: .separate)
