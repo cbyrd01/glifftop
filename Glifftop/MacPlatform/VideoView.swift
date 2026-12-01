@@ -31,9 +31,13 @@ struct VideoView: NSViewRepresentable {
     /// The Mac pointer is held over the picture (Capture mode): its cursor is hidden.
     let confined: Bool
     let videoHasPointer: Bool
+    /// What a drop of files onto the picture does.
+    let fileDrop: FileDrop
 
     func makeNSView(context: Context) -> VideoNSView {
-        VideoNSView(slot: slot, renderer: renderer)
+        let view = VideoNSView(slot: slot, renderer: renderer)
+        view.registerForDraggedTypes(VideoNSView.dropTypes)
+        return view
     }
 
     func updateNSView(_ nsView: VideoNSView, context: Context) {
@@ -49,6 +53,7 @@ struct VideoView: NSViewRepresentable {
         capture.videoView = nsView
         nsView.onHover = capture.hover
         nsView.onTick = capture.tick
+        nsView.fileDrop = fileDrop
         nsView.updateCursor(
             slot: cursor, captured: captured, confined: confined, videoHasPointer: videoHasPointer)
     }

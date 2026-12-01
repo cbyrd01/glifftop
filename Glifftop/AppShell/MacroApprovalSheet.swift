@@ -67,6 +67,7 @@ struct MacroApprovalSheet: View {
         .padding(20)
         .frame(width: 560, alignment: .leading)
         .interactiveDismissDisabled()
+        .cancelsOnExit { answer(.dontRun, false) }
     }
 
     /// When it runs, in words: "It runs once the screen exists, each time you connect."

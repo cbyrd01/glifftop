@@ -91,8 +91,8 @@ import Testing
             "\u{202E}", "\u{2028}", "\u{2029}", "\u{2066}", "\u{FEFF}", "a", " ", "\u{A0}", "\u{E9}",
         ]
         for scalar in samples {
-            let classifierHides = SSHErrorClassifier.hidden.contains(scalar.properties.generalCategory)
-            let expected = classifierHides && scalar != "\n" && scalar != "\t"
+            let hostHides = HostText.isHidden(scalar)
+            let expected = hostHides && scalar != "\n" && scalar != "\t"
             #expect(
                 (MacroText.refusal(of: scalar) != nil) == expected, "U+\(String(scalar.value, radix: 16))")
         }

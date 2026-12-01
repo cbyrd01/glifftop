@@ -30,6 +30,8 @@ The name combines *gliff*, the Scots word for a glimpse, with *desktop* and *cli
   ports you type are forwarded too, while a window to the host is open.
 - Several monitors at once (Connection ▸ Show All Monitors), each in a tab or window, the
   pointer handing over between them.
+- Files: drop files on the picture to copy them to the host's Downloads, or browse the host
+  in a Files window and copy either way, by drag or button, over the same ssh connection.
 - Start macros: a saved machine's own shell scripts, run on the host before the session, once
   the screen exists, from Connection ▸ Run Macro or at Disconnect, each asking first.
 
@@ -55,6 +57,9 @@ there the Mac pointer is hidden and the host's shows, a frame behind.
   `ssh <host>`. Glifftop asks ssh's questions in the window: a host key it doesn't know (Allow
   adds it to `~/.ssh/known_hosts`), a password, a key's passphrase or the host's own question.
   It never accepts a changed host key.
+- For a host on your local network, macOS asks once whether Glifftop may use the local
+  network, as the ssh it starts counts as Glifftop's own traffic. If that was refused, a
+  connect says where to allow it: System Settings ▸ Privacy & Security ▸ Local Network.
 
 Tested with gliff-server 0.4.3 and Hyprland 0.56.2 on an NVIDIA RTX 3070 Ti (Vulkan Video
 encode).
@@ -132,7 +137,31 @@ encode).
      back window hands over too.
    - Each tab or window takes one ssh channel. Past 10 to one host, a further ssh connection
      opens, and it may ask you to sign in.
-8. **Start macros**, in a machine's sheet (⌘E): shell scripts of your own that run on the
+8. Drop files or folders from the Mac on the picture, and they are copied to the host's
+   Downloads, a name already there getting " 2"; the toolbar and status bar show the copy,
+   with Cancel. **Connection ▸ Show Files** (⌥⌘F), or the Files button in the toolbar, opens
+   the host's Files window: its Home, Downloads, Desktop and Documents, the last folders
+   shown, and **Transfers**, every copy to or from the host. Drag Mac files onto the list (or
+   onto a folder in it), or use **Upload…**, and a name already taken asks Replace, Keep Both
+   or Stop, as Finder does; drag items out to Finder, or use **Download** (into this Mac's
+   Downloads). **New Folder** and **Rename** never replace anything. **View ▸ Show Hidden
+   Files** (⇧⌘.) shows dot files.
+
+   Copies run one at a time per host, through the host's own `sftp-server`, while a window to
+   the host is open, and the Mac stays awake until they end. A copy arrives under a temporary
+   name and takes its own name only when whole, so a stopped one leaves nothing half-written;
+   a lost link stops it, and **Try Again** starts over what wasn't finished. Only files and
+   folders are copied: links inside a folder, FIFOs, sockets and devices are skipped and
+   counted. Closing a window while a copy runs asks first, as does quitting.
+
+   Known limits:
+   - A large copy shares the ssh connection with the picture, which narrows it while a
+     window to the host streams; on a slow link the picture can still lag.
+   - Renaming a file to the same name in another case is refused on a host whose file system
+     ignores case.
+   - A file dragged out to Finder arrives without the quarantine mark that **Download** gives.
+
+9. **Start macros**, in a machine's sheet (⌘E): shell scripts of your own that run on the
    host with `sh`, over the same ssh connection, **Before the session**, **Once the screen
    exists**, **Only from Run Macro** or **When I disconnect**. Add Macro starts one from a
    template, such as Omarchy Layout (a browser above two terminals on a virtual screen). A

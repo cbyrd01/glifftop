@@ -7,6 +7,8 @@ public protocol HostConnection: Sendable {
     /// command printed on stderr out of the log and out of the failure's text
     /// (`SSHErrorClassifier.classifyQuietChannel`), as for a macro, whose output is the person's.
     func channel(command: String, logsStderr: Bool) async throws(TransportError) -> any ByteConnection
+    /// Asks the host for the subsystem `name` (`sftp`), as a byte stream both ways.
+    func channel(subsystem name: String) async throws(TransportError) -> any ByteConnection
     /// Returns once the connection has ended: nil when it was closed, else why it was lost. A
     /// lost connection ends its channels too.
     func ended() async -> ConnectFailure?

@@ -13,7 +13,8 @@
 ///   `UpdateHostKeys=no` when it says so.
 /// - `check`, `exit`, `forward` and `cancel` ask the master whether it is up, to end, and to
 ///   add or end one forward (an `SSHForwardSpec`); `channel` runs one command through it, with
-///   `SSHCommand.channelOptions`. Each has `ControlMaster=no` (a
+///   `SSHCommand.channelOptions`, and `subsystem` asks for one subsystem (`sftp`) with the
+///   same options. Each has `ControlMaster=no` (a
 ///   config's `ControlMaster yes` would make ssh ignore the socket and sign in),
 ///   `ProxyCommand=/usr/bin/false` (which wins over any proxy in the config) and
 ///   `BatchMode=yes`, so none of them ever signs in on its own.
@@ -59,8 +60,20 @@ public struct SSHMasterCommand: Equatable, Sendable {
 
     /// `command` is one line for the remote login shell, quoted by the caller.
     public func channel(_ command: String) -> [String] {
+        channelOptions + ["--", target.value, command]
+    }
+
+    /// Asks for the subsystem `name` (`sftp`), with the same options as `channel`. `-s` comes
+    /// first: ssh refuses it after a `SessionType`, and keeps the first value it sees, so the
+    /// channel options' `SessionType=default` doesn't undo it.
+    public func subsystem(_ name: String) -> [String] {
+        ["-s"] + channelOptions + ["--", target.value, name]
+    }
+
+    /// Every option a channel carries, whatever it asks for.
+    private var channelOptions: [String] {
         ["-T", "-S", socketArgument] + Self.guards + SSHCommand.noConfigForwards + SSHCommand.channelOptions
-            + sshArguments + ["--", target.value, command]
+            + sshArguments
     }
 
     private static let guards = [

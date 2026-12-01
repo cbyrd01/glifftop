@@ -21,12 +21,12 @@ connection, before the session, once the screen exists, on demand and at Disconn
   `#TOKEN`. The script runs on its own, as the body of `glifftop_run` (which stays defined), so
   its errors give the editor's line numbers. A script that can't run builds nothing.
   `preview(for:context:)` is that text with a sample token, for the editor and the sheet.
-- `MacroWrapper`: the host side, `sh -c '<wrapper>' glifftop-macro LEN LIMIT TOKEN`. It sends
-  its stderr to stdout, runs the text only when all of it arrived, prints a start line and a
-  trailer, and ends the run's process group 1 s after the trailer (a program the script started
-  detached has left it by then, and the Mac's close no longer counts), at the limit, or when
-  the channel's stdin closes first. The Mac keeps stdin open while the script runs, reads to the first
-  trailer, then closes the channel.
+- `MacroWrapper`: the host side, `sh -c '<wrapper>' glifftop-macro LEN LIMIT TOKEN`. It sends its
+  stderr to stdout, runs the text only when all of it arrived, prints a start line and a trailer,
+  and ends the run's process group 1 s after the trailer (a program the script started detached has
+  left it by then, and the Mac's close no longer counts), at the limit, or when the channel's stdin
+  closes first. The Mac keeps stdin open while the script runs, reads to the first trailer, then
+  closes the channel.
 - `MacroOutput`: reads a run's bytes: output before the start line (a login banner) is kept,
   the first trailer ends the run, the newline the wrapper adds before it is dropped, a line
   with another token is output. It keeps 64 KiB and counts the rest, and stops at 4 MiB.
@@ -47,12 +47,12 @@ connection, before the session, once the screen exists, on demand and at Disconn
   isn't used and isn't replaced. `PrivateFiles` holds those file rules (`create` never takes a
   name already held, `replace` renames over one), and `MacroFileError` says, by kind and with
   no path, why a file can't be used.
-- `MacroLog`: a run's entry in its machine's log (`MacroLogEntry`, made from the macro, its
-  context and its run): a header `== <ISO date> <moment> "<name>" [reconnect, ]<words>, N.N s,
-  N bytes`, then the output (`MacroText.shownOutput`: `\r` dropped, each other line break a new
-  line, tabs kept, other hidden characters removed, invalid UTF-8 replaced) indented two
-  spaces, so no output line can pass for a header, then a note when it was cut. Never the script or the context. A
-  log keeps its last 50 runs, none older than 7 days.
+- `MacroLog`: a run's entry in its machine's log (`MacroLogEntry`, made from the macro, its context
+  and its run): a header `== <ISO date> <moment> "<name>" [reconnect, ]<words>, N.N s, N bytes`,
+  then the output (`MacroText.shownOutput`: `\r` dropped, each other line break a new line, tabs
+  kept, other hidden characters removed, invalid UTF-8 replaced) indented two spaces, so no output
+  line can pass for a header, then a note when it was cut. Never the script or the context. A log
+  keeps its last 50 runs, none older than 7 days.
 - `MacroLogFile` and `MacroLogStore`: `<machine id>.log` in a 0700 folder (the app's is
   `~/Library/Logs/Glifftop/Macros`), 0600, read with `O_NOFOLLOW` and rewritten whole through
   `PrivateFiles.replace`, at most 50 runs of the largest size; a log left with no run is

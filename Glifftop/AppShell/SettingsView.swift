@@ -26,6 +26,8 @@ enum AppSettings {
     static let includePasswordsKey = "includePasswords"
     /// View ▸ Show Status Bar, app-wide; off by default.
     static let showsStatusBarKey = "showsStatusBar"
+    /// View ▸ Show Hidden Files in every Files window; off by default.
+    static let showsHiddenFilesKey = "showsHiddenFiles"
     /// The input mode a new window starts in (`CaptureMode.stored`); Integrated by default.
     static let inputModeKey = "inputMode"
     /// "Forward new ports automatically" (`AppPorts.automatic`), app-wide; off by default.

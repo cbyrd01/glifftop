@@ -13,6 +13,8 @@ struct StreamingView: View {
     let stream: StreamInfo
     let renderer: PictureRenderer
     @AppStorage(AppSettings.showsStatusBarKey) private var showsStatusBar = false
+    /// A drag of files is over the picture.
+    @State private var dropHovering = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -34,7 +36,8 @@ struct StreamingView: View {
             cursor: model.viewCursor,
             captured: model.capture.isCaptured,
             confined: model.capture.isConfined,
-            videoHasPointer: CursorLook.videoHasPointer(model.snapshot.session)
+            videoHasPointer: CursorLook.videoHasPointer(model.snapshot.session),
+            fileDrop: model.fileDrop { dropHovering = $0 }
         )
         // A new session's slot gets a new video view: the old one would keep drawing the old slot.
         .id(ObjectIdentifier(model.shownSlot))
@@ -87,5 +90,16 @@ struct StreamingView: View {
         .animation(.easeInOut(duration: 0.2), value: model.snapshot.isInterrupted)
         .animation(.easeInOut(duration: 0.2), value: model.isReconnecting)
         .animation(.easeInOut(duration: 0.2), value: model.showsVirtualNotice)
+        .overlay {
+            if dropHovering {
+                Text("Copy to Downloads on \(model.host)")
+                    .font(.title3)
+                    .padding(16)
+                    .glassEffect(in: .capsule)
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: dropHovering)
     }
 }

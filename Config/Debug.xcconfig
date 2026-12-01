@@ -1,3 +1,8 @@
 #include "Shared.xcconfig"
 
 // Debug-only settings go below.
+
+// The main executable is the app's own code, not Xcode's debug stub, which exists for SwiftUI
+// previews (the app has none). macOS tells apps apart for local-network consent by that
+// executable's UUID, and the stub's is the same under any bundle identifier.
+ENABLE_DEBUG_DYLIB = NO

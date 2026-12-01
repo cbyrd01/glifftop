@@ -29,7 +29,9 @@ public struct ReconnectPolicy: Equatable, Sendable {
 
     private func retries(_ end: SessionEnd) -> Bool {
         switch end {
-        case .connectFailed(.hostNotFound), .connectFailed(.connectionRefused), .connectFailed(.other):
+        case .connectFailed(.hostNotFound), .connectFailed(.localNameNotFound),
+            .connectFailed(.connectionRefused),
+            .connectFailed(.other):
             failures > 0
         default: end.mayReconnect
         }

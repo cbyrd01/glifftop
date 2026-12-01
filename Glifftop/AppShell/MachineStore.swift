@@ -20,9 +20,7 @@ import Observation
 
     /// A session to `destination` streamed with `options`: its machine, added or updated.
     @discardableResult func connected(_ destination: String, options: MachineOptions) -> Machine {
-        let machine = list.connected(destination, options: options, at: .now)
-        store()
-        return machine
+        change { $0.connected(destination, options: options, at: .now) }
     }
 
     /// The saved machine with `id`, if it's still kept.
@@ -31,28 +29,32 @@ import Observation
     }
 
     func save(_ machine: Machine) {
-        list.save(machine)
-        store()
+        change { $0.save(machine) }
     }
 
     /// The machine sheet saved `machine` (`MachineList.saveEdit`).
     func saveEdit(_ machine: Machine) {
-        list.saveEdit(machine)
-        store()
+        change { $0.saveEdit(machine) }
     }
 
-    /// Removes the machine, and its macro log.
     func remove(id: UUID) {
-        list.remove(id: id)
-        store()
-        MacroEnvironment.logs.clear(machineID: id)
+        change { $0.remove(id: id) }
     }
 
     /// Always Run: `shown`'s approval, kept while its text and moment are the stored ones
     /// (`MachineList.approve`).
     func approve(_ shown: Macro, destination: String, machineID: UUID) {
-        list.approve(shown, destination: destination, of: machineID, sealer: MacroEnvironment.sealer)
+        change { $0.approve(shown, destination: destination, of: machineID, sealer: MacroEnvironment.sealer) }
+    }
+
+    /// Applies `edit` and stores the list. A machine it drops, removed or replaced by a save to
+    /// its destination, goes with its macro log.
+    @discardableResult private func change<Result>(_ edit: (inout MachineList) -> Result) -> Result {
+        let before = Set(list.machines.map(\.id))
+        let result = edit(&list)
         store()
+        for id in before.subtracting(list.machines.map(\.id)) { MacroEnvironment.logs.clear(machineID: id) }
+        return result
     }
 
     private func store() {

@@ -14,13 +14,12 @@ public enum MacroText {
         public let codePoint: UInt32
     }
 
-    /// Why `scalar` may not be in a script, or nil when it may: `SSHErrorClassifier.hidden`'s
-    /// categories (control, format, line and paragraph separators), less `\n` and `\t`.
+    /// Why `scalar` may not be in a script, or nil when it may: what `HostText.isHidden` hides
+    /// (control, format, line and paragraph separators), less `\n` and `\t`.
     static func refusal(of scalar: Unicode.Scalar) -> Problem.Kind? {
         guard scalar != "\n", scalar != "\t" else { return nil }
-        let category = scalar.properties.generalCategory
-        guard SSHErrorClassifier.hidden.contains(category) else { return nil }
-        return switch category {
+        guard HostText.isHidden(scalar) else { return nil }
+        return switch scalar.properties.generalCategory {
         case .format: .format
         case .lineSeparator, .paragraphSeparator: .separator
         default: .control

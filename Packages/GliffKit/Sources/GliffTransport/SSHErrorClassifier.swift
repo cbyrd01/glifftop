@@ -56,10 +56,19 @@ public enum SSHErrorClassifier {
             if has("Host key verification failed") { return .unknownHostKey }
             if has("agent refused operation") { return .agentRefused }
             if has("Permission denied") { return .permissionDenied }
-            if has("Could not resolve hostname") { return .hostNotFound }
+            if has("Could not resolve hostname") {
+                let local = ownUnresolvedName(stderr)?.lowercased().hasSuffix(".local") ?? false
+                return local ? .localNameNotFound : .hostNotFound
+            }
             // sshd closing the connection before its greeting: still starting, or too busy.
             // One that never greets within `ConnectTimeout` is a timeout, below.
             if has("Connection refused") || has("kex_exchange_identification") { return .connectionRefused }
+            // This Mac's own connect, in its own words: ssh's, or macOS nc's as a ProxyCommand.
+            // A jump host's ("channel 0: open failed", or its nc's "connect to") is unreachable.
+            let ownConnect = stderr.split(whereSeparator: \.isNewline).contains { line in
+                ownConnectPrefixes.contains { line.hasPrefix($0) } && line.hasSuffix("No route to host")
+            }
+            if ownConnect { return .noRoute }
             if unreachablePhrases.contains(where: has) { return .unreachable }
         }
         // 127 is the shell's "command not found", in whatever words the shell uses.
@@ -72,6 +81,19 @@ public enum SSHErrorClassifier {
     /// An exit in fixed words; a negative status is a signal (ProcessConnection's convention).
     private static func exitWords(_ exitStatus: Int32) -> String {
         exitStatus < 0 ? "ssh was stopped by signal \(-exitStatus)" : "ssh exited with status \(exitStatus)"
+    }
+
+    /// How this Mac's own connects start their lines: ssh's, and macOS nc's.
+    private static let ownConnectPrefixes = ["ssh: connect to host ", "nc: connectx to "]
+
+    /// The name in this Mac's ssh's "ssh: Could not resolve hostname NAME: …", without a final
+    /// dot; nil when it printed no such line.
+    private static func ownUnresolvedName(_ stderr: String) -> Substring? {
+        let prefix = "ssh: Could not resolve hostname "
+        guard let line = stderr.split(whereSeparator: \.isNewline).first(where: { $0.hasPrefix(prefix) })
+        else { return nil }
+        let name = line.dropFirst(prefix.count).prefix { $0 != ":" }
+        return name.hasSuffix(".") ? name.dropLast() : name
     }
 
     /// The changed key's fingerprint, from the line after "… sent by the remote host is". The
@@ -90,17 +112,12 @@ public enum SSHErrorClassifier {
     /// Longest remote line shown to the person.
     static let maxShownLength = 200
 
-    /// What remote text never shows: control and format characters, line and paragraph breaks.
-    package static let hidden: Set<Unicode.GeneralCategory> = [
-        .control, .format, .lineSeparator, .paragraphSeparator,
-    ]
-
     /// Remote text as it may be shown: no control characters (escape codes), format characters
     /// (bidi overrides) or line breaks, at most `maxShownLength` Unicode scalars (a Character
     /// can hold any number of combining marks). Also used for the server's own Error messages
     /// and the host's monitor descriptions.
     public static func displayable(_ line: some StringProtocol) -> String {
-        let kept = line.unicodeScalars.filter { !hidden.contains($0.properties.generalCategory) }
+        let kept = line.unicodeScalars.filter { !HostText.isHidden($0) }
         var clean = String.UnicodeScalarView()
         clean.append(contentsOf: kept.prefix(maxShownLength))
         return String(clean) + (kept.count > maxShownLength ? "…" : "")

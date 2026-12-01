@@ -144,7 +144,7 @@ public struct Macro: Codable, Equatable, Identifiable, Sendable {
         for scalar in MacroText.normalisingLineEnds(name).unicodeScalars {
             if breaks.contains(scalar) {
                 shown.append(" ")
-            } else if !SSHErrorClassifier.hidden.contains(scalar.properties.generalCategory) {
+            } else if !HostText.isHidden(scalar) {
                 shown.append(scalar)
             }
         }

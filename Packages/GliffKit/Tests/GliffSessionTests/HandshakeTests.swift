@@ -318,6 +318,7 @@ import Testing
         #expect(SessionEnd.connectionLost.mayReconnect)
         #expect(SessionEnd.serverSetupFailed("x").mayReconnect)
         #expect(SessionEnd.connectFailed(.unreachable).mayReconnect)
+        #expect(SessionEnd.connectFailed(.noRoute).mayReconnect)
         // Codes outside 1–255 aren't incompatibility (upstream msg.rs): a retry may work.
         #expect(SessionEnd.serverError(code: 300, message: "x").mayReconnect)
         #expect(!SessionEnd.connectFailed(.permissionDenied).mayReconnect)

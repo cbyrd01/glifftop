@@ -8,6 +8,8 @@ import SwiftUI
 struct ViewCommands: Commands {
     @FocusedValue(\.session) private var model
     @AppStorage(AppSettings.showsStatusBarKey) private var showsStatusBar = false
+    @FocusedValue(\.filesWindow) private var filesWindow
+    @AppStorage(AppSettings.showsHiddenFilesKey) private var showsHiddenFiles = false
 
     var body: some Commands {
         CommandGroup(before: .toolbar) {
@@ -26,6 +28,9 @@ struct ViewCommands: Commands {
             .disabled(model?.hasPicture != true || model?.sharesWindow == true && model?.isVirtual == false)
             Toggle("Show Status Bar", isOn: $showsStatusBar)
                 .keyboardShortcut("/")
+            Toggle("Show Hidden Files", isOn: $showsHiddenFiles)
+                .keyboardShortcut(".", modifiers: [.command, .shift])
+                .disabled(filesWindow == nil)
             Divider()
             if let model {
                 TextSizeMenu(model: model)

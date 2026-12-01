@@ -77,6 +77,10 @@ final class VideoNSView: NSView {
     var onHover: (Bool) -> Void = { _ in }
     /// Each display-link tick, before the cursor and the picture.
     var onTick: () -> Void = {}
+    /// What a drop of files does (`VideoNSView+Drop`).
+    var fileDrop: FileDrop?
+    /// A drag of files is over the picture: no pointer event goes to the host.
+    var receivesDrag = false
 
     /// The pointer's look over the picture.
     let cursor = RemoteCursor()
@@ -232,6 +236,7 @@ final class VideoNSView: NSView {
     /// Hands `event` to `onPointer` at its remote position; false when there's no picture to
     /// map it over, or it wasn't for the remote.
     private func pointer(_ event: NSEvent) -> Bool {
+        guard !receivesDrag else { return false }
         switch event.type {
         case .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel:
             onHover(isOverPicture(at: event.locationInWindow))

@@ -83,7 +83,7 @@ enum PortFrameReader {
     }
 
     /// What a name never shows: what remote text never shows, and private or unassigned scalars.
-    static let hidden = SSHErrorClassifier.hidden.union([.privateUse, .unassigned])
+    static let hidden = HostText.hiddenCategories.union([.privateUse, .unassigned])
 
     /// Printable characters only, no bidirectional or other format controls, at most 32; nil
     /// when nothing is left.
