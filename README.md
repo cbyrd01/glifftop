@@ -30,6 +30,8 @@ The name combines *gliff*, the Scots word for a glimpse, with *desktop* and *cli
   ports you type are forwarded too, while a window to the host is open.
 - Several monitors at once (Connection ▸ Show All Monitors), each in a tab or window, the
   pointer handing over between them.
+- Files: drop files on the picture to copy them to the host's Downloads, or browse the host
+  in a Files window and copy either way, by drag or button, over the same ssh connection.
 
 <img src="docs/media/screensaver.png" width="480" alt="Omarchy's screensaver in Glifftop: the logo's colour gradient, sharp at full chroma">
 
@@ -133,6 +135,29 @@ encode).
      back window hands over too.
    - Each tab or window takes one ssh channel. Past 10 to one host, a further ssh connection
      opens, and it may ask you to sign in.
+8. Drop files or folders from the Mac on the picture, and they are copied to the host's
+   Downloads, a name already there getting " 2"; the toolbar and status bar show the copy,
+   with Cancel. **Connection ▸ Show Files** (⌥⌘F), or the Files button in the toolbar, opens
+   the host's Files window: its Home, Downloads, Desktop and Documents, the last folders
+   shown, and **Transfers**, every copy to or from the host. Drag Mac files onto the list (or
+   onto a folder in it), or use **Upload…**, and a name already taken asks Replace, Keep Both
+   or Stop, as Finder does; drag items out to Finder, or use **Download** (into this Mac's
+   Downloads). **New Folder** and **Rename** never replace anything. **View ▸ Show Hidden
+   Files** (⇧⌘.) shows dot files.
+
+   Copies run one at a time per host, through the host's own `sftp-server`, while a window to
+   the host is open, and the Mac stays awake until they end. A copy arrives under a temporary
+   name and takes its own name only when whole, so a stopped one leaves nothing half-written;
+   a lost link stops it, and **Try Again** starts over what wasn't finished. Only files and
+   folders are copied: links inside a folder, FIFOs, sockets and devices are skipped and
+   counted. Closing a window while a copy runs asks first, as does quitting.
+
+   Known limits:
+   - A large copy shares the ssh connection with the picture, which narrows it while a
+     window to the host streams; on a slow link the picture can still lag.
+   - Renaming a file to the same name in another case is refused on a host whose file system
+     ignores case.
+   - A file dragged out to Finder arrives without the quarantine mark that **Download** gives.
 
 ## Build
 

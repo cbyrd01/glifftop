@@ -1,5 +1,6 @@
 import GliffTransport
 import Synchronization
+import Testing
 
 /// A forward or cancel a connection was asked for, in order.
 enum PortsCall: Hashable, Sendable {
@@ -77,6 +78,13 @@ final class PortsFakeConnection: HostConnection {
         }
         guard let channel else { throw .exited(status: 255, failure: .channelRefused) }
         return channel
+    }
+
+    /// GliffPorts never asks for a subsystem: one is an issue, and fails as cancelled, which
+    /// moves no lease.
+    func channel(subsystem name: String) async throws(TransportError) -> any ByteConnection {
+        Issue.record("GliffPorts asked for a subsystem")
+        throw .cancelled
     }
 
     func forward(_ forward: PortForward, on loopback: Loopback) async throws(ForwardError) {

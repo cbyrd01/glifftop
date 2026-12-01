@@ -24,6 +24,9 @@ Owns the byte stream to a gliff-server: the `Transport` seam, and ssh.
   local network that way, so their messages say where to allow Glifftop. Only lines in this
   Mac's own words count: a jump host's "No route to host" is `unreachable`, and the host's own
   text never gives the hint.
+- **Host text:** `HostText.isHidden` is what text from a host never shows as it came: control
+  and format characters and line and paragraph breaks (`HostText.hiddenCategories`). ssh's
+  lines, sign-in questions, GliffPorts' process names and GliffFiles' names all follow it.
 - **Sign-in questions:** `SignInQuestion` (an unknown host key, a passphrase or PIN, a
   password, the host's own question, a notice) and `SignInAnswer` are the same whichever ssh
   asks them; a `SignInAsker` (the app's window) answers. A `SignInSecret` holds a typed secret
@@ -57,7 +60,7 @@ Owns the byte stream to a gliff-server: the `Transport` seam, and ssh.
   ending it. A question it can't recognise fails as `unknownQuestion`. It logs a question's
   number and kind only: never its text, an answer, a destination, a socket or a key path.
 - **Shared connections:** `HostConnection` is one signed-in connection to a host that runs shell
-  commands as channels (`ByteConnection`s); a system ssh ControlMaster or an embedded ssh can
+  commands, or a subsystem such as `sftp`, as channels (`ByteConnection`s); a system ssh ControlMaster or an embedded ssh can
   each be one. `HostConnections` (an actor) keeps one per destination as typed, held by
   `HostLease`s: everyone asking while one opens waits for that one sign-in; it closes 10 s after
   its last lease ends; a sign-in that asked and failed (the agent or the key refused, no
@@ -88,8 +91,9 @@ Owns the byte stream to a gliff-server: the `Transport` seam, and ssh.
   (`localhost`, a parsed `IPLiteral` without a zone, or a config's host name with no NUL,
   whitespace, `/`, brackets, `:` or `%`; a config's IP literal is an `IPLiteral`), and no bind
   address. Failures are `ForwardError`s, which name no ssh text.
-- **A session on a shared connection:** `ChannelTransport` leases a connection and runs the
-  command as a channel, ending the lease when the stream ends. Bytes written before the first
+- **A session on a shared connection:** `ChannelTransport` leases a connection and opens its
+  `ChannelRequest` (a command, or a subsystem) as a channel, ending the lease when the stream
+  ends; a move opens the same request again. Bytes written before the first
   byte arrives are kept: a channel refused before then (`ConnectFailure.channelRefused`) moves
   the lease to a further connection once and is replayed there, unseen by the reader. A channel
   with no first byte in 15 s, while no other channel on the connection was heard from, means a
@@ -106,7 +110,8 @@ Owns the byte stream to a gliff-server: the `Transport` seam, and ssh.
   `ProxyCommand=/usr/bin/false` so a channel never signs in on its own;
   `SSHCommand.channelOptions` turn off agent and X11 forwarding, local and remote commands, a
   terminal and a subsystem, keep stdin and stay in the foreground, whatever the config says),
-  and `-O forward` and `-O cancel`. `ControlSocketDirectory` (macOS) is where the sockets live:
+  a subsystem channel (`-s` first, since ssh refuses it after a `SessionType`, then the same
+  options), and `-O forward` and `-O cancel`. `ControlSocketDirectory` (macOS) is where the sockets live:
   the caches directory's `Glifftop/ssh/`, else `/tmp/glifftop-<uid>` when that path is too long
   for a socket or is refused; each is created 0700, and refused if it is a symbolic link, not a
   directory or another user's. Sockets are named `<pid>-<n>`; before the app's first master,

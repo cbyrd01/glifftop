@@ -45,12 +45,13 @@ The SwiftUI side of the app.
     Shift+Esc releases input" after capture, in Capture "Shift+Esc frees the pointer and
     keyboard" after confinement.
   - `StatusBar`, under the picture with View ▸ Show Status Bar: the state, fps, Mbit/s, round
-    trip, chroma · encoder, the newest port notice (`PortsNoticeBar`) and the clipboard read, on
-    the bar material. Its height counts when a mirror's window is fitted.
+    trip, chroma · encoder, the newest port notice (`PortsNoticeBar`), the window's newest drop
+    (`WindowTransferStatus`) and the clipboard read, on the bar material. Its height counts when
+    a mirror's window is fitted.
 - **The title** (`SessionModel+Chrome.swift`): the machine's name, else the host, numbered from
   a machine's second tab in the window ("omarchy 2"); the subtitle "Virtual Screen · Connected".
 - **The toolbar** (`SessionToolbar`, while a session is shown; on hover in full screen): Screen
-  and, on a virtual screen, Text Size; the clipboard; Ports; Connection Info, a popover of
+  and, on a virtual screen, Text Size; the clipboard; Ports; Files; Connection Info, a popover of
   `StatsView`'s numbers and "The host draws W × H"; and Disconnect.
   - `ClipboardToolbarItem`: one button stepping through Not shared, Shared and Shared including
     passwords, each step up asking first as Settings does, with the clipboard read beside it.
@@ -61,11 +62,15 @@ The SwiftUI side of the app.
     (`PortsForwardRow`) has Open or Try Again and a menu of Open in Browser, Copy Address,
     Forward When Connected (the machine's; disabled for a host not saved) and Stop. Every
     address is `localhost:P` on both loopbacks, `127.0.0.1:P` on IPv4 alone.
+  - `FilesToolbarItem`: the `folder` symbol, which opens the host's Files window, with the
+    window's newest drop beside it (`WindowTransferStatus`, whose `TransferStatusView` is
+    polled only while the batch waits or runs: Cancel then, shown after its first second; Show
+    in Files for 3 s once finished; Try Again and Dismiss until then once failed).
   - `PortsNoticeCapsule`: while the status bar is hidden, a new notice also shows for 8 s as a
     glass capsule over the picture's bottom edge, with its buttons and Dismiss.
 - **The Connection menu** (`ConnectionCommands`): Disconnect (⇧⌘D), Reconnect (⇧⌘R), Connection
   Info (⌘I), Show Ports (⌥⌘P; `PortsCommands`: the popover, or a sheet with the same content
-  while the toolbar isn't shown), Edit Machine… (⌘E) and `ShowAllMonitorsMenu`. Its Show All
+  while the toolbar isn't shown), Show Files (⌥⌘F; `FilesCommands`), Edit Machine… (⌘E) and `ShowAllMonitorsMenu`. Its Show All
   Monitors ▸ Show as Tabs and Show as Windows are enabled while the key window streams over a
   live link with nothing listing, Show as Tabs not while the window shows one of its sheets (the
   Ports sheet included). Place Windows in the Host's Order is Settings' "Place monitor windows
@@ -88,7 +93,8 @@ The SwiftUI side of the app.
   - It alerts on the window when the listing fails, the host has no monitors, or every one is
     shown.
 - **The View menu:** Actual Size (⌘0; disabled on a virtual screen; turns Scale to Fit off),
-  Scale to Fit (⌥⌘0), Show Status Bar (⌘/; app-wide, off by default), and `ScreenMenus.swift`:
+  Scale to Fit (⌥⌘0), Show Status Bar (⌘/; app-wide, off by default), Show Hidden Files
+  (⇧⌘., a Files window's; app-wide, off by default), and `ScreenMenus.swift`:
   - Text Size, a virtual screen only: its steps show the remote scale on the window's display,
     the ones that change nothing off.
   - Resolution, a virtual screen only: Automatic, Retina and Standard, Standard off on a display
@@ -176,6 +182,55 @@ The SwiftUI side of the app.
     automatically" is kept in `UserDefaults` and shown in Settings by `PortsSettingsSection` and
     in the popover. The machine sheet's `MachinePortsSection` holds its saved ports; its typed
     port takes Return from the sheet's Save, which keeps it (`PendingEntryKey`).
+  - `AppFiles`: the app's one `FilesRegistry` on those connections, its `TemporaryLedger` in
+    Application Support (this Mac's leftovers removed at launch), and every batch queued, by
+    host, until dismissed (a cancelled one at once). A drop on a picture
+    (`SessionModel+Files.swift`, the window's view, derived) copies to the host's Downloads with
+    the window's sign-in questions; the window shows its newest drop. Try Again from the Files
+    window asks through any session window to the host. A host's batches run narrower while a
+    window to it has a picture, following `OpenSessions`. A drop's promised files go into a
+    folder recorded in the ledger before it is made (one made ready as the drag comes over the
+    picture), removed when its batch finishes or is cancelled or dismissed (a failed one keeps
+    them for Try Again), or at quit. Closing a session window while its host (the one it last
+    dropped onto, after a Disconnect) has work opens that host's Files window
+    with its Transfers list in front. The app doesn't quit after its last window closes while a
+    transfer runs, and ⌘Q then asks first (`QuitConfirmation`); quitting cancels the batches,
+    gives them 5 s to clean up on their hosts, and removes the promise folders, but a drag out's of
+    the last minute.
+  - `FilesWindow`: "Files on omarchy", one per host by `FilesWindowRequest` (not restored),
+    opened by Connection ▸ Show Files (⌥⌘F), the toolbar's Files button and Show in Files.
+    - `FilesModel`, the window's: a user of the host's `HostFiles` while open, asking its
+      sign-in questions in this window, and a hold on the host's ports (`AppPorts.filesHold`:
+      it counts as a window to the host). The folder shown, Back and Forward, the last five
+      folders, the listing (links looked up after), selection and sort. A lost link (or an
+      ended file server) dims the list under its sentence with Reconnect; another failure is
+      its one sentence.
+    - `FilesSidebar`: Home, Downloads, Desktop and Documents (those the folders command found),
+      `/`, the recent folders, then Transfers (`TransfersList`, where a finished batch has
+      Dismiss).
+    - `FilesTable` (`FilesRow`): Name, Size, Kind and Date Modified, sortable; a link by its
+      target's kind; a FIFO, socket or device by its kind, never downloaded. Hidden items show
+      with View ▸ Show Hidden Files (⇧⌘., every Files window). Double-click or ⌘↓ opens a
+      folder, ⌘↑ goes up, ⌘[ and ⌘] go back and forward. Rename edits the name in place;
+      New Folder (⇧⌘N) makes "untitled folder" (`FolderActions`, never replacing).
+    - Upload… (an open panel), and Mac files dropped on a folder row (into it) or the list
+      (into the folder shown), ask about each taken name (`NameClashSheet`: Replace, not for a
+      folder; Keep Both; Stop; Apply to all); the folder is listed again once the batch ends.
+      Download copies the selection to this Mac's Downloads, a taken name getting " 2".
+    - A row dragged out is a file promise (`RemoteItemDrag`, a `Transferable` whose
+      `FileRepresentation` is a folder for a folder, and for a file its own kind by its name's
+      extension and data; a special file carries none): when it drops, `AppFiles.dragOut`
+      downloads it into a promise folder's `Finder` folder, quarantined, shown in Transfers,
+      and the system copies it from there; its copy carries no quarantine. One download per
+      drag, however often the system asks. The folder stays 5 minutes, since the copy's end
+      isn't told; at quit, one of the last minute is left for the next launch's ledger pass.
+      Once quitting, a drag refuses at once (it is `nonisolated`: the system asks for it
+      while terminating, with the main thread waiting). (SwiftUI's `itemProvider` with
+      `registerFileRepresentation` puts plain data on the drag pasteboard, which Finder
+      doesn't take as a file.)
+    - Closing it while a transfer to the host runs asks "Stop the transfer to omarchy?"
+      (`WindowCloseGuard`, which stands in as the window's delegate: Stop and Close cancels the
+      host's batches and gives them 5 s, then closes; Cancel).
   - `ScreenList`: the host's monitors, listed through a lister closure, by default on the host's
     shared connection, and never saved. One listing at a time, stopped (its error dismissed)
     when a session starts; a refresh keeps the list until the new one arrives. The list belongs
@@ -235,8 +290,10 @@ AppKit adapters for what SwiftUI can't do:
   wrapped for SwiftUI by `VideoView`. Once the window has been fitted for the session it reports
   its drawable size and backing scale (`onTarget`) on every change, from the display link and as
   a live resize ends, never from the machines window. Its cursor handling is in
-  `VideoNSView+Cursor.swift`, and where points fall on the picture in
-  `VideoNSView+Mapping.swift`;
+  `VideoNSView+Cursor.swift`, where points fall on the picture in
+  `VideoNSView+Mapping.swift`, and its drop of files in `VideoNSView+Drop.swift` (file URLs and
+  file promises, while the session streams; the overlay "Copy to Downloads on omarchy" while a
+  drag is over it, and no pointer event to the host meanwhile);
 - `WakeObserver`: the Mac waking (`NSWorkspace.didWakeNotification`) and whether the network
   path is usable (`NWPathMonitor`), for the session's probe and its reconnect;
 - `FullScreenTracker`: the window's full-screen state for `RootView`, which keeps its content

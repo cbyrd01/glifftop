@@ -20,5 +20,7 @@ check "the app's subsystem" pass 'let l = Logger(subsystem: "io.github.cbyrd01.G
 check "another subsystem" flag 'let l = Logger(subsystem: "me.example.Glifftop", category: "x")'
 check "a subsystem constant, another" flag 'static let subsystem = "me.example.Glifftop"'
 check "a subsystem constant, the app's" pass 'static let subsystem = "io.github.cbyrd01.Glifftop"'
+check "an ssh subsystem channel" pass 'let c = try await connection.channel(subsystem: "sftp")'
+check "another subsystem after a channel's" flag 'let c = x.channel(subsystem: "sftp"); let l = Logger(subsystem: "me.example.Glifftop", category: "y")'
 [ "$fail" -eq 0 ] && echo "check-sources: all cases passed"
 exit "$fail"

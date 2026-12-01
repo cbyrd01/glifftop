@@ -37,6 +37,18 @@ the latest commit on `main` is supported.
   front, what you copy on the Mac, passwords included, goes to the remote computer; an item
   marked as a password is flagged so the remote's clipboard history can leave it out. A copy
   made on the remote before you connected is never brought to the Mac.
+- **Files** are copied only when you drop, drag or choose them, through the host's own
+  `sftp-server` on the session's ssh connection. Every reply from it is read as untrusted:
+  checked for size and shape, a name holding `/`, `..` or control characters refused or
+  shown safely, and the host's error text never shown. Only regular files and folders are
+  copied: a link you choose is followed to its file or folder, while links inside a folder,
+  FIFOs, sockets and devices are skipped. A copy is written under a temporary name (mode
+  0600) and renamed in only when whole, never over an existing item unless you chose
+  Replace. Downloads are quarantined, as a browser's are, so Gatekeeper checks them when
+  opened, but for an item dragged out to Finder: the system's copy of it, made from the
+  app's quarantined download, doesn't carry the mark. Each temporary name is recorded before
+  it is made, so one left by a crash or lost link is removed by that exact name later, never
+  by a pattern.
 - **Logs** go to the system log (subsystem `io.github.cbyrd01.Glifftop`). They never contain
   clipboard contents, clipboard types, file names or paths, nor port numbers, addresses,
   destinations or process names.

@@ -172,6 +172,10 @@
             return try await base.channel(command: command)
         }
 
+        func channel(subsystem name: String) async throws(TransportError) -> any ByteConnection {
+            try await base.channel(subsystem: name)
+        }
+
         func ended() async -> ConnectFailure? { await base.ended() }
         func invalidate() async { await base.invalidate() }
         func close() async { await base.close() }

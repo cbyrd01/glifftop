@@ -46,10 +46,19 @@ FILENAME !~ /(^|\/)Tests\// &&
     code ~ /(^|[^A-Za-z0-9_.]|Swift\.)(print|debugPrint|dump|NSLog)[ \t]*\(/ {
     report("use os.Logger, not print(, debugPrint(, dump( or NSLog(")
 }
-# One subsystem, so the bug template'"'"'s log predicate finds every module'"'"'s logs.
-match($0, /subsystem(:|[ \t]*=)[ \t]*"[^"]*"/) {
-    name = substr($0, RSTART, RLENGTH); sub(/^[^"]*"/, "", name); sub(/"$/, "", name)
-    if (name != "io.github.cbyrd01.Glifftop") report("log under the subsystem io.github.cbyrd01.Glifftop")
+# One subsystem, so the bug template'"'"'s log predicate finds every module'"'"'s logs. An ssh
+# subsystem asked of a connection (`channel(subsystem: "sftp")`) is no log'"'"'s.
+{
+    rest = $0; before = ""
+    while (match(rest, /subsystem(:|[ \t]*=)[ \t]*"[^"]*"/)) {
+        before = before substr(rest, 1, RSTART - 1)
+        name = substr(rest, RSTART, RLENGTH); sub(/^[^"]*"/, "", name); sub(/"$/, "", name)
+        if (before !~ /channel\($/ && name != "io.github.cbyrd01.Glifftop") {
+            report("log under the subsystem io.github.cbyrd01.Glifftop")
+            break
+        }
+        before = before substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH)
+    }
 }
 /swift-format-ignore/ && !explains(previous) {
     report("explain this swift-format-ignore in a plain // comment on the line above")

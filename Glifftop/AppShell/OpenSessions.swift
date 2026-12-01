@@ -27,8 +27,9 @@ import Observation
     }
 
     /// `model`'s window closed: its session ends as Disconnect does, and quitting meanwhile
-    /// still waits for its Bye.
+    /// still waits for its Bye; its host's Files window opens while the host has transfers.
     func close(_ model: SessionModel) {
+        AppFiles.shared.windowClosed(model)
         entries.removeAll { $0.model == nil || $0.model === model }
         let id = UUID()
         ending[id] = Task {
