@@ -33,4 +33,13 @@ import Testing
                 false, false, false, true,
             ])
     }
+
+    @Test func emptyUntilAKeyIsHeldAndAfterItsKeyUp() {
+        var keys = MacChordKeys()
+        #expect(keys.isEmpty)
+        keys.hold(t)
+        #expect(!keys.isEmpty)
+        _ = keys.take(up(t))
+        #expect(keys.isEmpty)
+    }
 }

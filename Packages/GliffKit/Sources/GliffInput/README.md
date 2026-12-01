@@ -127,6 +127,12 @@ the remote holds, and when input is captured. Values in, values out: no I/O beyo
   ⌘Space, with any of ⇧, ⌃, ⌥; a later opt-in list appends), by raw Mac key code, and those it
   never takes, whatever a table holds (⇧Esc, ⇧⌘[ and ⇧⌘], ⌘⌥Esc, ⌃⌘Q, ⌘Q). `takes` answers
   only for a fresh key-down.
+- **`ChordTapState`, `TapDecision`:** the tap's swallow-and-repost rule. A taken chord key's
+  down, repeats and up are re-posted to Glifftop; while its queue is open (from a taken down
+  until no chord key is held and ⇧ ⌃ ⌥ ⌘ are up) every modifier change is re-posted too, so
+  they arrive in the order typed; other keys pass. A key-up or repeat whose down passed passes.
+  A chord that passes closes the queue, and chords stay the Mac's until ⌘ is up. `reset` (the
+  tap disarmed) forgets it all.
 - **`QuitHold`:** the ⌘Q guard's timing, from values and with no clock: a first press shows the
   message, ⌘ and the key held 1 s (confirmed by the keys' real state at the tick) quits,
   letting go early leaves the message 1.5 s (late, after the second, quits), a fresh press
