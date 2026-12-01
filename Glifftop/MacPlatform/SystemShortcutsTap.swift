@@ -37,8 +37,9 @@ nonisolated final class SystemShortcutsTap: Sendable {
         // The handler is set before the thread starts, which orders its writes before the
         // thread's reads.
         let thread = Thread {
-            guard let port = handler.port else { return }
-            let source = CFMachPortCreateRunLoopSource(nil, port, 0)
+            // No source once `invalidate` came first.
+            guard let port = handler.port, let source = CFMachPortCreateRunLoopSource(nil, port, 0)
+            else { return }
             CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
             // Returns once `invalidate` took the port's source away.
             CFRunLoopRun()

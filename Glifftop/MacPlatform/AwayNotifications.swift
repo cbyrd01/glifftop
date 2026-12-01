@@ -17,6 +17,7 @@ enum AwayNotifications {
             (workspace, NSWorkspace.screensDidSleepNotification, .asleep, true),
             (workspace, NSWorkspace.sessionDidResignActiveNotification, .otherSession, true),
             (distributed, Notification.Name("com.apple.screenIsLocked"), .locked, true),
+            (workspace, NSWorkspace.didWakeNotification, .asleep, false),
             (workspace, NSWorkspace.screensDidWakeNotification, .asleep, false),
             (workspace, NSWorkspace.sessionDidBecomeActiveNotification, .otherSession, false),
             (distributed, Notification.Name("com.apple.screenIsUnlocked"), .locked, false),

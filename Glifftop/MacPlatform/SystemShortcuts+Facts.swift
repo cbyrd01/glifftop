@@ -1,23 +1,23 @@
 import AppKit
-import ApplicationServices
 import GliffInput
 
 /// What the system shortcuts' tap depends on outside the key window's capture: where
 /// Integrated takes chords, the permission, and sleep and the screen lock.
 extension SystemShortcuts {
     /// The key window's picture in global display coordinates, less the windows attached to the
-    /// key window (the Connection Info popover) and the menu bar's strips while it shows: where
-    /// its key monitor would send a ⌘ chord to the host (`ChromeProbe`, which takes a hidden
-    /// menu bar's strip over the key window as the picture). nil without a video view in the
-    /// window.
+    /// key window (the Connection Info popover) and the menu bar's strips: where its key monitor
+    /// would send a ⌘ chord to the host (`ChromeProbe`). The strips are left out even with the
+    /// menu bar hidden, where `ChromeProbe` takes the strip as the picture until the bar is
+    /// revealed: the snapshot can't follow the reveal, and a chord there stays the Mac's rather
+    /// than being re-posted and lost. nil without a video view in the window.
     func region(for capture: CaptureController) -> TapRegion? {
         guard let window = capture.window, let videoView = capture.videoView, videoView.window === window,
             let frame = videoView.frameOnScreen
         else { return nil }
         let attached = NSApp.windows.filter { $0.isVisible && $0.isAttached(to: window) }.map(\.frame)
-        let strips = NSMenu.menuBarVisible() ? ChromeProbe.menuBarStrips() : []
         return TapRegion(
-            picture: Self.pictureRect(frame), excluded: (attached + strips).map(Self.pictureRect))
+            picture: Self.pictureRect(frame),
+            excluded: (attached + ChromeProbe.menuBarStrips()).map(Self.pictureRect))
     }
 
     private static func pictureRect(_ rect: NSRect) -> PictureRect {
@@ -29,10 +29,7 @@ extension SystemShortcuts {
     /// meanwhile), sleep, the screen lock and another user's session, for the app's life.
     func observe() {
         let app = NotificationCenter.default
-        observe(app, NSApplication.didBecomeActiveNotification) {
-            $0.trusted = AXIsProcessTrusted()
-            $0.refresh()
-        }
+        observe(app, NSApplication.didBecomeActiveNotification) { $0.recheck() }
         observe(app, NSApplication.didResignActiveNotification) { $0.refresh() }
         for (center, name, cause, away) in AwayNotifications.all {
             observe(center, name) {

@@ -45,7 +45,8 @@ The SwiftUI side of the app.
     tried again: why it ended, the countdown and the try, Reconnect Now and Disconnect.
   - `InputHintView`, for a few seconds: in Integrated "⌘ shortcuts work over the toolbar ·
     Shift+Esc releases input" after capture, in Capture "Shift+Esc frees the pointer and
-    keyboard" after confinement.
+    keyboard" after confinement; while the system shortcuts' tap is active, each starts with
+    "⌘Tab and ⌘Space go to the host · ".
   - `StatusBar`, under the picture with View ▸ Show Status Bar: the state, fps, Mbit/s, round
     trip, chroma · encoder, the newest port notice (`PortsNoticeBar`), the window's newest drop
     (`WindowTransferStatus`) and the clipboard read, on the bar material. Its height counts when
@@ -166,8 +167,14 @@ The SwiftUI side of the app.
   open window titled as its tab, with each message type's count, bytes, last seen and rate per
   direction, and the last 200 messages, refreshed once a second, with Pause and Clear;
   `InspectorModel` holds a `ProtocolTally` per window behind a `Mutex`, filled by the session's
-  `ProtocolObserver`: types and sizes only, never a body), Record 5 Seconds, and Test Cursor
-  Shape (`TestCursor`'s crosshair in place of the session's shapes).
+  `ProtocolObserver`: types and sizes only, never a body), Record 5 Seconds, Test Cursor
+  Shape (`TestCursor`'s crosshair in place of the session's shapes), and Block Main Thread for
+  3 Seconds (the app hung, so the system shortcuts' tap must give the Mac its shortcuts back).
+- Settings' `SystemShortcutsSection`: "Send ⌘Tab and ⌘Space to the host" (off by default),
+  its callout, and with it on the tap's status: "Needs Accessibility" with "Allow…" (an alert
+  explains, then `SystemShortcuts.requestAccess` has macOS ask and opens Privacy & Security ▸
+  Accessibility), "Active", or "Paused: another app has secure input on". Shown, it reads the
+  permission and the facts again (`SystemShortcuts.recheck`).
 
 - **Owns:**
   - `MachineStore`: the saved machines in `UserDefaults` (key `machines`), as GliffMachines'
@@ -362,7 +369,8 @@ AppKit adapters for what SwiftUI can't do:
 - input capture, keys and pointer together: `CaptureController` (one per window's session) feeds
   GliffInput's `InputController` the window, app, picture, link, popover, sleep and lock changes
   (its observers in `CaptureController+Observers.swift`), swallows the window's key events while
-  captured (a local monitor, only while there is a picture), takes the pointer events
+  captured (a local monitor, only while there is a picture; a key event with no window, as a
+  re-post posted to the app, is the key window's), takes the pointer events
   `VideoNSView` hands it (`onPointer`), sends what it says through `Session.send`, and shows the
   mode's hint for 3 s. It holds the mode, Integrated or Capture, applied on change and to each
   session attached. An overlay holds capture off: any menu of the app open (`MenuTracker`) or
@@ -413,13 +421,13 @@ AppKit adapters for what SwiftUI can't do:
   (`eventSourceUserData`), posted to Glifftop alone, where the key window's monitor handles it as
   any other. When macOS disables it for a slow callback it is enabled again only under a fresh
   lease. `SystemShortcuts` is the main thread's side: it reads the facts (the setting,
-  `AXIsProcessTrusted`, the app active, the key window captured, `AwayNotifications` (sleep,
-  the screen lock and another user, as capture follows them; each cause lasts until its own
-  return), `IsSecureEventInputEnabled`),
-  makes or drops the tap, sets the status Settings shows, publishes the snapshot (Integrated's
-  region: the video view's frame less attached windows and, while the menu bar shows,
-  `ChromeProbe.menuBarStrips()`, in global coordinates) and renews the lease every 50 ms while armed, so a hung main thread lets
-  every key pass within 150 ms. It logs the status, armed and disarmed with counts, never a
+  `AXIsProcessTrusted` when the app becomes active and when Settings shows the status, the app
+  active, the key window captured, `AwayNotifications` (sleep, the screen lock and another
+  user, as capture follows them; each cause lasts until its own return), and
+  `IsSecureEventInputEnabled`), makes or drops the tap, sets the status Settings shows,
+  publishes the snapshot (Integrated's region: the video view's frame less attached windows
+  and `ChromeProbe.menuBarStrips()`, shown or hidden, in global coordinates) and renews the
+  lease every 50 ms while armed, so a hung main thread lets every key pass within 150 ms. It logs the status, armed and disarmed with counts, never a
   key. The tap reads an event's raw key code (`MacKeyEvent(_:type:)`): its chords are not among
   an ISO keyboard's swapped keys;
 - Capture mode's confined pointer (`CaptureController+Confinement.swift`): once GliffInput says

@@ -250,7 +250,9 @@ import Observation
 
     /// nil (swallowed) when the event was for the remote.
     private func key(_ event: NSEvent) -> NSEvent? {
-        guard event.window === window, let key = MacKeyEvent(event) else { return event }
+        // A key event posted to the app (the shortcuts tap's re-post) may lack a window: the key's.
+        let isOurs = event.window.map { $0 === window } ?? (window?.isKeyWindow == true)
+        guard isOurs, let key = MacKeyEvent(event) else { return event }
         switch Self.chordKeys.take(key) {
         case .chord(let chord):
             onTabChord(chord, window?.windowNumber)

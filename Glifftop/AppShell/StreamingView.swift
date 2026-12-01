@@ -47,9 +47,12 @@ struct StreamingView: View {
             VStack(spacing: 12) {
                 PortsNoticeCapsule(session: model, statusBarShown: showsStatusBar)
                 if model.capture.showsHint {
-                    InputHintView(mode: model.capture.mode)
-                        .allowsHitTesting(false)
-                        .transition(.opacity)
+                    InputHintView(
+                        mode: model.capture.mode,
+                        sendsSystemShortcuts: SystemShortcuts.shared.status == .active
+                    )
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
                 }
             }
             .padding(24)

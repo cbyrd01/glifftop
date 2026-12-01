@@ -27,7 +27,7 @@ import os
     @ObservationIgnored private let gate = ChordTapGate()
     @ObservationIgnored private let origin = ContinuousClock.now
     @ObservationIgnored private var tap: SystemShortcutsTap?
-    /// `AXIsProcessTrusted()`, read again when the app becomes active or the setting goes on.
+    /// `AXIsProcessTrusted()`, read again by `recheck()` and when the setting changes.
     @ObservationIgnored var trusted = AXIsProcessTrusted()
     /// Why the Mac is away: asleep, the screens asleep, locked, or another user's session in
     /// front.
@@ -40,6 +40,13 @@ import os
     private init() {
         enabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
         observe()
+    }
+
+    /// Reads the permission again, then the facts: the permission and secure input change
+    /// without telling the app (when it becomes active, and when Settings shows the status).
+    func recheck() {
+        trusted = AXIsProcessTrusted()
+        refresh()
     }
 
     /// Reads the facts again: makes or drops the tap, sets the status, publishes the snapshot
@@ -95,8 +102,8 @@ import os
     private func updateRenewal(_ on: Bool) {
         if on, renewal == nil {
             renewal = Task { [weak self] in
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .milliseconds(50))
+                while true {
+                    do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
                     self?.refresh()
                 }
             }
