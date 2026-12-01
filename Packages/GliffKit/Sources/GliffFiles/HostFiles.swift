@@ -11,6 +11,8 @@ public struct FilesUser: Hashable, Sendable {
 /// batches (`HostFiles+Queue`).
 ///
 /// - The channel opens at the first user's first request and closes when the last user leaves.
+/// - A change of the route's setting closes an idle channel; a running try keeps its own, which
+///   closes when the try ends (`HostFiles+Route`).
 /// - A session's opening reads the host's folders once (`HostFoldersCommand`) and, unless a
 ///   try is running, removes every temporary the ledger holds for the host by its exact name:
 ///   outside a running try, each is a leftover.
@@ -36,6 +38,12 @@ public actor HostFiles {
     var nextWaiter = 0
     /// The host's folders, read as the first session opened.
     public private(set) var folders: HostFolders?
+
+    /// The route's setting changed while a try ran or a session opened: the session goes when
+    /// the try ends or the opening finishes; an opening started since settles it.
+    var reroutes = false
+    /// Requests run `once` under way: a change closes no session under them.
+    var onceRunning = 0
 
     var queue: [QueuedBatch] = []
     var running: (id: TransferBatch.ID, task: Task<Void, Never>)?
@@ -67,9 +75,14 @@ public actor HostFiles {
     /// Leaves; the last user out closes the channel.
     public func leave(_ user: FilesUser) async {
         users[user.id] = nil
-        guard users.isEmpty, let session else { return }
-        self.session = nil
+        guard users.isEmpty, let session = takeSession() else { return }
         await session.close()
+    }
+
+    /// The open session, let go for the caller to close: the next request opens a new one.
+    func takeSession() -> SFTPSession? {
+        defer { session = nil }
+        return session
     }
 
     /// The open session, or a new one once the last has ended. Callers waiting together share
@@ -104,13 +117,21 @@ public actor HostFiles {
     }
 
     /// Keeps the session the opening made, unless no user is left for it, and answers everyone
-    /// waiting. An abandoned opening's session is closed: nobody waits for it.
+    /// waiting. An abandoned opening's session is closed: nobody waits for it. One made before a
+    /// change, with no try running, is closed and opened again for the same waiters.
     private func finishOpening(_ id: Int, _ result: Result<Opened, FilesError>) async {
         guard opening?.id == id else {
             if case .success(let opened) = result { await opened.session.close() }
             return
         }
         opening = nil
+        if case .success(let opened) = result, reroutes, running == nil, !users.isEmpty {
+            // Made on the choice before a change: the waiters get one opened after it.
+            if let read = opened.folders { folders = read }
+            startOpening()
+            await opened.session.close()
+            return
+        }
         let answered = waiters
         waiters = [:]
         if case .success(let opened) = result {
@@ -135,8 +156,10 @@ public actor HostFiles {
         users.keys.sorted().lazy.compactMap { self.users[$0]?.asker }.first
     }
 
+    /// Opens on the route's current choice, which settles any change before it.
     private func startOpening() {
         session = nil
+        reroutes = false
         nextOpening += 1
         let id = nextOpening
         let (channels, host, ledger) = (channels, host, ledger)

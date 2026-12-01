@@ -8,11 +8,6 @@
 
     @testable import GliffFiles
 
-    /// The connections a test handed out, newest last.
-    final class HandedOut: Sendable {
-        let list = Mutex<[SeverableConnection]>([])
-    }
-
     /// A host's files against the system's own `sftp-server`, over connections the test can cut.
     @Suite struct HostFilesTests {
         let source: TemporaryFolder
@@ -23,19 +18,7 @@
 
         init() throws {
             (source, destination) = (try TemporaryFolder(), try TemporaryFolder())
-            let handedOut = handedOut
-            transport = PeerTransport { () async throws(TransportError) in
-                let inner = try await ProcessTransport(
-                    executable: URL(filePath: "/usr/libexec/sftp-server"), arguments: []
-                ).connect()
-                // The first connection stalls after 1 MiB written, so a test can cut it mid-file.
-                return handedOut.list.withLock { handedOut in
-                    let connection = SeverableConnection(
-                        inner, stallAfter: handedOut.isEmpty ? 1 << 20 : .max)
-                    handedOut.append(connection)
-                    return connection
-                }
-            }
+            transport = .systemSFTP(handedOut)
         }
 
         var home: String { destination.url.path(percentEncoded: false) }

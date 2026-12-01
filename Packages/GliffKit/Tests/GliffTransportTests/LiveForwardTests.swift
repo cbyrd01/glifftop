@@ -63,8 +63,8 @@
                         await ports.snapshot.forwarded.map(\.state) == wanted
                     })
                 #expect(try await Self.echo(on: connection))
-                #expect(Self.firstBytes(host: "127.0.0.1", port: free)?.hasPrefix("SSH-2.0-") == true)
-                #expect(Self.firstBytes(host: "::1", port: free)?.hasPrefix("SSH-2.0-") == true)
+                #expect(TCPClient.servesSSH(host: "127.0.0.1", port: free))
+                #expect(TCPClient.servesSSH(host: "::1", port: free))
             } catch {
                 failure = error
             }
@@ -87,8 +87,8 @@
             do {
                 try await connection.forward(forward, on: .ipv4)
                 try await connection.forward(forward, on: .ipv6)
-                #expect(Self.firstBytes(host: "127.0.0.1", port: free)?.hasPrefix("SSH-2.0-") == true)
-                #expect(Self.firstBytes(host: "::1", port: free)?.hasPrefix("SSH-2.0-") == true)
+                #expect(TCPClient.servesSSH(host: "127.0.0.1", port: free))
+                #expect(TCPClient.servesSSH(host: "::1", port: free))
                 #expect(LoopbackPorts.check(free) == .taken)
                 // The same forward again is the master's own: it answers success.
                 try await connection.forward(forward, on: .ipv4)
@@ -176,26 +176,6 @@
             let channel = try await connection.channel(command: "echo ok")
             let output = await ProcessOutput.read(channel, maxBytes: 64, timeout: .seconds(10))
             return output == .success(Array("ok\n".utf8))
-        }
-
-        /// What a TCP connection to `host` (a numeric address) and `port` first reads, within
-        /// 5 s; nil when it can't connect or reads nothing.
-        static func firstBytes(host: String, port: Int) -> String? {
-            var hints = addrinfo()
-            hints.ai_flags = AI_NUMERICHOST
-            hints.ai_socktype = SOCK_STREAM
-            var found: UnsafeMutablePointer<addrinfo>?
-            guard getaddrinfo(host, String(port), &hints, &found) == 0, let info = found else { return nil }
-            defer { freeaddrinfo(found) }
-            let socket = Darwin.socket(info.pointee.ai_family, SOCK_STREAM, 0)
-            guard socket >= 0 else { return nil }
-            defer { close(socket) }
-            var timeout = timeval(tv_sec: 5, tv_usec: 0)
-            setsockopt(socket, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
-            guard connect(socket, info.pointee.ai_addr, info.pointee.ai_addrlen) == 0 else { return nil }
-            var buffer = [UInt8](repeating: 0, count: 64)
-            let count = recv(socket, &buffer, buffer.count, 0)
-            return count > 0 ? String(decoding: buffer.prefix(count), as: UTF8.self) : nil
         }
     }
 #endif

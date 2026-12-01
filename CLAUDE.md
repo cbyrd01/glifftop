@@ -25,19 +25,21 @@ desktop for Hyprland/Omarchy, written in Swift. Not affiliated with Gliff.
   - saved machines with their options, and reconnecting by itself after a lost link;
   - tabs and windows, one session each, sharing one ssh connection per host, with input and
     the host's focus following the window on top;
-  - port forwards on that connection, to this Mac's loopback: the host's new listening ports
-    offered as they appear (or forwarded, under a setting), the ssh config's `LocalForward`
-    lines, a machine's saved ports, and ports typed in the Ports popover.
+  - port forwards to this Mac's loopback, on a separate ssh connection per host (Settings ▸
+    Connection, on by default), else the session's when the separate one would have to ask:
+    the host's new listening ports offered as they appear (or forwarded, under a setting), the
+    ssh config's `LocalForward` lines, a machine's saved ports, and ports typed in the Ports
+    popover.
   - several monitors at once (Connection ▸ Show All Monitors), the pointer handing over between
     their windows;
   - a saved machine's start macros: shell scripts run on the host over the same connection,
     before the session, once the screen exists, from Connection ▸ Run Macro and at Disconnect,
     each asking first with its whole text shown, and logged on this Mac;
-  - files over sftp on that connection: drops on the picture to the host's Downloads, and a
-    Files window per host to browse, upload, download, make and rename folders, with the
-    transfers queued, resumable by item, and their temporaries cleaned up by a ledger.
+  - files over sftp on the forwards' connection: drops on the picture to the host's
+    Downloads, and a Files window per host to browse, upload, download, make and rename
+    folders, with the transfers queued, resumable by item, and their temporaries cleaned up by
+    a ledger.
 - **Not yet:**
-  - files over the clipboard;
   - an optional event tap for ⌘Space and ⌘Tab (they stay with the Mac);
   - signed releases.
 - **Known, upstream:** Hyprland 0.56.2 shares every cursor image fully transparent, so over a
@@ -277,14 +279,20 @@ This file wins over any skill, including a skill's "supersedes prior training" c
   - It writes numbers-only `live-*.txt` files. It is off in the gate.
 - **Link measurement** (a real host, as the live check): run `GLIFFTOP_LIVE_HOST=<ssh host>
   GLIFFTOP_LIVE_LINK=<label> swift test --no-parallel --filter LiveLinkTests
-  --attachments-path DIR` in `Packages/GliffKit`; it takes about 5 minutes. The host needs
-  Ghostty and bash, as the focus checks do.
+  --attachments-path DIR` in `Packages/GliffKit`; it takes about 10 minutes. The host needs
+  Ghostty and bash, as the focus checks do, and python3 for the second test (skipped without).
   - One virtual screen at 1920×1080, pinged every 250 ms, through seven phases: still; a
     terminal scrolling as fast as it can; that with a download on another ssh connection, then
     with bursts of download; still again; scrolling again; and scrolling with a download on
     another channel of the session's own connection, as a port forward's transfer.
   - It writes `live-link-<label>.txt`: per phase, frames, Mbit/s, stream changes,
     interruptions, frame sizes, ping and ack times, and a row per second.
+  - A second test, `measuresTheSeparateConnection`, compares the two connections on the same
+    screen, a terminal scrolling throughout: scrolling alone, then a download and an upload
+    through a port forward and through sftp, each on the session's connection, then the
+    separate one (checked to be that connection; the forward keeps its Mac port). It writes
+    `live-link-<label>-separate.txt`, the same report followed by each phase's transfer rate.
+    `--filter LiveLinkTests/measuresTheSeparateConnection` runs it alone.
   - `GLIFFTOP_LIVE_LINK_SECONDS=N` makes every phase N seconds, for a quick run.
   - `GLIFFTOP_LIVE_SERVER_LOG=<name>` has the gliff-server of each session on the live
     check's screens (the link measurement's, the focus, capture and monitors checks') write its
@@ -297,8 +305,8 @@ This file wins over any skill, including a skill's "supersedes prior training" c
   - What it starts on the host carries the run's tag, and whatever of it is left at the end is
     ended (a failure: the test ends its own).
 - **Loopback sign-in check** (no host needed): `GLIFFTOP_LIVE_SSHD=1 swift test --no-parallel
-  --filter 'LiveSignInTests|LiveForwardTests|LiveSFTPTests|LiveMacroSignInTests'` in
-  `Packages/GliffKit`.
+  --filter 'LiveSignInTests|LiveForwardTests|LiveSFTPTests|LiveMacroSignInTests|LiveSeparateTests'`
+  in `Packages/GliffKit`.
   - It runs the system's sshd as you on a free 127.0.0.1 port, in a temporary directory with
     its own host key, keys, `known_hosts` and `ssh_config`; your own ssh files are never read.
   - Through the askpass helper and the real peer check: an unknown key allowed (added by its
@@ -312,6 +320,10 @@ This file wins over any skill, including a skill's "supersedes prior training" c
     port; a cancel once the master is gone is the connection lost; a config with
     `ForwardAgent`, `RemoteCommand` and `RequestTTY` still gives a working channel.
   - The sftp subsystem through a master: INIT is answered with VERSION 3.
+  - The separate connection: a key that signs in alone opens it in batch mode, carrying a
+    forward and sftp; a key with a passphrase falls back to the shared connection, asking
+    nothing; turning the setting off moves a forward on its Mac port while a TCP connection
+    through it stays open.
   - Macros through the real ssh, the wrapper run by the login shell: a whole script of the
     largest size and its exit status arrive; the limit holds; a cancel ends a script and its
     child, and one that ignores TERM is gone, with its child, after its limit or a cancel;
@@ -348,7 +360,8 @@ GliffKit       Packages/GliffKit/, platform-neutral, one target per module
   GliffFiles      the sftp client and transfers: a session over any byte stream, listings,
                   plans, uploads and downloads, a host's queue, and the temporaries' ledger
   GliffTransport  `Transport` protocol; HostConnections: one ssh ControlMaster per host, each
-                  session a channel on it (ChannelTransport) running gliff-server --stdio
+                  session a channel on it (ChannelTransport) running gliff-server --stdio;
+                  BulkRoute: forwards' and files' separate connection, or the shared one
   GliffProtocol   frame header, minimal CBOR, ClientMessage/ServerMessage; pure, no I/O
   GliffSFTP       SFTP v3 packets; pure, no imports
   GliffAskpass    the askpass helper's logic and its wire to the app; the app's helper tool
@@ -360,6 +373,9 @@ GliffKit       Packages/GliffKit/, platform-neutral, one target per module
   the others. `GliffMachines` → `GliffMacros` → `GliffTransport`. AppShell never imports
   AppKit; MacPlatform adapts AppKit to the GliffKit interfaces and never uses AppShell's views.
 - The `Transport` seam is how integration tests swap ssh for `tools/fake-server`.
+- The app holds two `HostConnections`: `AppConnections.shared` (sessions, macros, the port
+  watcher, screen lists), which asks through the askpass helper, and
+  `AppConnections.separate` (forwards and SFTP), batch mode only.
 - **Protocol rules with sharp edges:**
   - Send exactly one `FrameAck` per `VideoFrame`, even when decode fails, and send it after
     the GPU work, not after display.
@@ -380,7 +396,9 @@ GliffKit       Packages/GliffKit/, platform-neutral, one target per module
   directory under `$XDG_RUNTIME_DIR` and serve it on 127.0.0.1 for a minute; it removes both.
   The files checks copy files of up to 256 MiB, and make a FIFO and a link, in a folder they
   make under `$XDG_RUNTIME_DIR`, and remove it. The link measurement opens terminals and
-  downloads zeros from the host for a few minutes, and ends them; a server log asked for
+  downloads zeros from the host for a few minutes, and ends them; its separate-connection test
+  also serves zeros on the host's 127.0.0.1, ended with its channel, and copies a 64 MiB file
+  in a folder it makes under `$XDG_RUNTIME_DIR` and removes; a server log asked for
   stays under `$XDG_RUNTIME_DIR`. The macro check opens windows on its own virtual screen and
   closes them by address.
 - **Pushing:** pushing a work branch and opening its PR is part of the workflow. Ask before

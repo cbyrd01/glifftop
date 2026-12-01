@@ -27,19 +27,7 @@
             try await LiveScreens.with(1, terminals: false) { screens in
                 let screen = screens[0]
                 let target = try SSHTarget(try #require(LiveHost.target))
-                let directory = try await Self.run(
-                    """
-                    [ -n "$XDG_RUNTIME_DIR" ] || exit 0
-                    free=$(df -Pk "$XDG_RUNTIME_DIR" | awk 'NR == 2 { print $4 }')
-                    [ "${free:-0}" -ge 524288 ] || exit 0
-                    mktemp -d "$XDG_RUNTIME_DIR/glifftop-live-XXXXXX"
-                    """, screen.connections, target
-                ).trimmingCharacters(in: .whitespacesAndNewlines)
-                guard directory.contains("/glifftop-live-"),
-                    let folder = RemotePath(absolute: Array(directory.utf8))
-                else {
-                    Issue.record(
-                        "skipped: no $XDG_RUNTIME_DIR, or less than 512 MiB free in it", severity: .warning)
+                guard let (directory, folder) = try await Self.makeFolder(screen.connections, target) else {
                     return
                 }
                 let ledgerFile = FileManager.default.temporaryDirectory.appending(
@@ -55,19 +43,12 @@
                     lines.append(Self.line(idle, bytes: nil, screen))
                     for (name, streaming) in [("upload-64", false), ("upload-8", true)] {
                         registry.setStreaming(hosts: streaming ? [target.value] : [])
-                        let uploads = Task {
-                            try await Self.upload(
-                                source, to: folder, files: files, user: user, for: Self.seconds)
+                        let (phase, bytes) = try await LiveLinkTests.phase(
+                            name, seconds: Self.seconds, screen
+                        ) {
+                            try await Self.upload(source, to: folder, files: files, user: user, until: $0)
                         }
-                        let phase: LiveLinkReport.Phase
-                        do {
-                            phase = try await LiveLinkTests.phase(name, seconds: Self.seconds, screen)
-                        } catch {
-                            uploads.cancel()
-                            _ = try? await uploads.value
-                            throw error
-                        }
-                        lines.append(Self.line(phase, bytes: try await uploads.value, screen))
+                        lines.append(Self.line(phase, bytes: bytes, screen))
                     }
                     Attachment.record(lines.joined(separator: "\n") + "\n", named: "live-files-rtt.txt")
                     #expect(
@@ -81,15 +62,60 @@
             }
         }
 
-        /// Uploads `source` into `folder` over and over for `seconds`, removing each copy as it
-        /// lands, the last one cancelled at the end; the bytes sent.
+        /// A folder made under the host's `$XDG_RUNTIME_DIR`, `then` run in it as `$d`, by path
+        /// and as a `RemotePath`; nil, recorded as a skip, without it or with less than 512 MiB
+        /// free there, or when `then` fails (a skip of its own).
+        static func makeFolder(_ connections: HostConnections, _ target: SSHTarget, then: String = ":")
+            async throws -> (String, RemotePath)?
+        {
+            let directory = try await run(
+                """
+                [ -n "$XDG_RUNTIME_DIR" ] || exit 0
+                free=$(df -Pk "$XDG_RUNTIME_DIR" | awk 'NR == 2 { print $4 }')
+                [ "${free:-0}" -ge 524288 ] || exit 0
+                d=$(mktemp -d "$XDG_RUNTIME_DIR/glifftop-live-XXXXXX") || exit 0
+                { \(then); } || { rm -rf -- "$d"; echo setup-failed; exit 0; }
+                echo "$d"
+                """, connections, target
+            ).trimmingCharacters(in: .whitespacesAndNewlines)
+            if directory == "setup-failed" {
+                Issue.record("skipped: making the host's test files failed", severity: .warning)
+                return nil
+            }
+            guard directory.contains("/glifftop-live-"),
+                let folder = RemotePath(absolute: Array(directory.utf8))
+            else {
+                Issue.record(
+                    "skipped: no $XDG_RUNTIME_DIR, or less than 512 MiB free in it", severity: .warning)
+                return nil
+            }
+            return (directory, folder)
+        }
+
+        /// Uploads `source` into `folder` over and over until `end`, removing each copy as it
+        /// lands; the bytes sent.
         static func upload(
-            _ source: URL, to folder: RemotePath, files: HostFiles, user: FilesUser, for seconds: Int
+            _ source: URL, to folder: RemotePath, files: HostFiles, user: FilesUser,
+            until end: ContinuousClock.Instant
         ) async throws -> UInt64 {
-            let end = ContinuousClock.now + .seconds(LiveLink.seconds ?? seconds)
+            try await repeatBatches(files: files, until: end) {
+                .upload([source], to: folder, clash: .keepBoth)
+            } afterEach: { state in
+                if state == .finished, let name = RemoteName(uploading: source.lastPathComponent) {
+                    try await files.session(for: user).remove(folder.appending(name).raw)
+                }
+            }
+        }
+
+        /// Runs `job` as a batch over and over until `end`, `afterEach` after each, the last one
+        /// cancelled at `end`; the bytes moved.
+        static func repeatBatches(
+            files: HostFiles, until end: ContinuousClock.Instant, _ job: () -> TransferRequest,
+            afterEach: (TransferState) async throws -> Void
+        ) async throws -> UInt64 {
             var bytes: UInt64 = 0
             while ContinuousClock.now < end, !Task.isCancelled {
-                let batch = await files.enqueue(.upload([source], to: folder, clash: .keepBoth), asker: nil)
+                let batch = await files.enqueue(job(), asker: nil)
                 let timer = Task {
                     try await Task.sleep(until: end)
                     await files.cancel(batch.id)
@@ -102,11 +128,14 @@
                 timer.cancel()
                 bytes += batch.progress.counts.bytesDone
                 await files.dismiss(batch.id)
-                if state == .finished, let name = RemoteName(uploading: source.lastPathComponent) {
-                    try await files.session(for: user).remove(folder.appending(name).raw)
-                }
+                try await afterEach(state)
             }
             return bytes
+        }
+
+        /// A phase's transfer rate, in Mbit/s to one decimal.
+        static func mbitPerSecond(_ bytes: UInt64, _ phase: LiveLinkReport.Phase) -> String {
+            String(format: "%.1f", Double(bytes) * 8 / 1_000_000 / ((phase.end - phase.start) / .seconds(1)))
         }
 
         /// One phase's line: its round trips, and the upload's rate.
@@ -115,8 +144,7 @@
         {
             let trips = LiveLinkReport.roundTrips(screen.screen.written.events)
                 .filter { $0.at >= phase.start && $0.at <= phase.end }.map(\.milliseconds)
-            let seconds = (phase.end - phase.start) / .seconds(1)
-            let rate = bytes.map { String(format: "%.1f", Double($0) * 8 / 1_000_000 / seconds) } ?? "0"
+            let rate = bytes.map { mbitPerSecond($0, phase) } ?? "0"
             return "\(phase.name): rtt-ms \(LiveLinkReport.spread(trips)); upload-mbit-per-s \(rate)"
         }
 

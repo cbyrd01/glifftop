@@ -2,10 +2,11 @@ import GliffTransport
 import Synchronization
 import Testing
 
-/// A forward or cancel a connection was asked for, in order.
+/// A forward or cancel a connection was asked for, in order; `close`, only to block one.
 enum PortsCall: Hashable, Sendable {
     case forward(Int, Loopback)
     case cancel(Int, Loopback)
+    case close
 }
 
 /// A connection for HostPorts' tests: it records forwards and cancels by local port, answers
@@ -22,6 +23,9 @@ final class PortsFakeConnection: HostConnection {
         var parked: [PortsCall?: CheckedContinuation<Void, Never>] = [:]
         var channels: [PortsChannel] = []
         var refusals = 0
+        var closed = false
+        /// Under `bindExclusively()`: the forwards made and not cancelled.
+        var bound: Set<PortsCall>?
     }
 
     private let state: Mutex<State>
@@ -31,6 +35,10 @@ final class PortsFakeConnection: HostConnection {
     }
 
     var calls: [PortsCall] { state.withLock { $0.calls } }
+
+    /// From now, a forward on a Mac port and loopback this connection already forwards fails as
+    /// in use, as ssh's bind does.
+    func bindExclusively() { state.withLock { $0.bound = [] } }
 
     /// The next `call` fails with `error`.
     func answer(_ call: PortsCall, with error: ForwardError) {
@@ -98,13 +106,22 @@ final class PortsFakeConnection: HostConnection {
     private func take(_ call: PortsCall) async throws(ForwardError) {
         let error = state.withLock { state -> ForwardError? in
             if state.end != nil { return .connectionLost }
+            if state.bound?.contains(call) == true { return .localPortInUse }
             guard var answers = state.answers[call], !answers.isEmpty else { return nil }
             let first = answers.removeFirst()
             state.answers[call] = answers
             return first
         }
         await gate(call)
-        state.withLock { $0.calls.append(call) }
+        state.withLock { state in
+            state.calls.append(call)
+            guard error == nil else { return }
+            if case .cancel(let port, let loopback) = call {
+                state.bound?.remove(.forward(port, loopback))
+            } else if case .forward = call {
+                state.bound?.insert(call)
+            }
+        }
         if let error { throw error }
     }
 
@@ -129,7 +146,15 @@ final class PortsFakeConnection: HostConnection {
 
     func invalidate() async { finish(.unreachable) }
 
-    func close() async { finish(nil) }
+    /// Marked closed at once; a blocked `.close` ends the connection only once released.
+    func close() async {
+        state.withLock { $0.closed = true }
+        await gate(.close)
+        finish(nil)
+    }
+
+    /// Whether something closed it (a lost connection isn't closed).
+    var isClosed: Bool { state.withLock { $0.closed } }
 
     /// The link is gone, as if the master exited.
     func lose() { finish(.unreachable) }
@@ -145,21 +170,73 @@ final class PortsFakeConnection: HostConnection {
     }
 }
 
-/// Opens `PortsFakeConnection`s in order, each with the configured forwards set at the time.
+/// Opens `PortsFakeConnection`s in order, each with the configured forwards set at the time;
+/// it can hold opens until released, and fail the next ones.
 final class PortsOpener: Sendable {
-    private let state = Mutex((made: [PortsFakeConnection](), configured: ConfiguredForwards.none))
+    private struct State {
+        var made: [PortsFakeConnection] = []
+        var configured = ConfiguredForwards.none
+        var opens = 0
+        var failures: [TransportError] = []
+        var answers: [(PortsCall, ForwardError)] = []
+        var held = false
+        var waiting: [CheckedContinuation<Void, Never>] = []
+        var exclusive = false
+    }
+
+    private let state = Mutex(State())
 
     var made: [PortsFakeConnection] { state.withLock { $0.made } }
+    /// How many opens were asked for, failed ones included.
+    var opens: Int { state.withLock { $0.opens } }
+    /// How many opens wait for `release()`.
+    var waitingCount: Int { state.withLock { $0.waiting.count } }
 
     func configure(_ configured: ConfiguredForwards) { state.withLock { $0.configured = configured } }
 
+    /// The next open fails with `error`.
+    func failNext(_ error: TransportError) { state.withLock { $0.failures.append(error) } }
+
+    /// Each connection opened from now on answers its first `call` with `error`.
+    func answerEach(_ call: PortsCall, with error: ForwardError) {
+        state.withLock { $0.answers.append((call, error)) }
+    }
+
+    /// Each connection opened from now on binds exclusively (`bindExclusively()`).
+    func bindEachExclusively() { state.withLock { $0.exclusive = true } }
+
+    /// Opens from now on wait until `release()`.
+    func hold() { state.withLock { $0.held = true } }
+
+    func release() {
+        let waiting = state.withLock { state in
+            state.held = false
+            defer { state.waiting = [] }
+            return state.waiting
+        }
+        for continuation in waiting { continuation.resume() }
+    }
+
     var open: HostConnections.Open {
-        { [self] _, _ in
-            state.withLock { state in
-                let connection = PortsFakeConnection(configured: state.configured)
-                state.made.append(connection)
-                return connection
+        { [self] _, _ throws(TransportError) in try await self.open() }
+    }
+
+    private func open() async throws(TransportError) -> any HostConnection {
+        state.withLock { $0.opens += 1 }
+        await withCheckedContinuation { continuation in
+            let goOn = state.withLock { state in
+                if state.held { state.waiting.append(continuation) }
+                return !state.held
             }
+            if goOn { continuation.resume() }
+        }
+        return try state.withLock { state throws(TransportError) in
+            if !state.failures.isEmpty { throw state.failures.removeFirst() }
+            let connection = PortsFakeConnection(configured: state.configured)
+            if state.exclusive { connection.bindExclusively() }
+            for (call, error) in state.answers { connection.answer(call, with: error) }
+            state.made.append(connection)
+            return connection
         }
     }
 }

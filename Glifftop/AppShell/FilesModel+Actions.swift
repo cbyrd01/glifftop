@@ -11,7 +11,9 @@ extension FilesModel {
         guard let folder else { return }
         Task {
             do throws(FilesError) {
-                let made = try await FolderActions.newFolder(in: folder, on: session())
+                let made = try await once { session async throws(FilesError) in
+                    try await FolderActions.newFolder(in: folder, on: session)
+                }
                 guard self.folder == folder else { return }
                 reload(selecting: made.name)
                 renaming = made.name
@@ -27,7 +29,9 @@ extension FilesModel {
         guard name != row.name, !name.isEmpty else { return }
         Task {
             do throws(FilesError) {
-                let renamed = try await FolderActions.rename(row.path, to: name, on: session())
+                let renamed = try await once { [path = row.path] session async throws(FilesError) in
+                    try await FolderActions.rename(path, to: name, on: session)
+                }
                 reload(selecting: renamed.name)
             } catch {
                 report(error)

@@ -2,8 +2,8 @@
     import Foundation
     import Testing
 
-    /// What `LiveLinkTests` starts on the host (its scrolling terminals and its downloads) carries
-    /// this run's tag in its command line; `sweep()` ends whatever is left of it.
+    /// What `LiveLinkTests` starts on the host (its scrolling terminals, downloads and zero
+    /// server) carries this run's tag in its command line; `sweep()` ends whatever is left of it.
     enum LiveLinkSweep {
         static let tag = "glifftop-live-link-" + String(UInt32.random(in: .min ... .max), radix: 16)
 

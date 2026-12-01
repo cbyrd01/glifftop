@@ -6,7 +6,7 @@ import SwiftUI
 import Synchronization
 import os
 
-/// The app's files: one `FilesRegistry` on the shared connections, its ledger in Application
+/// The app's files: one `FilesRegistry` on the route's connections, its ledger in Application
 /// Support, and every batch the app queued, by host as typed, the host's Files window being each
 /// one's home.
 ///
@@ -67,7 +67,7 @@ import os
             Self.logger.error("no Application Support folder for the transfers ledger")
         }
         ledger = TemporaryLedger(store: FileLedgerStore(url: folder.appending(path: "transfers.json")))
-        registry = FilesRegistry(connections: AppConnections.shared, ledger: ledger)
+        registry = FilesRegistry(route: AppConnections.route, ledger: ledger)
     }
 
     /// At launch: removes the local temporaries an earlier run left, and follows the windows'

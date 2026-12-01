@@ -117,12 +117,15 @@ enum FilesPlace: Hashable {
     /// Opens a session and shows the home folder (as the host's folders command found it).
     private func start() async {
         do throws(FilesError) {
-            let session = try await session()
-            folders = await files?.folders
+            guard let files, let user else { throw .cancelled }
+            _ = try await files.session(for: user)
+            folders = await files.folders
             if let home = folders?.home {
                 go(to: home, keepingPlace: true)
             } else {
-                let path = try await session.realpath(Array(".".utf8))
+                let path = try await files.rerunning(for: user) { session async throws(FilesError) in
+                    try await session.realpath(Array(".".utf8))
+                }
                 go(to: RemotePath(absolute: path) ?? .root, keepingPlace: true)
             }
         } catch {
@@ -130,9 +133,14 @@ enum FilesPlace: Hashable {
         }
     }
 
-    func session() async throws(FilesError) -> SFTPSession {
+    /// `body` on the host's session, never run twice: a change of the connection setting
+    /// closes no session under it.
+    func once<T: Sendable>(_ body: @Sendable (SFTPSession) async throws(FilesError) -> T)
+        async throws(FilesError)
+        -> T
+    {
         guard let files, let user else { throw .cancelled }
-        return try await files.session(for: user)
+        return try await files.once(for: user, body)
     }
 
     // MARK: Moving around
@@ -175,14 +183,22 @@ enum FilesPlace: Hashable {
         loading = Task {
             defer { if !Task.isCancelled { isLoading = false } }
             do throws(FilesError) {
-                let session = try await session()
-                var listing = try await RemoteListing.read(folder, on: session)
+                guard let files, let user else { throw .cancelled }
+                // Each request reruns on a new session when a change of the connection setting
+                // closed its own under it.
+                let listing = try await files.rerunning(for: user) { session async throws(FilesError) in
+                    try await RemoteListing.read(folder, on: session)
+                }
                 guard !Task.isCancelled else { return }
                 apply(listing, selecting: name)
                 guard listing.entries.contains(where: { $0.kind == .link }) else { return }
-                try await listing.lookUpLinks(on: session)
+                let looked = try await files.rerunning(for: user) { session async throws(FilesError) in
+                    var looked = listing
+                    try await looked.lookUpLinks(on: session)
+                    return looked
+                }
                 guard !Task.isCancelled else { return }
-                apply(listing, selecting: nil)
+                apply(looked, selecting: nil)
             } catch .cancelled {
             } catch {
                 guard !Task.isCancelled else { return }

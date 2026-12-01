@@ -9,11 +9,15 @@
         public static func prepare() async { await SystemSSHSockets.shared.prepare() }
 
         /// Opens with `helper`, the app's askpass helper, asking through the asker
-        /// `HostConnections` gives; without either, the master runs in batch mode.
-        public static func opener(helper: URL? = nil) -> HostConnections.Open {
+        /// `HostConnections` gives; without either, the master runs in batch mode. Its packets
+        /// are marked by `marking`.
+        public static func opener(helper: URL? = nil, marking: TrafficMarking = .interactive)
+            -> HostConnections.Open
+        {
             { target, asker throws(TransportError) in
                 try await SystemSSHConnection.open(
-                    target: target, socket: SystemSSHSockets.shared.next(), questions: asker, helper: helper)
+                    target: target, socket: SystemSSHSockets.shared.next(), questions: asker, helper: helper,
+                    marking: marking)
             }
         }
     }

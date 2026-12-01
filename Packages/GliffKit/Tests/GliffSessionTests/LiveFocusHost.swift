@@ -117,14 +117,15 @@
         }
 
         /// Closes the windows the test opened, by address, those still open: never another.
-        /// Then waits up to 2 s for them to go, and expects none left.
+        /// Then waits up to 10 s for them to go (a terminal still scrolling takes seconds), and
+        /// expects none left.
         static func closeWindows(_ addresses: Set<String>) async throws {
             let open = try windows().filter(addresses.contains)
             for failure in close(open, with: { try run($0, checked: true) }) {
                 Issue.record(failure, "closing a window the test opened")
             }
             var left = addresses.intersection(try windows())
-            for _ in 0..<20 where !left.isEmpty {
+            for _ in 0..<100 where !left.isEmpty {
                 try await Task.sleep(for: .milliseconds(100))
                 left = addresses.intersection(try windows())
             }

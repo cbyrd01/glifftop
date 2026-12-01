@@ -27,6 +27,13 @@ import Testing
         #expect(timed.master.contains("ConnectTimeout=10"))
     }
 
+    /// The separate connection's master marks its traffic as bulk (af11), not the sessions' ef.
+    @Test func aBulkMasterIsMarkedAF11() throws {
+        let bulk = try SSHMasterCommand(target: SSHTarget("omarchy"), socket: "/s/1-1", marking: .bulk)
+        #expect(bulk.master.contains("IPQoS=af11"))
+        #expect(bulk.master.filter { $0.hasPrefix("IPQoS=") }.count == 1)
+    }
+
     static let asking = MasterAsking(config: SSHResolvedConfig(resolved: "updatehostkeys ask\n"))
 
     /// The master that may ask: no BatchMode, the host-key rule first (ssh keeps the first

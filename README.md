@@ -27,11 +27,13 @@ The name combines *gliff*, the Scots word for a glimpse, with *desktop* and *cli
 - Saved machines, each with its options, and reconnecting by itself after a lost link.
 - Port forwards: a port that starts listening on the host is offered, one click from
   `localhost` on the Mac. Your ssh config's `LocalForward` lines, a machine's saved ports and
-  ports you type are forwarded too, while a window to the host is open.
+  ports you type are forwarded too, while a window to the host is open, on a connection of
+  their own (step 6).
 - Several monitors at once (Connection ▸ Show All Monitors), each in a tab or window, the
   pointer handing over between them.
 - Files: drop files on the picture to copy them to the host's Downloads, or browse the host
-  in a Files window and copy either way, by drag or button, over the same ssh connection.
+  in a Files window and copy either way, by drag or button, over the same ssh connection as
+  forwards.
 - Start macros: a saved machine's own shell scripts, run on the host before the session, once
   the screen exists, from Connection ▸ Run Macro or at Disconnect, each asking first.
 
@@ -39,7 +41,6 @@ The name combines *gliff*, the Scots word for a glimpse, with *desktop* and *cli
 
 **Not yet:**
 
-- Files over the clipboard.
 - Forwards the other way (a port on the host reaching the Mac) or a SOCKS proxy: of your ssh
   config's forwards only `LocalForward` lines apply, not `RemoteForward` or `DynamicForward`.
 - ⌘Space and ⌘Tab stay with the Mac.
@@ -112,8 +113,20 @@ encode).
    been gone 10 s. A machine's **Ports forwarded when connected** (in its sheet, ⌘E) are
    forwarded each time it connects.
 
-   A forward shares the ssh connection with the picture, so on a slow link a large download
-   through one can hold the picture back by a second or more. On the host,
+   **Use a separate connection for port forwards and files** (Settings ▸ Connection, on by
+   default) gives forwards and file copies a second ssh connection to each host, so their
+   traffic doesn't queue behind the picture's; it is marked as bulk traffic (`af11`, the
+   picture's `ef`), for networks such as Wi-Fi that queue by it. It signs in with your key or agent and shows
+   no sheet (an agent such as 1Password may still ask, in its own window); a host that would
+   ask for a password, a passphrase or an unknown key uses the session's connection until the
+   next connect.
+   Turning it on or off moves each forward to the other connection on the same Mac port, and
+   a TCP connection already through one stays where it is until it closes; so once opened, the
+   second connection stays until the host's last window closes, even with the setting off.
+
+   With the setting off, or on such a host, a forward shares the ssh connection with the
+   picture, so on a slow link a large download through one can hold the picture back by a
+   second or more. On the host,
    `net.ipv4.tcp_notsent_lowat = 131072` (in a file under `/etc/sysctl.d/`) brings that well
    under a second; Linux leaves it unlimited unless set.
 7. **Connection ▸ Show All Monitors**, while a window streams, opens the host's other
@@ -155,8 +168,9 @@ encode).
    counted. Closing a window while a copy runs asks first, as does quitting.
 
    Known limits:
-   - A large copy shares the ssh connection with the picture, which narrows it while a
-     window to the host streams; on a slow link the picture can still lag.
+   - Without the separate connection (step 6), a large copy shares the ssh connection with
+     the picture, which narrows it while a window to the host streams; on a slow link the
+     picture can still lag.
    - Renaming a file to the same name in another case is refused on a host whose file system
      ignores case.
    - A file dragged out to Finder arrives without the quarantine mark that **Download** gives.
