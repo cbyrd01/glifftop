@@ -41,8 +41,8 @@ extension HostPorts {
         else { return }
         let entry = entries[index]
         absent.removeValue(forKey: id)?.cancel()
-        guard case .active(let local, let loopbacks) = entry.state, let lease,
-            let forward = entry.forward(local: local)
+        guard case .active(let local, let loopbacks) = entry.state,
+            let lease = heldLease(on: entry.connection), let forward = entry.forward(local: local)
         else {
             forget(entry, asked: asked)
             publish()
@@ -55,7 +55,7 @@ extension HostPorts {
         stops[id] = cancelling
         let gone = await cancelling.value
         stops[id] = nil
-        if !gone, self.lease === lease, let index = entries.firstIndex(where: { $0.id == id }) {
+        if !gone, isCurrent(lease, entry.connection), let index = entries.firstIndex(where: { $0.id == id }) {
             HostPortsLog.refused(cancels: 1)
             entries[index].state = entry.state
         } else {
@@ -92,32 +92,46 @@ extension HostPorts {
     }
 
     /// Applies the waiting forwards one at a time, config first, then saved, then those made
-    /// this session; returns once none is left, the connection is gone or the grace has run out.
+    /// this session, while attached to the shared connection, each on the connection
+    /// `forwardingLease()` picks; returns once none is left, a connection is gone, the separate
+    /// one's open was cancelled or the grace has run out.
     func drain() async {
-        var applied = 0
-        while !expiring, let lease,
-            let next = Self.order.lazy.compactMap({ kind in
-                self.entries.first { $0.kind == kind && $0.state == .waiting }
-            }).first
-        {
-            guard let outcome = await apply(next, on: lease) else {
-                // Lost without an end announced: it attaches again at the next open or end.
-                if self.lease === lease { detach() }
+        var applied: [ConnectionKind: Int] = [:]
+        while !expiring, nextWaiting != nil {
+            guard let (kind, lease) = await forwardingLease(), !expiring, let next = nextWaiting else {
                 break
             }
-            if outcome { applied += 1 }
+            guard let outcome = await apply(next, kind, on: lease) else {
+                // Lost without an end announced: the shared one attaches again at the next open
+                // or end; a separate one let go is taken anew, else its end applies them again.
+                guard isCurrent(lease, kind) else { break }
+                if kind == .shared {
+                    detach()
+                    break
+                }
+                if let held = lease as? HostLease, await separateLost(held) { continue }
+                break
+            }
+            if outcome { applied[kind, default: 0] += 1 }
         }
-        if applied > 0 { HostPortsLog.applied(applied, of: entries) }
+        if !applied.isEmpty { HostPortsLog.applied(applied, of: entries) }
+    }
+
+    /// The first waiting forward, in `order`.
+    private var nextWaiting: Entry? {
+        Self.order.lazy.compactMap { kind in self.entries.first { $0.kind == kind && $0.state == .waiting } }
+            .first
     }
 
     static let order: [ForwardKind] = [.config, .saved, .manual, .automatic]
 
-    /// Applies one forward on `lease`: true when it became active, false when it failed or
-    /// was stopped meanwhile, nil when the connection is gone (it stays `.waiting`).
-    private func apply(_ entry: Entry, on lease: PassiveLease) async -> Bool? {
+    /// Applies one forward on `lease`, of connection `kind`: true when it became active, false
+    /// when it failed or was stopped meanwhile, nil when the connection is gone (it stays
+    /// `.waiting`).
+    private func apply(_ entry: Entry, _ kind: ConnectionKind, on lease: any ForwardingLease) async -> Bool? {
         let made = await make(entry, on: lease)
         let index = entries.firstIndex { $0.id == entry.id }
-        guard self.lease === lease, let index else {
+        guard isCurrent(lease, kind), let index else {
             // Stopped, or its connection ended, while it was applied: what was made goes, and
             // a forward still kept is applied on the next connection.
             if case .success(let choice) = made, let forward = entry.forward(local: choice.port) {
@@ -146,6 +160,7 @@ extension HostPorts {
             if moved { entries[index].movedFrom = asked }
             entries[index].local = choice.port
             entries[index].state = .active(local: choice.port, loopbacks: choice.loopbacks)
+            entries[index].connection = kind
         case .failure(.connectionLost):
             entries[index].state = .waiting
         case .failure(.localPortInUse):
@@ -162,7 +177,7 @@ extension HostPorts {
 
     /// Chooses a Mac port and forwards it on 127.0.0.1, then ::1. A port ssh finds taken since
     /// the check (not a config or typed one) gives one more choice, from the next port.
-    private func make(_ entry: Entry, on lease: PassiveLease) async -> Result<Choice, ForwardError> {
+    private func make(_ entry: Entry, on lease: any ForwardingLease) async -> Result<Choice, ForwardError> {
         var skipping = entry.kind == .automatic ? AutomaticPortPolicy.databasePorts : []
         var from = entry.local ?? entry.wanted
         for attempt in 1...2 {
@@ -200,7 +215,8 @@ extension HostPorts {
 
     /// One request, retried once after `.timedOut`. A forward that timed out may have been
     /// made, so it is cancelled before the retry and after the last.
-    private static func request(_ forward: PortForward, on loopback: Loopback, _ lease: PassiveLease) async
+    private static func request(_ forward: PortForward, on loopback: Loopback, _ lease: any ForwardingLease)
+        async
         -> ForwardError?
     {
         for attempt in 1...2 {
@@ -220,13 +236,16 @@ extension HostPorts {
     /// Cancels `forward` on the loopbacks it holds: true once it is gone, cancelled or ended
     /// with its connection; false when the master refused a cancel, so it may still listen.
     @discardableResult
-    static func cancel(_ forward: PortForward, _ loopbacks: Loopbacks, on lease: PassiveLease) async -> Bool {
+    static func cancel(_ forward: PortForward, _ loopbacks: Loopbacks, on lease: any ForwardingLease) async
+        -> Bool
+    {
         var gone = await cancelled(forward, on: .ipv4, lease)
         if loopbacks == .both { gone = await cancelled(forward, on: .ipv6, lease) && gone }
         return gone
     }
 
-    private static func cancelled(_ forward: PortForward, on loopback: Loopback, _ lease: PassiveLease) async
+    private static func cancelled(_ forward: PortForward, on loopback: Loopback, _ lease: any ForwardingLease)
+        async
         -> Bool
     {
         do {
@@ -252,6 +271,12 @@ extension HostPorts.Entry {
             && (localPort == nil || localPort == local || localPort == wanted)
     }
 
+    /// Whether it is active on the separate connection, which outlasts the shared one.
+    var isLiveOnSeparate: Bool {
+        guard case .active = state else { return false }
+        return connection == .separate
+    }
+
     /// The Mac port the person typed, if any.
     var typed: Int? { kind == .config || !exact ? nil : wanted }
 
@@ -269,10 +294,12 @@ extension Result {
 
 /// HostPorts' log lines: counts and kinds only.
 enum HostPortsLog {
-    static func applied(_ count: Int, of entries: [HostPorts.Entry]) {
+    static func applied(_ counts: [ConnectionKind: Int], of entries: [HostPorts.Entry]) {
         let failed = entries.filter { if case .failed = $0.state { true } else { false } }.count
+        let (shared, separate) = (counts[.shared] ?? 0, counts[.separate] ?? 0)
         GliffPorts.log.info(
-            "forwards applied: \(count, privacy: .public), failed: \(failed, privacy: .public)")
+            "forwards applied: \(shared, privacy: .public) shared, \(separate, privacy: .public) separate, failed: \(failed, privacy: .public)"
+        )
     }
 
     static func waiting(forwards count: Int) {

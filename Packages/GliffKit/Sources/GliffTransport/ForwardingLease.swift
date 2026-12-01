@@ -22,11 +22,19 @@ extension HostLease: ForwardingLease {
         try await liveForwarding().cancel(forward, on: loopback)
     }
 
-    /// Its connection, while the lease holds it and its owner still counts it live.
+    /// Whether the lease still holds its connection and its owner still counts it live: false,
+    /// its end has been announced, or will never be.
+    public var isLive: Bool {
+        get async { await liveForwardingConnection() != nil }
+    }
+
     private func liveForwarding() async throws(ForwardError) -> any HostConnection {
-        guard let (id, connection) = liveConnection, await owner.liveIndex(key, id) != nil else {
-            throw .connectionLost
-        }
+        guard let connection = await liveForwardingConnection() else { throw .connectionLost }
+        return connection
+    }
+
+    private func liveForwardingConnection() async -> (any HostConnection)? {
+        guard let (id, connection) = liveConnection, await owner.liveIndex(key, id) != nil else { return nil }
         return connection
     }
 }

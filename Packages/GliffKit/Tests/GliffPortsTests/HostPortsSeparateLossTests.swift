@@ -1,0 +1,93 @@
+import GliffTestSupport
+import GliffTransport
+import Testing
+
+@testable import GliffPorts
+
+/// The separate connection's losses and races: a shared connection coming back, a separate one
+/// lost without its end announced, a take that fails while detached or whose caller goes.
+@Suite struct HostPortsSeparateLossTests {
+    let bench = SeparateBench()
+    typealias Bench = SeparateBench
+
+    /// A config forward live on the separate connection stays the one there is when the shared
+    /// connection comes back: no second copy of it, which would find its own port taken.
+    @Test func aReattachKeepsAConfigForwardOnTheSeparateConnection() async throws {
+        bench.sharedOpener.configure(Bench.configured(8080))
+        let tab = try await bench.tab()
+        let hold = try await bench.hold()
+        #expect(await bench.becomes(8080, .active(local: 8080, loopbacks: .both)))
+        bench.mac.take(8080)
+        bench.sharedOpener.made[0].lose()
+        let ports = try await bench.ports()
+        #expect(await eventually { await ports.lease == nil })
+        let again = try await bench.shared.lease(for: bench.omarchy(), fresh: true)
+        #expect(await eventually { await ports.lease != nil })
+        await ports.forward(remote: 3000, destination: .localhost, localPort: nil)
+        #expect(await bench.becomes(3000, .active(local: 3000, loopbacks: .both)))
+        #expect(try await bench.state(of: 8080) == .active(local: 8080, loopbacks: .both))
+        #expect(await ports.snapshot.forwarded.count == 2)
+        #expect(bench.separateCalls() == Bench.both(8080) + Bench.both(3000))
+        await hold.end()
+        await again.end()
+        await tab.end()
+    }
+
+    /// A forward the separate connection answers as lost, its end not yet announced: that
+    /// connection is ended, and its forwards come back on a new one.
+    @Test func aSeparateForwardLostUnannouncedComesBack() async throws {
+        let tab = try await bench.tab()
+        let hold = try await bench.hold(saved: [Bench.forward(5173)])
+        #expect(await bench.becomes(5173, .active(local: 5173, loopbacks: .both)))
+        bench.separateOpener.made[0].answer(.forward(3000, .ipv4), with: .connectionLost)
+        let ports = try await bench.ports()
+        await ports.forward(remote: 3000, destination: .localhost, localPort: nil)
+        #expect(await bench.becomes(3000, .active(local: 3000, loopbacks: .both)))
+        #expect(bench.separateCalls(1) == Bench.both(5173) + Bench.both(3000))
+        #expect(bench.sharedCalls() == [])
+        await hold.end()
+        await tab.end()
+    }
+
+    /// A take that fails while the shared connection is lost too is the network's answer: the
+    /// host is not marked shared only.
+    @Test func aFailureWhileDetachedIsNotRemembered() async throws {
+        bench.separateOpener.hold()
+        bench.separateOpener.failNext(.exited(status: 255, failure: .unreachable))
+        let tab = try await bench.tab()
+        let hold = try await bench.hold()
+        let ports = try await bench.ports()
+        let forwarding = Task { await ports.forward(remote: 5173, destination: .localhost, localPort: nil) }
+        #expect(await eventually { bench.separateOpener.waitingCount == 1 })
+        bench.sharedOpener.made[0].lose()
+        #expect(await eventually { await ports.lease == nil })
+        bench.separateOpener.release()
+        _ = await forwarding.value
+        let again = try await bench.shared.lease(for: bench.omarchy(), fresh: true)
+        #expect(await bench.becomes(5173, .active(local: 5173, loopbacks: .both)))
+        #expect(bench.separateCalls() == Bench.both(5173))
+        #expect(bench.sharedCalls(1) == [])
+        await hold.end()
+        await again.end()
+        await tab.end()
+    }
+
+    /// The caller whose forward began the take going away doesn't cancel it: the forwards are
+    /// applied once it opens.
+    @Test func aCallerGoneDoesntStallTheOpen() async throws {
+        bench.separateOpener.hold()
+        let tab = try await bench.tab()
+        let hold = try await bench.hold()
+        let ports = try await bench.ports()
+        let forwarding = Task { await ports.forward(remote: 3000, destination: .localhost, localPort: nil) }
+        #expect(await eventually { bench.separateOpener.waitingCount == 1 })
+        forwarding.cancel()
+        bench.separateOpener.release()
+        _ = await forwarding.value
+        #expect(await bench.becomes(3000, .active(local: 3000, loopbacks: .both)))
+        #expect(bench.separateCalls() == Bench.both(3000))
+        #expect(try bench.mayOpenSeparate())
+        await hold.end()
+        await tab.end()
+    }
+}

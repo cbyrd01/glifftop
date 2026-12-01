@@ -4,7 +4,7 @@ import Synchronization
 /// The app's `HostPorts`, one per destination as typed (the `HostConnections` key): made on a
 /// window's first hold, dropped once its grace has run out.
 public actor PortsRegistry {
-    private let connections: HostConnections
+    private let route: BulkRoute
     private let clock: any Clock<Duration>
     private let chooser: LocalPortChooser
     private var hosts: [String: HostPorts] = [:]
@@ -12,13 +12,23 @@ public actor PortsRegistry {
     private nonisolated let automatic = AutomaticSetting()
     private nonisolated let hub = SnapshotHub()
 
+    /// Forwards on `route`'s connections: the separate one while its setting is on.
+    public init(
+        route: BulkRoute, clock: any Clock<Duration> = ContinuousClock(),
+        check: @escaping @Sendable (Int) -> LoopbackPorts.Availability = LoopbackPorts.check,
+        pick: @escaping @Sendable () -> Int? = LoopbackPorts.pick
+    ) {
+        (self.route, self.clock) = (route, clock)
+        chooser = LocalPortChooser(check: check, pick: pick)
+    }
+
+    /// Forwards on `connections` alone.
     public init(
         connections: HostConnections, clock: any Clock<Duration> = ContinuousClock(),
         check: @escaping @Sendable (Int) -> LoopbackPorts.Availability = LoopbackPorts.check,
         pick: @escaping @Sendable () -> Int? = LoopbackPorts.pick
     ) {
-        (self.connections, self.clock) = (connections, clock)
-        chooser = LocalPortChooser(check: check, pick: pick)
+        self.init(route: BulkRoute(shared: connections), clock: clock, check: check, pick: pick)
     }
 
     /// A window's hold on `target`'s ports, with its saved forwards.
@@ -35,7 +45,7 @@ public actor PortsRegistry {
         let key = target.value
         let hub = hub
         let ports = HostPorts(
-            target: target, connections: connections, clock: clock, chooser: chooser,
+            target: target, route: route, clock: clock, chooser: chooser,
             publish: { hub.publish($0, for: key) }, automatic: automatic,
             finished: { [weak self] ports in await self?.drop(ports, key) })
         hosts[key] = ports

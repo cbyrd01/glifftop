@@ -22,6 +22,7 @@ final class PortsFakeConnection: HostConnection {
         var parked: [PortsCall?: CheckedContinuation<Void, Never>] = [:]
         var channels: [PortsChannel] = []
         var refusals = 0
+        var closed = false
     }
 
     private let state: Mutex<State>
@@ -129,7 +130,13 @@ final class PortsFakeConnection: HostConnection {
 
     func invalidate() async { finish(.unreachable) }
 
-    func close() async { finish(nil) }
+    func close() async {
+        state.withLock { $0.closed = true }
+        finish(nil)
+    }
+
+    /// Whether something closed it (a lost connection isn't closed).
+    var isClosed: Bool { state.withLock { $0.closed } }
 
     /// The link is gone, as if the master exited.
     func lose() { finish(.unreachable) }
@@ -145,21 +152,61 @@ final class PortsFakeConnection: HostConnection {
     }
 }
 
-/// Opens `PortsFakeConnection`s in order, each with the configured forwards set at the time.
+/// Opens `PortsFakeConnection`s in order, each with the configured forwards set at the time;
+/// it can hold opens until released, and fail the next ones.
 final class PortsOpener: Sendable {
-    private let state = Mutex((made: [PortsFakeConnection](), configured: ConfiguredForwards.none))
+    private struct State {
+        var made: [PortsFakeConnection] = []
+        var configured = ConfiguredForwards.none
+        var opens = 0
+        var failures: [TransportError] = []
+        var held = false
+        var waiting: [CheckedContinuation<Void, Never>] = []
+    }
+
+    private let state = Mutex(State())
 
     var made: [PortsFakeConnection] { state.withLock { $0.made } }
+    /// How many opens were asked for, failed ones included.
+    var opens: Int { state.withLock { $0.opens } }
+    /// How many opens wait for `release()`.
+    var waitingCount: Int { state.withLock { $0.waiting.count } }
 
     func configure(_ configured: ConfiguredForwards) { state.withLock { $0.configured = configured } }
 
+    /// The next open fails with `error`.
+    func failNext(_ error: TransportError) { state.withLock { $0.failures.append(error) } }
+
+    /// Opens from now on wait until `release()`.
+    func hold() { state.withLock { $0.held = true } }
+
+    func release() {
+        let waiting = state.withLock { state in
+            state.held = false
+            defer { state.waiting = [] }
+            return state.waiting
+        }
+        for continuation in waiting { continuation.resume() }
+    }
+
     var open: HostConnections.Open {
-        { [self] _, _ in
-            state.withLock { state in
-                let connection = PortsFakeConnection(configured: state.configured)
-                state.made.append(connection)
-                return connection
+        { [self] _, _ throws(TransportError) in try await self.open() }
+    }
+
+    private func open() async throws(TransportError) -> any HostConnection {
+        state.withLock { $0.opens += 1 }
+        await withCheckedContinuation { continuation in
+            let goOn = state.withLock { state in
+                if state.held { state.waiting.append(continuation) }
+                return !state.held
             }
+            if goOn { continuation.resume() }
+        }
+        return try state.withLock { state throws(TransportError) in
+            if !state.failures.isEmpty { throw state.failures.removeFirst() }
+            let connection = PortsFakeConnection(configured: state.configured)
+            state.made.append(connection)
+            return connection
         }
     }
 }

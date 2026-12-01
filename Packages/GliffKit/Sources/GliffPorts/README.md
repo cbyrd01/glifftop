@@ -23,6 +23,15 @@ The module for a host's port forwards and the ports it offers. It holds the modu
   but for one typed on a Mac port of its own; an automatic forward saved is the machine's; a
   forward the person stops while a hold saves its port stays stopped until the next
   attachment, or until no hold saves it.
+- **Forwards on the separate connection** (`HostPorts+Separate`): the registry takes a
+  `BulkRoute` (`init(connections:)` is one with no separate connection). Forwards are applied
+  only while attached to the shared connection; with the route's setting on, each goes on a
+  lease of the separate connection, taken at the first forward (with no asker, so it never asks)
+  and held until the ports end or that connection does. A take that fails marks the host shared
+  only and the forward goes on the shared one; a cancelled take leaves forwards waiting. A lost
+  shared connection keeps the separate one's forwards; a lost separate connection makes its
+  forwards wait and applies them again at once, on a new separate connection or the shared one.
+  Stops and the end cancel each forward on its own connection.
 - **The watcher and offers** (`HostPorts+Watcher`, `HostPorts+Offers`, `PortNotice`): the
   watcher runs on a spare place that yields to a tab, restarts with a back-off and stops after
   five failures in a row; a port that appears after the first frame is offered with a notice,

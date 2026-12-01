@@ -5,7 +5,10 @@ public import GliffTransport
 /// - Its work runs one pass at a time (`settle`): attaching, applying, and the end of the
 ///   grace. A change during a pass makes it go round again.
 /// - It attaches a passive lease on its first hold and at each `.opened` while it has none:
-///   it never opens a connection, asks a sign-in or keeps one open.
+///   it never opens a shared connection, asks a sign-in or keeps one open.
+/// - Forwards go on the route's separate connection when the setting is on, taken on first need
+///   and kept until the end (`HostPorts+Separate`); else, or when it won't open, on the shared
+///   one through the passive lease.
 /// - Attached, it applies its forwards one at a time: config, saved, then those made this
 ///   session. A lost connection makes them `.waiting` until it attaches again, at once when
 ///   another connection lives, else at the next `.opened`.
@@ -36,6 +39,8 @@ public actor HostPorts {
         /// The Mac port it asked for, when it got another.
         var movedFrom: Int?
         var state: ForwardState = .waiting
+        /// The connection it is active on.
+        var connection: ConnectionKind = .shared
     }
 
     /// A port on the host, as a forward reaches it.
@@ -46,7 +51,8 @@ public actor HostPorts {
     }
 
     public nonisolated let target: SSHTarget
-    let connections: HostConnections
+    let route: BulkRoute
+    var connections: HostConnections { route.shared }
     let clock: any Clock<Duration>
     let chooser: LocalPortChooser
     private let publishSnapshot: @Sendable (PortsSnapshot) -> Void
@@ -56,6 +62,11 @@ public actor HostPorts {
     var entries: [Entry] = []
     var nextID = 0
     var lease: PassiveLease?
+    /// The separate connection's lease, held from the first forward on it to the end, or until
+    /// that connection ends.
+    var separate: HostLease?
+    /// Follows the separate connection's events, from the first take on.
+    var separateEvents: Task<Void, Never>?
     var notApplied: [String] = []
     /// The grace has run out: the pass under way is the last.
     var expiring = false
@@ -99,11 +110,11 @@ public actor HostPorts {
     var endWaiters: [CheckedContinuation<Void, Never>]? = []
 
     init(
-        target: SSHTarget, connections: HostConnections, clock: any Clock<Duration>,
+        target: SSHTarget, route: BulkRoute, clock: any Clock<Duration>,
         chooser: LocalPortChooser, publish: @escaping @Sendable (PortsSnapshot) -> Void,
         automatic: AutomaticSetting, finished: @escaping @Sendable (HostPorts) async -> Void
     ) {
-        (self.target, self.connections, self.clock, self.chooser) = (target, connections, clock, chooser)
+        (self.target, self.route, self.clock, self.chooser) = (target, route, clock, chooser)
         (publishSnapshot, automaticSetting, self.finished) = (publish, automatic, finished)
     }
 
@@ -232,6 +243,7 @@ public actor HostPorts {
     private func expire() async {
         isFinished = true
         events?.cancel()
+        separateEvents?.cancel()
         // Its channel closes before the lease gives back the watcher's place.
         let watching = watcher
         endWatch()
@@ -239,16 +251,15 @@ public actor HostPorts {
         for stop in stops.values { _ = await stop.value }
         var cancelled = 0
         var refused = 0
-        if let lease {
-            for entry in entries {
-                guard case .active(let local, let loopbacks) = entry.state,
-                    let forward = entry.forward(local: local)
-                else { continue }
-                if await Self.cancel(forward, loopbacks, on: lease) { cancelled += 1 } else { refused += 1 }
-            }
-            await lease.end()
+        for entry in entries {
+            guard case .active(let local, let loopbacks) = entry.state,
+                let forward = entry.forward(local: local), let on = heldLease(on: entry.connection)
+            else { continue }
+            if await Self.cancel(forward, loopbacks, on: on) { cancelled += 1 } else { refused += 1 }
         }
-        lease = nil
+        await lease?.end()
+        await separate?.end()
+        (lease, separate) = (nil, nil)
         HostPortsLog.ended(forwards: cancelled)
         if refused > 0 { HostPortsLog.refused(cancels: refused) }
         entries = []
@@ -274,17 +285,21 @@ public actor HostPorts {
         }
     }
 
-    /// Lets go of a lost connection. The master took its listeners with it: forwards wait for
-    /// the next, a failed one stays failed, and one being stopped is not applied again.
+    /// Lets go of a lost shared connection. The master took its listeners with it: forwards on
+    /// it wait for the next, a failed one stays failed, one being stopped is not applied again,
+    /// and those on the separate connection stay.
     func detach() {
         lease = nil
         endWatch()
+        makeWaiting(on: .shared)
+    }
+
+    /// The forwards active on connection `kind`, gone with it, wait for the next.
+    func makeWaiting(on kind: ConnectionKind) {
         var waiting = 0
-        for index in entries.indices {
-            switch entries[index].state {
-            case .failed, .stopping: continue
-            case .active, .waiting: entries[index].state = .waiting
-            }
+        for index in entries.indices where entries[index].connection == kind {
+            guard case .active = entries[index].state else { continue }
+            entries[index].state = .waiting
             waiting += 1
         }
         HostPortsLog.waiting(forwards: waiting)
@@ -305,14 +320,20 @@ public actor HostPorts {
             entry.bindNotLoopback = !Self.isLoopbackBind(line.bind)
             return entry
         }
-        // A port the config forwards is kept once, as the config's.
+        // A port the config forwards is kept once, as the config's; a forward still live on the
+        // separate connection stays as it is, and a config line it already forwards adds nothing.
+        let live = entries.filter(\.isLiveOnSeparate)
+        let added = config.filter { line in
+            !live.contains { line.forwards($0.destination, $0.remotePort, localPort: $0.typed) }
+        }
         entries =
-            config
+            added
             + entries.filter { entry in
-                entry.kind != .config
-                    && !config.contains {
-                        $0.forwards(entry.destination, entry.remotePort, localPort: entry.typed)
-                    }
+                entry.isLiveOnSeparate
+                    || entry.kind != .config
+                        && !added.contains {
+                            $0.forwards(entry.destination, entry.remotePort, localPort: entry.typed)
+                        }
             }
         notApplied = configured.notApplied
         // The holds' saved ports the config no longer forwards are theirs again, a stopped one

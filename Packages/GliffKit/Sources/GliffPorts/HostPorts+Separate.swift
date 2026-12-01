@@ -1,0 +1,122 @@
+import GliffTransport
+import os
+
+/// The separate connection for forwards (`BulkRoute`): which lease a forward is applied on.
+///
+/// - With the setting on, forwards go on a lease of the separate connection, taken on first
+///   need (no asker, so in batch mode) and held until the end or until that connection ends,
+///   even after the setting goes off, so a TCP connection through a moved forward isn't cut.
+/// - A take that fails (any way but a cancel) marks the host shared only, while still attached
+///   to the shared connection, and the forward goes on the shared one; a cancelled one leaves
+///   the forwards waiting. The take runs on its own task: a caller gone doesn't cancel it.
+/// - Its end makes its forwards wait; they are applied again at once, on a new separate
+///   connection or the shared one, on the same Mac ports when free.
+extension HostPorts {
+    /// The lease the next forward is applied on, and its connection's kind; nil while not
+    /// attached to the shared connection, or when the separate one's open was cancelled.
+    func forwardingLease() async -> (kind: ConnectionKind, lease: any ForwardingLease)? {
+        guard let lease else { return nil }
+        guard route.usesSeparate else { return (.shared, lease) }
+        if let separate { return (.separate, separate) }
+        guard route.mayOpenSeparate(for: target), let connections = route.separate else {
+            return (.shared, lease)
+        }
+        await followSeparate(on: connections)
+        let (target, mark) = (target, route.connectMark(for: target))
+        let taking = Task { () async -> Result<HostLease, TransportError> in
+            do throws(TransportError) {
+                return .success(try await connections.lease(for: target))
+            } catch {
+                return .failure(error)
+            }
+        }
+        var failure: TransportError?
+        do {
+            let taken = try await taking.value.get()
+            // The last hold ended while it opened: nothing is forwarded on it.
+            guard !isFinished, !expiring else {
+                await taken.end()
+                return nil
+            }
+            separate = taken
+            HostPortsLog.separateTaken()
+        } catch .cancelled {
+            return nil
+        } catch {
+            failure = error
+        }
+        // Still attached after the wait: a failure is the host's answer, not the network's.
+        guard let lease = self.lease else { return nil }
+        if let failure {
+            route.separateFailed(for: target, mark: mark)
+            HostPortsLog.fellBack(failure)
+        }
+        return separate.map { (.separate, $0) } ?? (.shared, lease)
+    }
+
+    /// The lease a forward active on `kind` is on.
+    func heldLease(on kind: ConnectionKind) -> (any ForwardingLease)? {
+        switch kind {
+        case .shared: lease
+        case .separate: separate
+        }
+    }
+
+    /// Whether `lease` is still the one held for `kind`.
+    func isCurrent(_ lease: any ForwardingLease, _ kind: ConnectionKind) -> Bool {
+        heldLease(on: kind) === lease
+    }
+
+    /// The held separate lease lost a forward: true when it was let go, its end already
+    /// announced (or never to be), so a new one may be taken at once; false when its connection
+    /// is ended instead, and its end, when announced, applies its forwards again.
+    func separateLost(_ held: HostLease) async -> Bool {
+        guard await !held.isLive else {
+            await held.channelSilent()
+            return false
+        }
+        guard separate === held else { return false }
+        await dropSeparate()
+        return true
+    }
+
+    /// Follows the separate connections' events from the first take on.
+    private func followSeparate(on connections: HostConnections) async {
+        guard separateEvents == nil else { return }
+        let stream = await connections.events(for: target)
+        guard !isFinished, separateEvents == nil else { return }
+        separateEvents = Task { [weak self] in
+            for await event in stream { await self?.handleSeparate(event) }
+        }
+    }
+
+    /// The held separate connection ended: its forwards wait, and are applied again at once.
+    private func handleSeparate(_ event: ConnectionEvent) async {
+        guard !isFinished, case .ended(let id, _) = event, let held = separate, held.connectionID == id
+        else { return }
+        await dropSeparate()
+        await settle()
+    }
+
+    /// Lets go of the separate lease: its forwards wait, before anything else can be made on a
+    /// new one.
+    private func dropSeparate() async {
+        guard let held = separate else { return }
+        separate = nil
+        makeWaiting(on: .separate)
+        await held.end()
+    }
+}
+
+extension HostPortsLog {
+    static func separateTaken() { GliffPorts.log.info("forwards: on the separate connection") }
+
+    static func fellBack(_ failure: TransportError) {
+        if case .exited(_, .changedHostKey) = failure {
+            GliffPorts.log.error(
+                "forwards: the separate connection met a changed host key, on the shared one")
+        } else {
+            GliffPorts.log.info("forwards: the separate connection didn't open, on the shared one")
+        }
+    }
+}
