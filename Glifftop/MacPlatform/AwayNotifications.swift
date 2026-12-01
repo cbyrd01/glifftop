@@ -3,8 +3,8 @@ import AppKit
 /// The Mac going away (asleep, its screens asleep, locked, another user's session in front) and
 /// coming back: capture and the system shortcuts' tap both follow these.
 enum AwayNotifications {
-    /// Why it is away. Each cause ends only with its own notification back: a display woken
-    /// on the lock screen is still locked.
+    /// Why it is away. Each cause ends with its own notification back, not another's: a
+    /// display woken on the lock screen is still locked.
     enum Cause { case asleep, locked, otherSession }
 
     @MainActor static var all:

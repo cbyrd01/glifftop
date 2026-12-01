@@ -26,10 +26,19 @@ extension SystemShortcuts {
     }
 
     /// The app's activation (the permission read again: it may have changed in System Settings
-    /// meanwhile), sleep, the screen lock and another user's session, for the app's life.
+    /// meanwhile), sleep, the screen lock and another user's session, for the app's life. A
+    /// return missed can't hold the tap off for good: the system's wake ends sleep too, and the
+    /// app becoming active (which none of them allows) ends every cause.
     func observe() {
         let app = NotificationCenter.default
-        observe(app, NSApplication.didBecomeActiveNotification) { $0.recheck() }
+        observe(app, NSApplication.didBecomeActiveNotification) {
+            $0.awayCauses.removeAll()
+            $0.recheck()
+        }
+        observe(NSWorkspace.shared.notificationCenter, NSWorkspace.didWakeNotification) {
+            $0.awayCauses.remove(.asleep)
+            $0.refresh()
+        }
         observe(app, NSApplication.didResignActiveNotification) { $0.refresh() }
         for (center, name, cause, away) in AwayNotifications.all {
             observe(center, name) {

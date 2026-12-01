@@ -422,14 +422,15 @@ AppKit adapters for what SwiftUI can't do:
   any other. When macOS disables it for a slow callback it is enabled again only under a fresh
   lease. `SystemShortcuts` is the main thread's side: it reads the facts (the setting,
   `AXIsProcessTrusted` when the app becomes active and when Settings shows the status, the app
-  active, the key window captured, `AwayNotifications` (sleep, the screen lock and another
-  user, as capture follows them; each cause lasts until its own return), and
-  `IsSecureEventInputEnabled`), makes or drops the tap, sets the status Settings shows,
-  publishes the snapshot (Integrated's region: the video view's frame less attached windows
-  and `ChromeProbe.menuBarStrips()`, shown or hidden, in global coordinates) and renews the
-  lease every 50 ms while armed, so a hung main thread lets every key pass within 150 ms. It logs the status, armed and disarmed with counts, never a
-  key. The tap reads an event's raw key code (`MacKeyEvent(_:type:)`): its chords are not among
-  an ISO keyboard's swapped keys;
+  active, the key window captured, `AwayNotifications` (sleep, the screen lock and another user,
+  as capture follows them; each cause lasts until its own return, the system's wake (sleep) or
+  the app becoming active), and `IsSecureEventInputEnabled`), makes or drops the tap, sets the
+  status Settings shows, publishes the snapshot (Integrated's region: the video view's frame
+  less attached windows and `ChromeProbe.menuBarStrips()`, shown or hidden, in global
+  coordinates) and renews the lease every 50 ms while armed, so a hung main thread lets every
+  key pass within 150 ms. It logs the status, armed and disarmed with counts, never a key. The
+  tap reads an event's raw key code (`MacKeyEvent(_:type:)`): its chords are not among an ISO
+  keyboard's swapped keys;
 - Capture mode's confined pointer (`CaptureController+Confinement.swift`): once GliffInput says
   it is confined (captured, and the pointer has entered the picture), `PointerConfinement` warps
   the hidden Mac cursor to the video view's centre, cuts it off from the mouse
