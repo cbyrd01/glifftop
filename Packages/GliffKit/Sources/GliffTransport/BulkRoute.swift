@@ -12,7 +12,8 @@ public enum ConnectionKind: Hashable, Sendable {
 /// sessions' shared one.
 ///
 /// - `usesSeparate` is the person's setting; it is always false without `separate`.
-/// - The separate connection never asks a question. A host whose separate open failed (any way
+/// - The separate connection shows no question (no asker, so batch mode; an agent may still ask
+///   in its own window). A host whose separate open failed (any way
 ///   but a cancel) is "shared only" until a connect the person starts (`connected(_:fresh:)`),
 ///   so a host that needs a password doesn't try a doomed open for every forward or copy. A
 ///   network failure (`isNetwork(_:)`) lasts only until the host's next session start, an
@@ -92,7 +93,9 @@ public final class BulkRoute: Sendable {
         }
     }
 
-    /// Calls `changed` after each change of `usesSeparate`, for the route's life.
+    /// Calls `changed` after each change of `usesSeparate`, for the route's life: an observer is
+    /// never removed, so one that holds its owner weakly (as the registries do) hears changes only
+    /// while that owner is kept.
     public func observe(_ changed: @escaping @Sendable () -> Void) {
         state.withLock { $0.observers.append(changed) }
     }

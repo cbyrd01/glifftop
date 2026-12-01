@@ -19,6 +19,11 @@ the latest commit on `main` is supported.
   answers only ssh processes Glifftop started, over a socket only you can open, with a
   one-time token. Everything else runs with `BatchMode=yes`. It uses your ssh config, keys
   and agent; it stores no credentials, and never logs or writes what you type.
+- **The separate connection** for port forwards and files (Settings ▸ Connection, on by
+  default) is a second ssh connection to the same host, through `/usr/bin/ssh` with the same
+  config, keys and agent, and trusted as the session's is. It runs with `BatchMode=yes` and no
+  askpass helper, so it shows no question; a host that would ask one (a password, a
+  passphrase, an unknown key) uses the session's connection instead.
 - **Port forwards** listen on this Mac's 127.0.0.1, and ::1 when it has one, nowhere else, on
   ports of 1024 or more. Of your config's forwards only `LocalForward` lines apply, each bound
   to loopback whatever address it names; `RemoteForward` and `DynamicForward` lines don't.
@@ -38,9 +43,9 @@ the latest commit on `main` is supported.
   marked as a password is flagged so the remote's clipboard history can leave it out. A copy
   made on the remote before you connected is never brought to the Mac.
 - **Files** are copied only when you drop, drag or choose them, through the host's own
-  `sftp-server` on the session's ssh connection. Every reply from it is read as untrusted:
-  checked for size and shape, a name holding `/`, `..` or control characters refused or
-  shown safely, and the host's error text never shown. Only regular files and folders are
+  `sftp-server` on the separate ssh connection, or the session's. Every reply from it is read
+  as untrusted: checked for size and shape, a name holding `/`, `..` or control characters
+  refused or shown safely, and the host's error text never shown. Only regular files and folders are
   copied: a link you choose is followed to its file or folder, while links inside a folder,
   FIFOs, sockets and devices are skipped. A copy is written under a temporary name (mode
   0600) and renamed in only when whole, never over an existing item unless you chose

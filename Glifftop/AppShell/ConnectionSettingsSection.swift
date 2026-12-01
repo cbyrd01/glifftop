@@ -10,7 +10,7 @@ struct ConnectionSettingsSection: View {
         Section("Connection") {
             Toggle("Use a separate connection for port forwards and files", isOn: $separate)
             Text(
-                "Keeps their traffic from slowing the picture. The second connection signs in with your key or agent and never asks; a host that needs a password uses the session's connection."
+                "Keeps their traffic from slowing the picture. It signs in with your key or agent; a host that needs a password uses the session's connection."
             )
             .font(.callout)
             .foregroundStyle(.secondary)

@@ -10,14 +10,20 @@ import os
 /// - A changed host key on the separate side is logged as an error: the shared connection,
 ///   signed in against the known key, carries the traffic, and the person's next connect meets
 ///   the key.
-/// - The separate side never asks a question; the shared side asks through the caller's
-///   `asker`, as any channel on it does.
+/// - The separate side shows no question (no asker, so batch mode; an agent may still ask in its
+///   own window); the shared side asks through the caller's `asker`, as any channel on it does.
+/// - A separate channel is judged silent only after `separateSilenceLimit`: forwards' bytes on
+///   that connection are never heard, so a new channel queued behind a busy forward on a slow
+///   link would otherwise end the connection, and every forward with it.
 public struct BulkTransport: Transport {
     private let route: BulkRoute
     private let target: SSHTarget
     private let separate: (any Transport)?
     private let shared: any Transport
     private static let log = Logger(subsystem: "io.github.cbyrd01.Glifftop", category: "BulkTransport")
+    /// Long enough for a forward's channel window (2 MiB) to drain ahead of a new channel's first
+    /// byte down to about 300 kbit/s.
+    static let separateSilenceLimit = Duration.seconds(60)
 
     public init(route: BulkRoute, target: SSHTarget, separate: (any Transport)?, shared: any Transport) {
         (self.route, self.target, self.separate, self.shared) = (route, target, separate, shared)
@@ -25,11 +31,17 @@ public struct BulkTransport: Transport {
 
     /// `request`'s channel: on the route's separate connection with no asker, else on its
     /// shared one with `asker`.
-    public init(route: BulkRoute, target: SSHTarget, request: ChannelRequest, asker: (any SignInAsker)?) {
+    public init(
+        route: BulkRoute, target: SSHTarget, request: ChannelRequest, asker: (any SignInAsker)?,
+        clock: any Clock<Duration> = ContinuousClock()
+    ) {
         self.init(
             route: route, target: target,
             separate: route.separate.map {
-                ChannelTransport(connections: $0, target: target, request: request)
+                ChannelTransport(
+                    connections: $0, target: target, request: request,
+                    silenceLimit: Self.separateSilenceLimit,
+                    clock: clock)
             },
             shared: ChannelTransport(
                 connections: route.shared, target: target, request: request, asker: asker))

@@ -5,7 +5,7 @@ import GliffTransport
 
 /// The app's connections to hosts: one signed-in ssh per destination, shared by its sessions
 /// and Get Screens, so a host asks for one approval, not one per window or listing; and a
-/// separate one for port forwards and files, which never asks.
+/// separate one for port forwards and files, which shows no question.
 enum AppConnections {
     static let shared = HostConnections(open: SystemSSH.opener(helper: helper))
     /// Port forwards' and files' own connection to each host: batch mode, with no helper, so it

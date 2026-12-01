@@ -1,3 +1,4 @@
+import GliffTestSupport
 import Synchronization
 import Testing
 
@@ -89,6 +90,22 @@ import Testing
         await #expect(throws: TransportError.exited(status: 255, failure: .unreachable)) {
             _ = try await bulk(separate: separate, shared: shared).connect()
         }
+    }
+
+    /// Forwards' bytes on the separate connection are never heard, so a new channel queued
+    /// behind a busy forward on a slow link gets a minute before the link is judged dead.
+    @Test func aSeparateChannelIsJudgedSilentOnlyAfterAMinute() async throws {
+        let (route, _, separateOpener) = Self.opened()
+        let clock = ManualClock()
+        _ = try await BulkTransport(
+            route: route, target: omarchy(), request: .subsystem("sftp"), asker: nil, clock: clock
+        ).connect()
+        #expect(await clock.waitForSleepers(1))
+        clock.advance(by: .seconds(59))
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(separateOpener.made.first?.invalidateCount == 0)
+        clock.advance(by: .seconds(1))
+        #expect(await eventually { separateOpener.made.first?.invalidateCount == 1 })
     }
 
     @Test func theSeparateOpenGetsNoAsker() async throws {

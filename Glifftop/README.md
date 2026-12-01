@@ -203,9 +203,10 @@ The SwiftUI side of the app.
       with why it was lost on the end screen).
     - `SessionEndedView` after an end the person didn't choose, with Try Again, Edit Machine…
       and Close; Disconnect and Cancel go straight back to the machines.
-  - `AppConnections`: the app's one `HostConnections`, each session and Get Screens a channel on
-    its host's one signed-in ssh, which asks its questions through the bundle's askpass helper;
-    a second, `separate`, which never asks (batch mode, no helper); the `BulkRoute` between them
+  - `AppConnections`: the app's `shared` `HostConnections`, each session and Get Screens a
+    channel on its host's one signed-in ssh, which asks its questions through the bundle's
+    askpass helper; a second, `separate`, which shows no sheet (batch mode, no helper); the
+    `BulkRoute` between them
     that port forwards and files follow, told of each connect the person starts (`fresh`) so a
     host found shared-only is tried again; and its one `InputBarrier`, handed to every session,
     so another tab's input waits until a modifier release is answered by its server. Quit closes
