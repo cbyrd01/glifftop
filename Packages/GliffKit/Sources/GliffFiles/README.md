@@ -114,8 +114,13 @@ The sftp client: a session over any byte stream.
   leads nowhere is never replaced). Neither ever replaces an item.
 - `HostFiles`, one per host (`FilesRegistry`, by the host as typed, whose lookups don't
   wait, and which narrows the hosts a session window streams from, `setStreaming(hosts:)`): the
-  host's one sftp channel (`FilesChannels`: a `.subsystem("sftp")` channel on the shared
-  connection), which serves browsing and transfers.
+  host's one sftp channel (`FilesChannels`: a `.subsystem("sftp")` channel, and the folders
+  command, on the connection a `BulkRoute` picks: the separate one while its setting is on,
+  else or when it won't open the shared one), which serves browsing and transfers.
+  - A change of the route's setting (`HostFiles+Route`) closes an idle session, so the next
+    request opens on the new choice; a running try finishes on its own, which closes when the
+    try ends. An opening under way opens again for its waiters. `rerunning(for:_:)` runs a
+    request that may run twice, such as a listing, again when a change closed its session.
   - Its users are the Files window while open and each queued or running batch. It opens at
     the first user's first request and closes when the last leaves.
   - Callers waiting for it share one opening. A cancelled caller stops waiting at once; the

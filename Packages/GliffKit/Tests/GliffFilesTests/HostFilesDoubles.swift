@@ -57,6 +57,11 @@ extension TransferProgress {
     }
 }
 
+/// The connections a test handed out, newest last.
+final class HandedOut: Sendable {
+    let list = Mutex<[SeverableConnection]>([])
+}
+
 /// Whether `batch` reaches an end within `eventually`'s bound.
 func ends(_ batch: TransferBatch) async -> Bool {
     await eventually { !batch.progress.counts.state.isPending }
@@ -64,7 +69,7 @@ func ends(_ batch: TransferBatch) async -> Bool {
 
 /// A connection the test can cut, as a lost link does: `incoming` fails as the shared
 /// connection lost, and the connection under it is closed. Past `stallAfter` bytes written, a
-/// write waits for the cut, as a write into a dead link does.
+/// write waits for the cut, as a write into a dead link does, or for `release()`.
 final class SeverableConnection: ByteConnection {
     let incoming: AsyncThrowingStream<[UInt8], any Error>
     private let continuation: AsyncThrowingStream<[UInt8], any Error>.Continuation
@@ -72,6 +77,7 @@ final class SeverableConnection: ByteConnection {
     private let relay = Mutex<Task<Void, Never>?>(nil)
     private let stallAfter: Int
     private let written = Mutex(0)
+    private let cut = Mutex(false)
     private let severed: AsyncStream<Void>
     private let severing: AsyncStream<Void>.Continuation
 
@@ -99,7 +105,7 @@ final class SeverableConnection: ByteConnection {
         }
         if total > stallAfter {
             for await _ in severed {}
-            throw .exited(status: 255, failure: .sharedConnectionLost)
+            if cut.withLock({ $0 }) { throw .exited(status: 255, failure: .sharedConnectionLost) }
         }
         try await inner.write(bytes)
     }
@@ -110,7 +116,11 @@ final class SeverableConnection: ByteConnection {
         await inner.close()
     }
 
+    /// A stalled write goes on, and none stalls again.
+    func release() { severing.finish() }
+
     func sever() async {
+        cut.withLock { $0 = true }
         severing.finish()
         relay.withLock { $0 }?.cancel()
         continuation.finish(throwing: TransportError.exited(status: 255, failure: .sharedConnectionLost))
@@ -143,6 +153,21 @@ extension FilesChannels {
 }
 
 extension PeerTransport {
+    /// Channels to the system's own `sftp-server`, each handed out to `handedOut`; the first
+    /// stalls after 1 MiB written, so a test can cut it, or release it, mid-file.
+    static func systemSFTP(_ handedOut: HandedOut) -> PeerTransport {
+        PeerTransport { () async throws(TransportError) in
+            let inner = try await ProcessTransport(
+                executable: URL(filePath: "/usr/libexec/sftp-server"), arguments: []
+            ).connect()
+            return handedOut.list.withLock { handedOut in
+                let connection = SeverableConnection(inner, stallAfter: handedOut.isEmpty ? 1 << 20 : .max)
+                handedOut.append(connection)
+                return connection
+            }
+        }
+    }
+
     /// The folders command's channel, answering `home` as HOME and as its Downloads.
     static func folders(home: String) -> PeerTransport {
         let output = Array("HOME\t\(home)\0HOME_DOWNLOADS\t\(home)\0".utf8)

@@ -175,8 +175,12 @@ enum FilesPlace: Hashable {
         loading = Task {
             defer { if !Task.isCancelled { isLoading = false } }
             do throws(FilesError) {
-                let session = try await session()
-                var listing = try await RemoteListing.read(folder, on: session)
+                guard let files, let user else { throw .cancelled }
+                let (read, session) = try await files.rerunning(for: user) {
+                    session async throws(FilesError) in
+                    (try await RemoteListing.read(folder, on: session), session)
+                }
+                var listing = read
                 guard !Task.isCancelled else { return }
                 apply(listing, selecting: name)
                 guard listing.entries.contains(where: { $0.kind == .link }) else { return }
