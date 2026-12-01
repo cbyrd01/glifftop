@@ -35,13 +35,20 @@ extension HostFiles {
 
     /// Queues a failed batch again. `asker` and `clash` are the window that tries again: it
     /// answers a sign-in the batch needs and, for an upload that asks, a taken name (an upload
-    /// that keeps both still does).
-    public func retry(_ id: TransferBatch.ID, asker: (any SignInAsker)?, clash: NameClashPolicy = .keepBoth) {
-        guard let index = index(id), case .failed = queue[index].batch.progress.counts.state else { return }
+    /// that keeps both still does). False, changing nothing, for a batch that isn't failed or
+    /// isn't queued here.
+    @discardableResult
+    public func retry(
+        _ id: TransferBatch.ID, asker: (any SignInAsker)?, clash: NameClashPolicy = .keepBoth
+    ) -> Bool {
+        guard let index = index(id), case .failed = queue[index].batch.progress.counts.state else {
+            return false
+        }
         queue[index].user = join(asker: asker)
         if case .ask = queue[index].clash { queue[index].clash = clash }
         queue[index].batch.progress.set(.queued)
         startNext()
+        return true
     }
 
     /// Takes an ended batch off the list and, when connected with no try running, removes the
@@ -67,11 +74,11 @@ extension HostFiles {
     /// Starts the first queued batch when none is running.
     func startNext() {
         if running == nil,
-            let next = queue.first(where: { $0.batch.progress.counts.state == .queued })
+            let next = queue.first(where: { $0.batch.progress.counts.state == .queued && $0.user != nil }),
+            let user = next.user
         {
-            let id = next.batch.id
             next.batch.progress.restart()
-            running = (id, Task { await self.run(id) })
+            running = (next.batch.id, Task { await self.run(next, as: user) })
         }
         updateActivity()
     }
@@ -86,9 +93,8 @@ extension HostFiles {
     }
 
     /// One try of the batch.
-    private func run(_ id: TransferBatch.ID) async {
-        guard let index = index(id), let user = queue[index].user else { return }
-        let entry = queue[index]
+    private func run(_ entry: QueuedBatch, as user: FilesUser) async {
+        let id = entry.batch.id
         let state: TransferState
         do throws(FilesError) {
             try await attempt(entry, as: user)

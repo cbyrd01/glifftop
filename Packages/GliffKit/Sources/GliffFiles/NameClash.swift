@@ -6,11 +6,13 @@ public enum NameClash {
 
     /// The first of `name`, "name 2", "name 3"… that `exists` says is free, the number going
     /// before the last extension (not for a folder or a name whose only dot leads), the stem
-    /// cut so the name fits 255 bytes; nil after 1,000 tries.
+    /// cut so the name fits 255 bytes; nil after 1,000 tries. A name already known to be
+    /// taken (`nameTaken`) isn't asked about again.
     public static func nextFree<Failure: Error>(
-        _ name: String, isFolder: Bool, exists: (String) async throws(Failure) -> Bool
+        _ name: String, isFolder: Bool, nameTaken: Bool = false,
+        exists: (String) async throws(Failure) -> Bool
     ) async throws(Failure) -> String? {
-        guard try await exists(name) else { return name }
+        if !nameTaken, try await !exists(name) { return name }
         for number in 2...maxTries {
             let candidate = numbered(name, number, isFolder: isFolder)
             if try await !exists(candidate) { return candidate }

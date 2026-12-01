@@ -18,6 +18,17 @@ import Testing
         #expect(await next("my.photos", isFolder: true, taken: ["my.photos"]) == "my.photos 2")
     }
 
+    /// A name already known to be taken isn't asked about again: numbering starts at " 2".
+    @Test func aNameKnownTakenStartsAtTwo() async {
+        let asked = Mutex<[String]>([])
+        let name = await NameClash.nextFree("report.pdf", isFolder: false, nameTaken: true) { candidate in
+            asked.withLock { $0.append(candidate) }
+            return false
+        }
+        #expect(name == "report 2.pdf")
+        #expect(asked.withLock { $0 } == ["report 2.pdf"])
+    }
+
     @Test func theStemEndsAtTheLastExtension() {
         func stem(_ name: String, isFolder: Bool = false) -> Substring {
             name[..<NameClash.stemEnd(of: name, isFolder: isFolder)]

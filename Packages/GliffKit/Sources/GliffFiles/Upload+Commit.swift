@@ -28,7 +28,7 @@ extension Upload {
             try await session.posixRename(from: temporary.raw, to: temporary.parent.appending(name).raw)
         case .keepBoth:
             let free = try await NameClash.nextFree(
-                String(decoding: name.raw, as: UTF8.self), isFolder: isFolder
+                String(decoding: name.raw, as: UTF8.self), isFolder: isFolder, nameTaken: true
             ) {
                 (candidate: String) async throws(FilesError) -> Bool in
                 guard let next = RemoteName(uploading: candidate) else { throw .failure }

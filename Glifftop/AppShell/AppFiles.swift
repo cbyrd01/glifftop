@@ -82,18 +82,22 @@ import os
     // MARK: Queueing
 
     /// Copies `urls`, dropped on `model`'s picture, to its host's Downloads. `promises` is the
-    /// folder the promised ones were received into.
+    /// folder the promised ones were received into. A window closed meanwhile shows the batch
+    /// in the host's Files window, as one closed during its batch does.
     func drop(_ urls: [URL], promises: URL?, from model: SessionModel) {
         guard let target = model.destination, !urls.isEmpty else {
             if let promises { discardPromiseFolder(promises) }
             return
         }
         let (window, host, asker) = (ObjectIdentifier(model), target.value, model.signIn.queue)
-        Task {
+        Task { [weak model] in
             guard
                 let batch = await enqueue(
                     .uploadToDownloads(urls), host: host, asker: asker, promises: promises)
             else { return }
+            guard let model, OpenSessions.shared.models.contains(where: { $0 === model }) else {
+                return showTransfersIfWork(host: host)
+            }
             (shown[window], dropHosts[window]) = (batch.id, host)
         }
     }
@@ -226,7 +230,7 @@ import os
         let asker =
             asker ?? OpenSessions.shared.models.first { $0.destination?.value == host }?.signIn.queue
         Task {
-            await files.retry(batch.id, asker: asker, clash: clash)
+            guard await files.retry(batch.id, asker: asker, clash: clash) else { return }
             tries[batch.id, default: 0] += 1
             if promiseFolders[batch.id] != nil { watchPromise(of: batch) }
         }
@@ -279,8 +283,13 @@ import os
         shown[window] = nil
         let host = model.destination?.value ?? dropHosts[window]
         dropHosts[window] = nil
-        guard let host, hasWork(host: host) else { return }
-        showFiles(host: host, transfers: true)
+        if let host { showTransfersIfWork(host: host) }
+    }
+
+    /// A window to `host` closed: its Transfers show in the host's Files window while it has
+    /// work.
+    private func showTransfersIfWork(host: String) {
+        if hasWork(host: host) { showFiles(host: host, transfers: true) }
     }
 
     // MARK: Promise folders

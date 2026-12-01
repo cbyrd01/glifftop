@@ -3,7 +3,9 @@ import GliffSFTP
 /// Copies a planned batch from this Mac to the host, so a half-written item never carries its
 /// real name there.
 ///
-/// - `statvfs` (when offered) must show the batch's bytes free before any byte goes.
+/// - `statvfs` (when offered) must show the batch's bytes free before any byte goes: a lower
+///   bound, the files' bytes alone, without folders, block rounding or a replaced item's old copy,
+///   so a nearly full host can still fail partway as out of space.
 /// - A top-level file is written to `.<name>.glifftop-<8 hex>` beside its destination, opened
 ///   `CREAT | EXCL | WRITE` with its final permissions, so it is never more readable than it
 ///   will be; then its times (and permissions again, past the host's umask), `fsync` when

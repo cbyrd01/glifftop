@@ -74,7 +74,8 @@ extension FilesModel {
     }
 
     /// Asks about a name taken in the upload's folder, one question at a time, in turn; a
-    /// cancelled batch's question is answered Stop and taken away.
+    /// cancelled batch's question is answered Stop and taken away, and so is one asked once the
+    /// window has closed.
     private func ask(name: String, in folder: String, canReplace: Bool) async -> ClashAnswer {
         let id = UUID()
         return await withTaskCancellationHandler {
@@ -88,7 +89,7 @@ extension FilesModel {
                     continuation.resume(returning: answer)
                     self?.askNext(after: id)
                 }
-                if Task.isCancelled {
+                if Task.isCancelled || !isOpen {
                     question.answer(ClashAnswer(.stop))
                 } else if clash == nil {
                     clash = question

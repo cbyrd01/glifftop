@@ -43,6 +43,27 @@ import Testing
         #expect(opened.count == 2 && opened[0].contains(".b.bin.") && opened[1].contains(".c.bin."))
     }
 
+    /// Only a failed batch is tried again: a second Try Again while the first is queued, or one
+    /// on a finished batch, is refused.
+    @Test func onlyAFailedBatchIsTriedAgain() async throws {
+        defer { source.remove() }
+        let urls = try files(["a.bin"])
+        let files = HostFiles.testing(
+            files: PeerTransport(numbered: { number async throws(TransportError) in
+                switch number {
+                case 1: throw .exited(status: 255, failure: .sharedConnectionLost)
+                default: return UploadPeer().connection
+                }
+            }))
+        let batch = await files.enqueue(.upload(urls, to: .downloads, clash: .keepBoth), asker: nil)
+        #expect(await ends(batch))
+        let first = await files.retry(batch.id, asker: nil)
+        let second = await files.retry(batch.id, asker: nil)
+        #expect(first && !second)
+        #expect(await eventually { batch.progress.counts.state == .finished })
+        #expect(await !files.retry(batch.id, asker: nil))
+    }
+
     /// A link lost after the host carried out a commit's RENAME, before its reply: the next try
     /// finds the temporary gone, so the item counts as done and isn't copied again.
     @Test func aCommitWhoseReplyWasLostIsNotCopiedAgain() async throws {

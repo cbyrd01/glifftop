@@ -60,7 +60,9 @@ enum FilesPlace: Hashable {
     /// The folder `rows` were listed from; observed, since the toolbar's state reads it.
     private var listed: RemotePath?
 
-    @ObservationIgnored let files: HostFiles?
+    /// The host's files, looked up when first used: SwiftUI may build a model it never shows.
+    @ObservationIgnored private(set) lazy var files: HostFiles? = target.map(
+        AppFiles.shared.registry.files(for:))
     @ObservationIgnored private let target: SSHTarget?
     @ObservationIgnored var user: FilesUser?
     /// Each opening's number: a join still on its way from an earlier one leaves at once.
@@ -73,8 +75,10 @@ enum FilesPlace: Hashable {
     init(host: String) {
         self.host = host
         target = try? SSHTarget(host)
-        files = target.map(AppFiles.shared.registry.files(for:))
     }
+
+    /// Between `open()` and `close()`: only then are questions asked in this window.
+    @ObservationIgnored private(set) var isOpen = false
 
     /// The folder shown, or last shown while Transfers is.
     var folder: RemotePath? { history.current }
@@ -82,7 +86,8 @@ enum FilesPlace: Hashable {
     /// The window opened: joins the host's users, holds its ports as a window to the host does,
     /// and shows the home folder.
     func open() {
-        guard let files, let target, endPortsHold == nil else { return }
+        guard let files, let target, !isOpen else { return }
+        isOpen = true
         opening += 1
         let mine = opening
         endPortsHold = AppPorts.shared.filesHold(target)
@@ -100,10 +105,11 @@ enum FilesPlace: Hashable {
     func close() {
         opening += 1
         loading?.cancel()
+        isOpen = false
         endPortsHold?()
         endPortsHold = nil
         stopAsking()
-        guard let files, let user else { return }
+        guard let user, let files else { return }
         self.user = nil
         Task { await files.leave(user) }
     }

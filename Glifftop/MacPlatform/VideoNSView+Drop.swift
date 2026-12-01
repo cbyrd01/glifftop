@@ -90,19 +90,21 @@ extension VideoNSView {
     /// Receives every promised file into `folder`, then hands the ones received to `done` on the
     /// main actor; one that failed is left out, and counted in the log. How many are coming is
     /// known only once each promise is called in (`fileNames` is empty before), so the count is
-    /// set after, before any arrival reaches the main actor.
+    /// read after that, and again at each arrival; a promise naming none still counts as one. A
+    /// source that writes fewer than it named leaves the drop waiting, never handed on while a
+    /// file may still be written; its folder goes at quit.
     private static func receive(
         _ promises: [NSFilePromiseReceiver], into folder: URL, done: @escaping @MainActor ([URL]) -> Void
     ) {
         let queue = OperationQueue()
         queue.qualityOfService = .userInitiated
-        let collected = PromisesReceived(done: done)
+        let collected = PromisesReceived(promises, done: done)
         for promise in promises {
             promise.receivePromisedFiles(atDestination: folder, operationQueue: queue) { url, error in
                 Task { @MainActor in collected.add(url, failed: error != nil) }
             }
         }
-        collected.expect(promises.reduce(0) { $0 + $1.fileNames.count })
+        collected.calledIn()
     }
 }
 
@@ -110,16 +112,20 @@ extension VideoNSView {
 @MainActor private final class PromisesReceived {
     private static let logger = Logger(subsystem: "io.github.cbyrd01.Glifftop", category: "drop")
 
+    private let promises: [NSFilePromiseReceiver]
     private let done: @MainActor ([URL]) -> Void
-    private var expected: Int?
+    /// Every promise has been called in, and the drop isn't handed on yet.
+    private var waiting = false
     private var received: [URL] = []
     private var failed = 0
 
-    init(done: @escaping @MainActor ([URL]) -> Void) { self.done = done }
+    init(_ promises: [NSFilePromiseReceiver], done: @escaping @MainActor ([URL]) -> Void) {
+        (self.promises, self.done) = (promises, done)
+    }
 
-    /// How many files the promises write, once they are called in.
-    func expect(_ count: Int) {
-        expected = count
+    /// Every promise has been called in: their `fileNames` say how many files are coming.
+    func calledIn() {
+        waiting = true
         finishIfDone()
     }
 
@@ -129,8 +135,9 @@ extension VideoNSView {
     }
 
     private func finishIfDone() {
-        guard let expected, received.count + failed >= expected else { return }
-        self.expected = nil
+        let expected = promises.reduce(0) { $0 + max(1, $1.fileNames.count) }
+        guard waiting, received.count + failed >= expected else { return }
+        waiting = false
         if failed > 0 { Self.logger.error("\(self.failed) promised files weren't received") }
         done(received)
     }
