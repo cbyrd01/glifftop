@@ -27,7 +27,8 @@ JSON.
   save that changes a machine's destination drops its approvals. Always Run (`approve`) seals
   one from the stored machine's id and destination, only while the script, the moment and the
   destination are still those the question showed, the script can run and there is a key; `Machine.isApproved` checks one the same way. `validate(macros:)` is
-  the sheet's check of the limits.
+  the sheet's check of the limits. `Machine.moveMacros(_:before:)` is the list's drag: the
+  macros moved go, in list order, before the first one that stays at or after the target.
 - `TabPlanning`: a new tab to a machine open elsewhere starts as a virtual screen, and a
   window's tabs are titled with their machine's name, numbered among the machine's tabs; a
   mirror's title names its monitor once known ("omarchy · DP-3"), numbered only from a

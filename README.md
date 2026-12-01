@@ -30,6 +30,8 @@ The name combines *gliff*, the Scots word for a glimpse, with *desktop* and *cli
   ports you type are forwarded too, while a window to the host is open.
 - Several monitors at once (Connection ▸ Show All Monitors), each in a tab or window, the
   pointer handing over between them.
+- Start macros: a saved machine's own shell scripts, run on the host before the session, once
+  the screen exists, from Connection ▸ Run Macro or at Disconnect, each asking first.
 
 <img src="docs/media/screensaver.png" width="480" alt="Omarchy's screensaver in Glifftop: the logo's colour gradient, sharp at full chroma">
 
@@ -130,6 +132,19 @@ encode).
      back window hands over too.
    - Each tab or window takes one ssh channel. Past 10 to one host, a further ssh connection
      opens, and it may ask you to sign in.
+8. **Start macros**, in a machine's sheet (⌘E): shell scripts of your own that run on the
+   host with `sh`, over the same ssh connection, **Before the session**, **Once the screen
+   exists**, **Only from Run Macro** or **When I disconnect**. Add Macro starts one from a
+   template, such as Omarchy Layout (a browser above two terminals on a virtual screen). A
+   script reads `GLIFF_SCREEN`, `GLIFF_OUTPUT` and the other variables the editor lists.
+
+   The first time a macro would run, Glifftop shows its whole script and asks: **Don't Run**,
+   **Run**, or **Always Run**, which this Mac remembers until the script, its moment or the
+   machine's host changes. A **Before the session** macro can end the connect when it
+   fails (**Stop the session if this fails**). Connection Info lists this connection's runs,
+   with Stop, and **Show Log** opens the machine's log (`~/Library/Logs/Glifftop/Macros`,
+   readable only by you): the result and output of its last 50 runs, kept up to 7 days. With
+   **Run macros automatically** off (Settings ▸ General), only Run Macro runs them.
 
 ## Build
 
