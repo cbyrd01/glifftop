@@ -11,7 +11,8 @@ struct MachineEdit: Identifiable {
     let isNew: Bool
 }
 
-/// The machine sheet: its name, host and options. Save keeps it; a new one can Connect too.
+/// The machine sheet: its name, host, options and macros. Save keeps it; a new one can Connect
+/// too.
 struct EditMachineView: View {
     let model: SessionModel
     @State var machine: Machine
@@ -25,6 +26,8 @@ struct EditMachineView: View {
     /// A port typed in the options and not added yet: Return adds it rather than saving, and
     /// Save keeps it, or waits while it is no port.
     @State private var pendingPort = ""
+    /// Why Save kept nothing: the macros pass a machine's limits.
+    @State private var macroProblem: String?
 
     private enum Field { case name, host }
 
@@ -62,9 +65,15 @@ struct EditMachineView: View {
                 MachineOptionsForm(
                     options: $machine.options, screenList: screenList, host: machine.destination,
                     getScreens: { screenList.list(host: committed().destination) }, showsPorts: true)
+                MacroListSection(machine: $machine)
             }
             .onPreferenceChange(PendingEntryKey.self) { pendingPort = $0 }
             HStack {
+                if let macroProblem {
+                    Text(macroProblem)
+                        .foregroundStyle(.red)
+                        .font(.callout)
+                }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
@@ -123,6 +132,7 @@ struct EditMachineView: View {
     /// Keeps the machine, with a port still typed, if its host is a valid ssh destination (an
     /// empty name becomes the host), and closes the sheet; else says why.
     private func save() -> Machine? {
+        macroProblem = nil
         var saved = committed()
         guard let options = saved.options.keeping(typed: pendingPort) else { return nil }
         saved.options = options
@@ -134,6 +144,13 @@ struct EditMachineView: View {
         }
         saved.name = saved.name.trimmingCharacters(in: .whitespacesAndNewlines)
         if saved.name.isEmpty { saved.name = saved.destination }
+        let macros = model.machines.list.macrosAfterSave(saved)
+        if let problem = MachineList.validate(macros: macros) {
+            let joined = macros.count > saved.macros.count
+            macroProblem =
+                problem.message + (joined ? " That counts the macros of the machine with this host." : "")
+            return nil
+        }
         model.machines.saveEdit(saved)
         OpenSessions.shared.machineSaved(saved)
         dismiss()

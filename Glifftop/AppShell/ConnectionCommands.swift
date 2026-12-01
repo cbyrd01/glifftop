@@ -2,9 +2,9 @@ import GliffInput
 import SwiftUI
 
 /// The Connection menu: Disconnect (⇧⌘D), Reconnect (⇧⌘R: Reconnect Now, or Try Again), Connection
-/// Info (⌘I), Show Ports (⌥⌘P, `PortsCommands`), Show Files (⌥⌘F, `FilesCommands`), Edit Machine… (⌘E, the session's machine once
-/// it has one) and Show All Monitors (no shortcut: any ⌘ chord is a Super bind over the
-/// picture); and in File, New Tab
+/// Info (⌘I), Show Ports (⌥⌘P, `PortsCommands`), Show Files (⌥⌘F, `FilesCommands`), Edit
+/// Machine… (⌘E, the session's machine once it has one), Run Macro (`MacroMenu`) and Show All
+/// Monitors (no shortcut: any ⌘ chord is a Super bind over the picture); and in File, New Tab
 /// (⌘T, disabled while the window shows one of its model's sheets), New Window (⌘N), New
 /// Machine… (⌥⌘N) and Close Window (⇧⌘W, every tab of the window); in Window, Previous Tab
 /// (⇧⌘[) and Next Tab (⇧⌘]), to the next window when the window has one tab.
@@ -31,6 +31,7 @@ struct ConnectionCommands: Commands {
             Button("Edit Machine…") { model?.editMachine() }
                 .keyboardShortcut("e")
                 .disabled(model?.isActive != true || model?.machine == nil)
+            MacroMenu(model: model)
             Divider()
             ShowAllMonitorsMenu(model: model) { openWindow(value: $0) }
         }

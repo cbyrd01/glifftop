@@ -36,6 +36,9 @@ enum AppSettings {
     /// order (`MonitorPlacement`); off by default. An app setting: it depends on this Mac's
     /// displays.
     static let placeMonitorWindowsKey = "placeMonitorWindows"
+    /// Settings ▸ Run macros automatically: on unless turned off; off, only Connection ▸ Run
+    /// Macro runs them.
+    static let runsMacrosAutomaticallyKey = "macrosRunAutomatically"
 
     /// Settings' input mode, which each new window starts in.
     static var inputMode: CaptureMode {
@@ -53,6 +56,9 @@ enum AppSettings {
             reconnects: defaults.object(forKey: reconnectsKey) as? Bool ?? true)
     }
     static var placesMonitorWindows: Bool { UserDefaults.standard.bool(forKey: placeMonitorWindowsKey) }
+    static var runsMacrosAutomatically: Bool {
+        UserDefaults.standard.object(forKey: runsMacrosAutomaticallyKey) as? Bool ?? true
+    }
     /// Settings' Share the clipboard, which a machine with no setting of its own follows.
     static var clipboardSharing: ClipboardSharing {
         let defaults = UserDefaults.standard
@@ -63,7 +69,7 @@ enum AppSettings {
 }
 
 /// Settings ▸ General: the options each new host or machine starts from, the clipboard, and
-/// the input mode, forwarding new ports, and where Show as Windows puts its windows.
+/// the input mode, forwarding new ports, where Show as Windows puts its windows, and macros.
 struct SettingsView: View {
     @AppStorage(AppSettings.connectScreenKey) private var connectScreen = "focused"
     @AppStorage(AppSettings.virtualTextSizeKey) private var virtualTextSize = TextSize.mac.factor
@@ -113,6 +119,7 @@ struct SettingsView: View {
             )
             .font(.callout)
             .foregroundStyle(.secondary)
+            MacroSettingsSection()
         }
         .formStyle(.grouped)
         .clipboardSharingConfirmation($askingClipboard) {

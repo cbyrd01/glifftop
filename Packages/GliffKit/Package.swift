@@ -22,7 +22,7 @@ let package = Package(
             name: "GliffKit",
             targets: [
                 "GliffProtocol", "GliffTransport", "GliffVideo", "GliffInput", "GliffClipboard",
-                "GliffSession", "GliffMachines", "GliffPorts", "GliffSFTP", "GliffFiles",
+                "GliffSession", "GliffMachines", "GliffMacros", "GliffPorts", "GliffSFTP", "GliffFiles",
             ]),
         // The askpass helper's logic, for the app's helper tool, which links only this.
         .library(name: "GliffAskpass", targets: ["GliffAskpass"]),
@@ -85,12 +85,24 @@ let package = Package(
             ],
             swiftSettings: strictSettings),
         .target(
-            name: "GliffMachines", dependencies: ["GliffTransport", "GliffSession", "GliffClipboard"],
+            name: "GliffMacros", dependencies: ["GliffTransport"], exclude: ["README.md"],
+            swiftSettings: strictSettings),
+        .testTarget(
+            name: "GliffMacrosTests",
+            dependencies: [
+                "GliffMacros", "GliffTransport", "GliffTestSupport", "GliffSession", "GliffVideo",
+            ],
+            swiftSettings: strictSettings),
+        .target(
+            name: "GliffMachines",
+            dependencies: ["GliffTransport", "GliffSession", "GliffClipboard", "GliffMacros"],
             exclude: ["README.md"],
             swiftSettings: strictSettings),
         .testTarget(
             name: "GliffMachinesTests",
-            dependencies: ["GliffMachines", "GliffTransport", "GliffSession", "GliffClipboard"],
+            dependencies: [
+                "GliffMachines", "GliffMacros", "GliffTransport", "GliffSession", "GliffClipboard",
+            ],
             swiftSettings: strictSettings),
         // SFTP v3 packets: pure, no imports, as GliffProtocol.
         .target(name: "GliffSFTP", exclude: ["README.md"], swiftSettings: strictSettings),

@@ -99,4 +99,10 @@ import Testing
                 "gliff-server", "--stdio", "--output", "'DP 2;rm -rf ~'", "'it'\\''s'", "''", "DP-2",
             ])
     }
+
+    /// A shell reads bytes, not Swift's characters: an apostrophe that a combining mark joins
+    /// into one `Character` still ends a quote there, so it is escaped too.
+    @Test func anApostropheJoinedByACombiningMarkIsEscaped() {
+        #expect(SSHCommand.shellQuoted("x'\u{301}; touch y") == "'x'\\''\u{301}; touch y'")
+    }
 }

@@ -11,12 +11,17 @@ struct GlifftopApp: App {
                 .filesWindowOpener()
                 .onAppear {
                     AppPorts.shared.start()
+                    MacroEnvironment.prepare()
                     AppFiles.shared.start()
                     appDelegate.beforeQuit = {
-                        // First: a cancelled transfer cleans up on its host over the connection.
-                        await AppFiles.shared.quit()
-                        await OpenSessions.shared.shutdownAll()
+                        // Before the connections close: a cancelled transfer cleans up on its host,
+                        // and a session runs its disconnect macros, side by side, so neither's
+                        // time limit waits on the other's.
+                        async let files: Void = AppFiles.shared.quit()
+                        async let sessions: Void = OpenSessions.shared.shutdownAll()
+                        _ = await (files, sessions)
                         await AppConnections.closeAll()
+                        await MacroEnvironment.flush()
                     }
                     appDelegate.guardsQuit = { OpenSessions.shared.models.contains { $0.canDisconnect } }
                     appDelegate.transfersRunning = { AppFiles.shared.hostsWithWork }

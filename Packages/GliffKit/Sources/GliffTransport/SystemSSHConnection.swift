@@ -189,18 +189,23 @@
             func end() async { await master.withLock { $0 }?.end() }
         }
 
-        public func channel(command line: String) async throws(TransportError) -> any ByteConnection {
-            try launchChannel(command.channel(line))
+        public func channel(command line: String, logsStderr: Bool) async throws(TransportError)
+            -> any ByteConnection
+        {
+            try launchChannel(command.channel(line), logsStderr: logsStderr)
         }
 
         public func channel(subsystem name: String) async throws(TransportError) -> any ByteConnection {
-            try launchChannel(command.subsystem(name))
+            try launchChannel(command.subsystem(name), logsStderr: true)
         }
 
-        private func launchChannel(_ arguments: [String]) throws(TransportError) -> any ByteConnection {
+        private func launchChannel(_ arguments: [String], logsStderr: Bool) throws(TransportError)
+            -> any ByteConnection
+        {
             if hasEnded { throw .exited(status: 255, failure: .sharedConnectionLost) }
             return try ProcessConnection.launch(
-                executable: executable, arguments: arguments, classify: SSHErrorClassifier.classifyChannel)
+                executable: executable, arguments: arguments, logsStderr: logsStderr,
+                classify: SSHErrorClassifier.channelClassifier(logsStderr: logsStderr))
         }
 
         public func ended() async -> ConnectFailure? {

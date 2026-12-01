@@ -115,13 +115,16 @@ public actor HostConnections {
 
     /// A place on `target`'s connection. `fresh`: an attempt the person starts, which asks again
     /// after a remembered failure and may be asked about a host key. `asker` answers the
-    /// sign-in's questions while this lease waits.
-    public func lease(for target: SSHTarget, fresh: Bool = false, asker: (any SignInAsker)? = nil)
-        async throws(TransportError) -> HostLease
-    {
-        if fresh { forgetFailure(target.value) }
-        let place = try await acquire(target, fresh: fresh, asker: asker)
-        return HostLease(owner: self, target: target, asker: asker, place: place, generation: generation)
+    /// sign-in's questions while this lease waits. `opening: false` takes a place only on a
+    /// connection already open with room, never opening one, waiting for an open or taking a
+    /// spare's place, and otherwise throws `noRoomOnConnection`.
+    public func lease(
+        for target: SSHTarget, fresh: Bool = false, asker: (any SignInAsker)? = nil, opening: Bool = true
+    ) async throws(TransportError) -> HostLease {
+        if opening, fresh { forgetFailure(target.value) }
+        let place = try await acquire(target, fresh: fresh, asker: asker, opening: opening)
+        return HostLease(
+            owner: self, target: target, asker: asker, opening: opening, place: place, generation: generation)
     }
 
     /// Ends every connection, in use or in its grace, and every open under way (returning once
@@ -160,15 +163,16 @@ public actor HostConnections {
     /// How many wait for `target`'s open: for tests.
     func waiterCount(for target: SSHTarget) -> Int { hosts[target.value]?.waiters.count ?? 0 }
 
-    /// A place on a connection with room, opening one if none has.
-    private func acquire(_ target: SSHTarget, fresh: Bool, asker: (any SignInAsker)?)
+    /// A place on a connection with room, opening one if none has, unless `opening` is false.
+    private func acquire(_ target: SSHTarget, fresh: Bool, asker: (any SignInAsker)?, opening: Bool)
         async throws(TransportError)
         -> Place
     {
         let key = target.value
         while true {
             if Task.isCancelled { throw .cancelled }
-            if let place = try await takePlace(key) { return place }
+            if let place = try await takePlace(key, spares: opening) { return place }
+            guard opening else { throw .exited(status: 255, failure: .noRoomOnConnection) }
             if let failure = hosts[key]?.failure { throw failure }
             if hosts[key]?.opening != true { startOpen(target, asking: asker != nil) }
             let generation = self.generation
@@ -183,14 +187,14 @@ public actor HostConnections {
         }
     }
 
-    /// A place on a connection with room; else one a spare holds, once the spare has yielded.
-    /// The yield is awaited: nil when the connection ended meanwhile, `.cancelled` after a
-    /// `closeAll()`.
-    private func takePlace(_ key: String) async throws(TransportError) -> Place? {
+    /// A place on a connection with room; else, when `spares`, one a spare holds, once the
+    /// spare has yielded. The yield is awaited: nil when the connection ended meanwhile,
+    /// `.cancelled` after a `closeAll()`.
+    private func takePlace(_ key: String, spares: Bool = true) async throws(TransportError) -> Place? {
         guard let live = hosts[key]?.live else { return nil }
         guard
             let index = live.firstIndex(where: { $0.taken < $0.limit })
-                ?? live.firstIndex(where: { $0.spare != nil && $0.leases < $0.limit })
+                ?? (spares ? live.firstIndex(where: { $0.spare != nil && $0.leases < $0.limit }) : nil)
         else { return nil }
         let taken = live[index]
         let yield = taken.taken < taken.limit ? nil : taken.spare?.yield
@@ -224,8 +228,9 @@ public actor HostConnections {
 
     /// `lease`'s connection refused a channel: it is full at the sessions it has left (a spare's
     /// channel among them, which then yields its place), and the lease moves to a place with
-    /// room. A lease that has ended, or was taken before a `closeAll()`, moves nowhere.
-    func move(_ lease: HostLease) async throws(TransportError) {
+    /// room. A lease that has ended, or was taken before a `closeAll()`, moves nowhere. It opens
+    /// a connection only when `opening` and the lease allow it.
+    func move(_ lease: HostLease, opening: Bool) async throws(TransportError) {
         guard lease.generation == generation else { throw .cancelled }
         let key = lease.key
         guard let (id, _) = lease.beginMove() else { return }
@@ -237,7 +242,8 @@ public actor HostConnections {
             hosts[key]?.live[index] = live
             if live.leases == 0 { startGrace(key, id) }
         }
-        let place = try await acquire(lease.target, fresh: false, asker: lease.asker)
+        let place = try await acquire(
+            lease.target, fresh: false, asker: lease.asker, opening: opening && lease.opening)
         if !lease.moved(to: place) { give(back: place.id, key) }
     }
 }

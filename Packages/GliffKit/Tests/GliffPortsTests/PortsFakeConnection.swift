@@ -65,7 +65,7 @@ final class PortsFakeConnection: HostConnection {
     /// The next `count` channels are refused, as sshd past `MaxSessions` refuses them.
     func refuseChannels(_ count: Int) { state.withLock { $0.refusals += count } }
 
-    func channel(command: String) async throws(TransportError) -> any ByteConnection {
+    func channel(command: String, logsStderr: Bool) async throws(TransportError) -> any ByteConnection {
         let channel = state.withLock { state -> PortsChannel? in
             guard state.end == nil else { return nil }
             if state.refusals > 0 {

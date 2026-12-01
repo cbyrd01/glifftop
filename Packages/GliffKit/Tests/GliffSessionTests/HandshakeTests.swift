@@ -325,4 +325,13 @@ import Testing
         #expect(!SessionEnd.disconnected.mayReconnect)
         #expect(!SessionEnd.incompatible("x").mayReconnect)
     }
+
+    /// A `before` macro that stopped the session: Try Again would run it again, so the ended
+    /// screen doesn't offer it; every other end does.
+    @Test func everyEndButAStoppingMacroOffersTryAgain() {
+        #expect(!SessionEnd.connectFailed(.macroFailed).offersTryAgain)
+        #expect(SessionEnd.connectFailed(.permissionDenied).offersTryAgain)
+        #expect(SessionEnd.connectionLost.offersTryAgain)
+        #expect(SessionEnd.disconnected.offersTryAgain)
+    }
 }

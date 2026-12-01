@@ -1,3 +1,4 @@
+import GliffMacros
 import GliffSession
 import GliffTransport
 import SwiftUI
@@ -43,6 +44,7 @@ struct RootView: View {
             EditMachineView(model: model, machine: $0.machine, isNew: $0.isNew)
         }
         .signInSheet(model.signIn, shown: model.machineEdit == nil)
+        .macroApprovalSheet(model)
         .portsSheet(model)
         .alert(
             model.monitorsAlert?.title ?? "",
@@ -54,7 +56,10 @@ struct RootView: View {
             if let message = alert.message { Text(message) }
         }
         .background {
-            AttentionTracker(question: model.signIn.current?.id) { [signIn = model.signIn] in
+            // A macro's question draws the person as a sign-in question does.
+            AttentionTracker(
+                question: model.signIn.current?.id ?? model.macros.pendingApprovals.first?.id.hashValue
+            ) { [signIn = model.signIn] in
                 signIn.windowReady = $0
             }
         }

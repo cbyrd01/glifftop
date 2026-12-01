@@ -136,6 +136,10 @@ public enum SessionEnd: Error, Equatable, Sendable {
         return message == "no output \(name)"
     }
 
+    /// Whether the ended screen offers Try Again: not after a `before` macro stopped the
+    /// session, which Try Again would run again.
+    public var offersTryAgain: Bool { self != .connectFailed(.macroFailed) }
+
     /// Whether trying again could work.
     public var mayReconnect: Bool {
         switch self {

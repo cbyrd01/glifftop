@@ -26,9 +26,11 @@ The SwiftUI side of the app.
   Fit; Reconnect automatically). Then the saved machines: name, host and screen, when last
   connected and a favourite's star; double-click or Return connects; a menu of Connect, Edit…,
   Favourite and Remove, which asks.
-- **The machine sheet** (`EditMachineView`): Name, Host and the options. New Machine… (⌥⌘N) and
-  the + button add one and can Connect; Connection ▸ Edit Machine… (⌘E) edits the session's. A
-  machine shown in any window keeps its host.
+- **The machine sheet** (`EditMachineView`): Name, Host, the options and the macros. New
+  Machine… (⌥⌘N) and the + button add one and can Connect; Connection ▸ Edit Machine… (⌘E)
+  edits the session's. A machine shown in any window keeps its host. Save refuses macros past
+  a machine's limits and names the limit (`MacroListProblem.message`), counting
+  `macrosAfterSave`.
 - **Windows and tabs** (`SessionWindow`): each window or native tab has its own `SessionModel`
   and session, opened from a `TabRequest`. File ▸ New Tab (⌘T) joins the key window's tab group,
   disabled while that window shows one of its model's sheets; New Window (⌘N) opens one alone;
@@ -68,14 +70,15 @@ The SwiftUI side of the app.
     in Files for 3 s once finished; Try Again and Dismiss until then once failed).
   - `PortsNoticeCapsule`: while the status bar is hidden, a new notice also shows for 8 s as a
     glass capsule over the picture's bottom edge, with its buttons and Dismiss.
-- **The Connection menu** (`ConnectionCommands`): Disconnect (⇧⌘D), Reconnect (⇧⌘R), Connection
-  Info (⌘I), Show Ports (⌥⌘P; `PortsCommands`: the popover, or a sheet with the same content
-  while the toolbar isn't shown), Show Files (⌥⌘F; `FilesCommands`), Edit Machine… (⌘E) and `ShowAllMonitorsMenu`. Its Show All
-  Monitors ▸ Show as Tabs and Show as Windows are enabled while the key window streams over a
-  live link with nothing listing, Show as Tabs not while the window shows one of its sheets (the
-  Ports sheet included). Place Windows in the Host's Order is Settings' "Place monitor windows
-  in the host's order" (`AppSettings.placeMonitorWindowsKey`, off by default). File has New Tab,
-  New Window, New Machine… and Close Window.
+- **The Connection menu** (`ConnectionCommands`): Disconnect (⇧⌘D), Reconnect (⇧⌘R), Connection Info
+  (⌘I), Show Ports (⌥⌘P; `PortsCommands`: the popover, or a sheet with the same content while the
+  toolbar isn't shown), Show Files (⌥⌘F; `FilesCommands`), Edit Machine… (⌘E), Run Macro
+  (`MacroMenu`) and `ShowAllMonitorsMenu`. Its Show All Monitors ▸ Show as Tabs and Show as Windows
+  are enabled while the key window streams over a live link with nothing listing, Show as Tabs not
+  while the window shows one of its sheets (the Ports sheet included). Place Windows in the Host's
+  Order is Settings' "Place monitor windows in the host's order"
+  (`AppSettings.placeMonitorWindowsKey`, off by default). File has New Tab, New Window, New Machine…
+  and Close Window.
 - **Show All Monitors** (`SessionModel+Monitors.swift`):
   - Each press lists the host's monitors afresh through the window's `ScreenList`, whose
     completion always runs, cancelled when a session starts. The answer is dropped unless the
@@ -119,6 +122,32 @@ The SwiftUI side of the app.
   - the Input mode each new window starts in (`AppSettings.inputMode`, stored and named through
     `CaptureMode+Labels`). A window keeps its own through reconnects, and the Input menu changes
     only that window's.
+- **Macros** (GliffMacros' rules; their words in `MacroLabels.swift`):
+  - `MacroListSection`, in the machine sheet: each macro with its checkbox, when it runs, "Asks
+    first" or "Can't run", Edit… and remove; drag to reorder (`Machine.moveMacros`); Add Macro
+    from a template, its help on the item; Show Log (`MacroLogButton`) and Clear Log.
+  - `MacroEditorView`: name, moment, how often, time limit, "Stop the session if this fails"
+    and the script (`ScriptTextView`), with the refused characters named by line (Done
+    disabled), a note for a `#!` line naming another shell, and `MacroVariablesView`: the
+    variables a script reads and the text a run sends, with sample values.
+  - `MacroController`, one per window: a thin shell over `MacroSession`, feeding it the
+    window's events and doing its actions. A connection to a saved machine has its rules
+    (`MacroRules`, observed), each run a row (waiting, running, ended with its time).
+    `MacroEnvironment` holds the log store and the approval sealer, made off the main actor at
+    launch; the log is flushed at quit.
+  - `MacroApprovalSheet`: a macro not approved asks before it runs, presented as the sign-in
+    sheet is (the window ready, no other sheet or alert). Its whole script numbered and
+    escaped, what Glifftop adds, then Don't Run (Escape and ⌘., through `cancelsOnExit`, as the
+    button's `.cancelAction` shortcut doesn't reach them here; not once script text is
+    selected), Run and Always Run, with no default.
+  - The connecting view names the `before` macro running; `MacroFailedView`, for an end
+    `.connectFailed(.macroFailed)`, names the macro and how it ended, with Show Log and Back to
+    Machines (Return and Escape), and no Try Again.
+  - `MacroInfoView`, in Connection Info: each macro's latest run, with Stop while it waits or
+    runs; a `ready` or `manual` failure puts a dot on Connection Info's toolbar button
+    (`UnseenDot`) until it shows. `MacroMenu`: Connection ▸ Run Macro, the machine's enabled
+    macros, each enabled while `MacroSession.canRun` holds.
+  - Settings' `MacroSettingsSection`: "Run macros automatically" and Clear Macro Logs….
 - **The sign-in's questions** (`SignInPrompter`, one per window, its `SignInQueue` the asker for
   the window's sessions, reconnects and Get Screens, the machine sheet's included): one question
   at a time as a sheet, on the machine sheet while that shows. A sheet is shown while Glifftop
@@ -142,7 +171,7 @@ The SwiftUI side of the app.
 
 - **Owns:**
   - `MachineStore`: the saved machines in `UserDefaults` (key `machines`), as GliffMachines'
-    JSON.
+    JSON. A machine removed, or replaced by a save to its destination, goes with its macro log.
   - `SessionModel`: one window's session, made and given the window's input in
     `SessionModel+Start.swift`, folded into a `SessionSnapshot`.
     - Its machine (`SessionModel+Machines.swift`): the destination's when it starts; recorded,
@@ -256,8 +285,9 @@ AppKit adapters for what SwiftUI can't do:
   by AutoFill (`TextComposition`: commits the composition in place, tells the input method, and
   returns the field's own value; the SwiftUI binding may update later);
 - quitting that waits for the sessions' Bye (`AppDelegate`, which knows only a `beforeQuit`
-  closure; `GlifftopApp` hands it `OpenSessions.shutdownAll`, then `AppConnections.closeAll`),
-  and closing the last window quits;
+  closure; `GlifftopApp` hands it `AppFiles.quit` and `OpenSessions.shutdownAll` side by side,
+  then `AppConnections.closeAll` and `MacroEnvironment.flush`), and closing the last window
+  quits, unless a transfer runs;
 - the ⌘Q guard (`QuitGuard`): while a session is live in some window (connecting, streaming,
   interrupted or reconnecting: `OpenSessions`' `guardsQuit`), a quit whose current event is a ⌘
   key-down (Quit's key equivalent, whatever the layout) is held back, `QuitHold` running on the
@@ -313,7 +343,14 @@ AppKit adapters for what SwiftUI can't do:
   while Glifftop is active and it isn't minimized, else bounces the Dock icon once
   (`requestUserAttention`); the window that bounced last comes forward, once, when Glifftop is
   next made active and it isn't minimized, and Glifftop's Dock icon counts the questions open in
-  minimized windows; it tells `SignInPrompter.windowReady`;
+  minimized windows; it tells `SignInPrompter.windowReady`. A macro's approval asks for
+  attention the same way;
+- `ScriptTextView`: the macro editor's script field, an `NSTextView` with every substitution,
+  completion and check that would change what `sh` reads turned off; a paste goes through
+  `MacroText.normalisingLineEnds` as one undoable change, and the characters
+  `MacroText.isMarked` names are marked;
+- `MacroApprovalSealer`: Always Run's HMAC-SHA256 (CryptoKit, only here), its key from
+  GliffMacros' `MacroApprovalKeyFile` in Application Support;
 - `LiveResizeTracker`: the window's live resize (a drag of its edge), for
   `SessionModel.liveResizeChanged`, which tells the session (no Resize during one) and any
   session started during one. It reports the end a turn after AppKit's, once the video view (or

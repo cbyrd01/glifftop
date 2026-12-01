@@ -42,10 +42,19 @@ private struct PortsButton: View {
                 .background(.blue, in: .capsule)
                 .offset(x: 7, y: -5)
         } else if ports.hasUnseenOffer {
-            Circle()
-                .fill(.blue)
-                .frame(width: 6, height: 6)
-                .offset(x: 3, y: -2)
+            UnseenDot(color: .blue)
         }
+    }
+}
+
+/// A toolbar icon's small dot: something there not yet seen.
+struct UnseenDot: View {
+    let color: Color
+
+    var body: some View {
+        Circle()
+            .fill(color)
+            .frame(width: 6, height: 6)
+            .offset(x: 3, y: -2)
     }
 }

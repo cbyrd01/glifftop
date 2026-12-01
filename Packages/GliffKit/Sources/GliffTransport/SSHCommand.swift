@@ -79,9 +79,16 @@ public struct SSHCommand: Equatable, Sendable {
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_@%+=:,./-")
 
     /// `text` as one word for a POSIX shell: unchanged when every character is safe,
-    /// otherwise in single quotes, with each `'` written as `'\''`.
+    /// otherwise in single quotes, with each `'` written as `'\''`. A shell reads scalars, not
+    /// characters, so an apostrophe a combining mark joins is escaped too.
     package static func shellQuoted(_ text: String) -> String {
         if !text.isEmpty && text.allSatisfy(shellSafe.contains) { return text }
-        return "'" + text.replacing("'", with: "'\\''") + "'"
+        var quoted = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            if scalar == "'" { quoted.append(contentsOf: escapedQuote) } else { quoted.append(scalar) }
+        }
+        return "'" + String(quoted) + "'"
     }
+
+    private static let escapedQuote = "'\\''".unicodeScalars
 }

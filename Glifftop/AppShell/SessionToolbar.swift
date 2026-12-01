@@ -23,8 +23,21 @@ struct SessionToolbar: ToolbarContent {
         ToolbarSpacer(.fixed)
             .hidden(!model.isActive)
         ToolbarItemGroup {
-            Button("Connection Info", systemImage: "info.circle") { model.showsConnectionInfo.toggle() }
-                .disabled(!model.hasPicture)
+            Button {
+                model.showsConnectionInfo.toggle()
+            } label: {
+                Label {
+                    Text("Connection Info")
+                } icon: {
+                    // A `ready` or `manual` macro failed since Connection Info last showed.
+                    Image(systemName: "info.circle")
+                        .overlay(alignment: .topTrailing) {
+                            if model.macros.hasUnseenFailure { UnseenDot(color: .red) }
+                        }
+                }
+            }
+            .accessibilityValue(model.macros.hasUnseenFailure ? "A macro failed" : "")
+            .disabled(!model.hasPicture)
             Button("Disconnect", systemImage: "power", action: model.backToMachines)
                 .disabled(!model.canDisconnect)
         }

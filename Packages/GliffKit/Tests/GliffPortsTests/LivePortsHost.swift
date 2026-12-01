@@ -167,9 +167,9 @@
             log.opened(base)
         }
 
-        func channel(command: String) async throws(TransportError) -> any ByteConnection {
+        func channel(command: String, logsStderr: Bool) async throws(TransportError) -> any ByteConnection {
             log.ran(command)
-            return try await base.channel(command: command)
+            return try await base.channel(command: command, logsStderr: logsStderr)
         }
 
         func channel(subsystem name: String) async throws(TransportError) -> any ByteConnection {

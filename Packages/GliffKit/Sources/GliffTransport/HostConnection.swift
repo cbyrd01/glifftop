@@ -3,8 +3,10 @@
 /// options or sockets.
 public protocol HostConnection: Sendable {
     /// Runs one shell command line on the host (the caller quotes it), as a byte stream: its
-    /// stdin and stdout, ending with the command's exit.
-    func channel(command: String) async throws(TransportError) -> any ByteConnection
+    /// stdin and stdout, ending with the command's exit. `logsStderr: false` keeps what the
+    /// command printed on stderr out of the log and out of the failure's text
+    /// (`SSHErrorClassifier.classifyQuietChannel`), as for a macro, whose output is the person's.
+    func channel(command: String, logsStderr: Bool) async throws(TransportError) -> any ByteConnection
     /// Asks the host for the subsystem `name` (`sftp`), as a byte stream both ways.
     func channel(subsystem name: String) async throws(TransportError) -> any ByteConnection
     /// Returns once the connection has ended: nil when it was closed, else why it was lost. A
@@ -22,4 +24,11 @@ public protocol HostConnection: Sendable {
     func cancel(_ forward: PortForward, on loopback: Loopback) async throws(ForwardError)
     /// The forwards the person's configuration for this host names, and the lines not applied.
     var configuredForwards: ConfiguredForwards { get async }
+}
+
+extension HostConnection {
+    /// A channel whose stderr tail may be logged (privately) when it fails.
+    public func channel(command: String) async throws(TransportError) -> any ByteConnection {
+        try await channel(command: command, logsStderr: true)
+    }
 }

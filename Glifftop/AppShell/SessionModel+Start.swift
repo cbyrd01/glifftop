@@ -1,13 +1,28 @@
 import GliffClipboard
+import GliffMachines
+import GliffMacros
 import GliffSession
 import GliffTransport
 import GliffVideo
 
-/// A new session's construction and its input's attach, for `start`.
+/// A new session's construction, its macros' start and its input's attach, for `start`.
 extension SessionModel {
-    /// The session to `destination` showing `screen`, publishing into this start's slots.
+    /// A connect to `destination` showing `screen`, told to the window's macros: the gate its
+    /// transport waits at, nil with no macros. `fresh`: the person's own attempt, whose
+    /// `before` macros may ask for a sign-in.
+    func macroStart(
+        destination: SSHTarget, screen: ScreenChoice, kind: MacroConnectKind, fresh: Bool
+    ) -> BeforeGate? {
+        macros.connecting(
+            kind, machine: machines.list.machine(for: destination.value), destination: destination,
+            screen: screen, access: MacroAccess(fresh: fresh, asker: signIn.queue))
+    }
+
+    /// The session to `destination` showing `screen`, publishing into this start's slots, after
+    /// its `before` macros. `fresh`: the person's own attempt, which asks for a sign-in again.
     func makeSession(
-        to destination: SSHTarget, screen: ScreenChoice, reconnecting: Bool, decoder: VideoToolboxDecoder
+        to destination: SSHTarget, screen: ScreenChoice, fresh: Bool, before: BeforeGate?,
+        decoder: VideoToolboxDecoder
     ) -> Session {
         let pixels = DisplayMetrics.largestDisplayPixels()
         // Hello carries no keymap: one the server's xkeyboard-config can't compile would fail
@@ -15,8 +30,8 @@ extension SessionModel {
         // goes as a Keymap straight after, queued before the session runs.
         return Session(
             transport: AppConnections.session(
-                on: destination, serverArguments: screen.serverArguments, fresh: asksAgain(reconnecting),
-                asker: signIn.queue),
+                on: destination, serverArguments: screen.serverArguments, fresh: fresh, asker: signIn.queue,
+                before: before),
             configuration: SessionConfiguration(maxWidth: pixels.width, maxHeight: pixels.height),
             decoder: decoder, cursor: cursor, pointer: remotePointer,
             clipboard: ClipboardSetup(source: PasteboardSource()), observer: protocolObserver,

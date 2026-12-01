@@ -253,12 +253,48 @@ import Testing
         #expect(SSHErrorClassifier.displayable(flood).unicodeScalars.count <= 201)
     }
 
+    /// A quiet channel's stderr (a start macro's login files) is the person's: only ssh's own
+    /// channel words are read from it, and the failure never carries its text.
+    @Test func aQuietChannelKeepsNoText() {
+        func quiet(_ status: Int32, _ stderr: String) -> ConnectFailure {
+            SSHErrorClassifier.classifyQuietChannel(exitStatus: status, stderr: stderr)
+        }
+        #expect(quiet(255, "channel 0: open failed: administratively prohibited") == .channelRefused)
+        #expect(quiet(255, "Control socket connect(/x): No such file") == .sharedConnectionLost)
+        #expect(quiet(1, "token=abc") == .other("ssh exited with status 1"))
+        #expect(quiet(255, "Permission denied (publickey).") == .other("ssh exited with status 255"))
+        #expect(quiet(127, "sh: gliff-server: not found") == .other("ssh exited with status 127"))
+        #expect(quiet(-15, "token=abc") == .other("ssh was stopped by signal 15"))
+        #expect(
+            quiet(255, "@ WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! @\nSHA256:abc").message.contains(
+                "SHA256") == false)
+    }
+
+    /// A channel that logs its stderr reads all of it; a quiet one reads only ssh's channel words.
+    @Test func theChannelClassifierFollowsLogsStderr() {
+        let stderr = "ssh: connect to host omarchy port 22: Connection refused"
+        #expect(SSHErrorClassifier.channelClassifier(logsStderr: true)(255, stderr) == .connectionRefused)
+        #expect(
+            SSHErrorClassifier.channelClassifier(logsStderr: false)(255, stderr)
+                == .other("ssh exited with status 255"))
+    }
+
+    /// A process's output ends cleanly at status 0 or after a close that came before the exit;
+    /// otherwise as `exited`, with the classified failure.
+    @Test func aProcessEndsCleanlyAtZeroOrAfterAClose() {
+        #expect(TransportError.end(status: 0, closedFirst: false) { .unreachable } == nil)
+        #expect(TransportError.end(status: 3, closedFirst: true) { .unreachable } == nil)
+        #expect(
+            TransportError.end(status: 3, closedFirst: false) { .unreachable }
+                == .exited(status: 3, failure: .unreachable))
+    }
+
     @Test func everyFailureHasAMessage() {
         let all: [ConnectFailure] = [
             .unknownHostKey, .changedHostKey(), .permissionDenied, .agentRefused, .hostNotFound,
             .localNameNotFound, .connectionRefused, .unreachable, .noRoute, .serverNotInstalled,
-            .hostKeyDenied, .signInCancelled,
-            .tooManyQuestions, .hostKeyUnchecked, .unknownQuestion,
+            .hostKeyDenied, .signInCancelled, .tooManyQuestions, .hostKeyUnchecked, .unknownQuestion,
+            .macroFailed, .noRoomOnConnection,
             .changedHostKey(fingerprint: "SHA256:abc", knownHostsName: "omarchy"),
         ]
         for failure in all { #expect(!failure.message.isEmpty) }

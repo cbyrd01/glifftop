@@ -77,5 +77,8 @@ extension SessionModel {
         set { if !newValue { monitorsAlert = nil } }
     }
 
-    private var showsQuestion: Bool { machineEdit != nil || signIn.current != nil || askingClipboard != nil }
+    private var showsQuestion: Bool {
+        machineEdit != nil || signIn.current != nil || askingClipboard != nil
+            || !macros.pendingApprovals.isEmpty
+    }
 }

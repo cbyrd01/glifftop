@@ -75,7 +75,10 @@ Owns the byte stream to a gliff-server: the `Transport` seam, and ssh.
   shares its sign-in); a connection takes at most 10 leases (sshd's `MaxSessions`), and one that
   refuses a channel takes no more than its sessions (a spare's channel among them, which
   yields), its lease moving on; a lost connection is forgotten at once, so the next lease opens
-  anew; `closeAll()` ends them all and cancels anyone waiting.
+  anew; `closeAll()` ends them all and cancels anyone waiting. A lease with `opening: false`
+  takes a place only on a connection already open with room, never opening one, waiting for an
+  open or taking a spare's place; otherwise it fails as `noRoomOnConnection`. A refused channel
+  moves such a lease only to a connection already open with room.
 - **Following a host's connections:** `events(for:)` streams a host's `ConnectionEvent`s
   (opened, ended with why once closed, a place freed). `attach(to:)` gives a `PassiveLease` on
   the busiest live connection, nil when none: it never opens, moves or asks, and doesn't keep
@@ -98,11 +101,19 @@ Owns the byte stream to a gliff-server: the `Transport` seam, and ssh.
   the lease to a further connection once and is replayed there, unseen by the reader. A channel
   with no first byte in 15 s, while no other channel on the connection was heard from, means a
   dead link: the connection is invalidated and the stream ends as `sharedConnectionLost`.
+  In its one-shot mode (a start macro's run) what was written is never run twice: only a
+  channel refused before its first byte moves, once, to a connection already open with room,
+  and gets the kept bytes there; any other end, the first channel's included, is passed on.
   `ByteConnection.abandon()` (a session found its link dead) closes the channel and invalidates
   the connection too, unless another channel on it was heard from after this one's last byte.
   `SSHErrorClassifier.classifyChannel` reads a channel's stderr: refused by the master, or the
   master gone (ssh then tries a direct connection, which `ProxyCommand=/usr/bin/false` stops);
-  both may reconnect.
+  both may reconnect. A channel opened with `logsStderr: false` (a start macro's, whose
+  output is the person's) never logs its stderr tail, and its failure never carries that text
+  (`SSHErrorClassifier.classifyQuietChannel`: ssh's own channel words, else the exit in fixed
+  words); `SSHErrorClassifier.channelClassifier(logsStderr:)` picks between the two.
+  `ConnectFailure.macroFailed` is a start macro's failure that stops the session; it and
+  `noRoomOnConnection` are never retried.
 - **The ControlMaster:** `SSHMasterCommand` builds the system ssh's arguments for one shared
   connection: the master (`SSHCommand`'s options first, then
   `-o ControlMaster=yes -o ControlPersist=no -o ForkAfterAuthentication=no -S socket -N`),
@@ -158,10 +169,15 @@ Owns the byte stream to a gliff-server: the `Transport` seam, and ssh.
   gliff-server's own virtual screens (`gliff-<pid>`, gone when their session ends) left out
   (`isMonitorName`). `ScreenListCommand` is
   the one-shot ssh for Get Screens: `SSHCommand`'s options, then a fixed one-line `sh -c`
-  script that tries each Hyprland instance as gliff-server does (the session's own, then the
-  newest whose socket answers) and prints `hyprctl -j monitors`. `ScreenLister` (macOS) runs
-  it, as a channel on a `HostConnections` connection (`ScreenListCommand.remoteCommand`, the
-  app's way) or as one ssh: output up to 1 MiB, a 60 s limit (room for a 1Password approval),
+  script that finds the Hyprland instance with `HyprlandLookup` and prints
+  `hyprctl -j monitors`. `HyprlandLookup.function` is a one-line shell function,
+  `glifftop_find_hyprland`, that tries each instance as gliff-server does (the session's own,
+  then the newest whose socket answers) and exports `HYPRLAND_INSTANCE_SIGNATURE` for it, or
+  unsets it when hyprctl runs and none answers; it never exits, prints the list it read only
+  when called with `print` (as Get Screens does, so hyprctl runs once), and leaves no variable
+  of its own, so a start macro can run after it. `ScreenLister` (macOS) runs it, as a channel
+  on a `HostConnections` connection (`ScreenListCommand.remoteCommand`, the app's way) or as
+  one ssh: output up to 1 MiB, a 60 s limit (room for a 1Password approval),
   failures in `SSHErrorClassifier`'s words; too much, too late or cancelled, it ends the
   process at once (`ProcessConnection.terminate`) or closes the channel, and it answers only
   once that is done. It and the `ssh -G` probe read output through `ProcessOutput`.
@@ -175,4 +191,5 @@ Owns the byte stream to a gliff-server: the `Transport` seam, and ssh.
   After the process exits, a pipe a grandchild still holds is closed at a check each second
   unless bytes or its end wait in it with nothing read since the last check (`ExitGrace`, at
   most 10 checks): a reader running late loses none of the process's output, and a grandchild
-  still writing doesn't hold the end back.
+  still writing doesn't hold the end back. `TransportError.end` says how its output ends:
+  cleanly at status 0 or after a close that came before the exit, else as `exited`.
