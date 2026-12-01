@@ -160,6 +160,7 @@ final class PortsOpener: Sendable {
         var configured = ConfiguredForwards.none
         var opens = 0
         var failures: [TransportError] = []
+        var answers: [(PortsCall, ForwardError)] = []
         var held = false
         var waiting: [CheckedContinuation<Void, Never>] = []
     }
@@ -176,6 +177,11 @@ final class PortsOpener: Sendable {
 
     /// The next open fails with `error`.
     func failNext(_ error: TransportError) { state.withLock { $0.failures.append(error) } }
+
+    /// Each connection opened from now on answers its first `call` with `error`.
+    func answerEach(_ call: PortsCall, with error: ForwardError) {
+        state.withLock { $0.answers.append((call, error)) }
+    }
 
     /// Opens from now on wait until `release()`.
     func hold() { state.withLock { $0.held = true } }
@@ -205,6 +211,7 @@ final class PortsOpener: Sendable {
         return try state.withLock { state throws(TransportError) in
             if !state.failures.isEmpty { throw state.failures.removeFirst() }
             let connection = PortsFakeConnection(configured: state.configured)
+            for (call, error) in state.answers { connection.answer(call, with: error) }
             state.made.append(connection)
             return connection
         }

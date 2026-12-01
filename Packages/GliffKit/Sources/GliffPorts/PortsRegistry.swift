@@ -20,6 +20,12 @@ public actor PortsRegistry {
     ) {
         (self.route, self.clock) = (route, clock)
         chooser = LocalPortChooser(check: check, pick: pick)
+        route.observe { [weak self] in Task { await self?.routeChanged() } }
+    }
+
+    /// The route's setting changed: every host's forwards move to the connection it picks.
+    private func routeChanged() {
+        for ports in hosts.values { Task { await ports.routeChanged() } }
     }
 
     /// Forwards on `connections` alone.

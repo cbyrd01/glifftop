@@ -72,6 +72,39 @@ import Testing
         await tab.end()
     }
 
+    /// A separate connection lost before it carried a forward is a failed open: no new one is
+    /// opened after it, and the forwards go on the shared connection.
+    @Test func aSeparateLostBeforeItsFirstForwardFallsBack() async throws {
+        bench.separateOpener.answerEach(.forward(5173, .ipv4), with: .connectionLost)
+        let tab = try await bench.tab()
+        let hold = try await bench.hold(saved: [Bench.forward(5173)])
+        #expect(await bench.becomes(5173, .active(local: 5173, loopbacks: .both)))
+        #expect(bench.sharedCalls() == Bench.both(5173))
+        #expect(bench.separateOpener.opens == 1)
+        #expect(try !bench.mayOpenSeparate())
+        await hold.end()
+        await tab.end()
+    }
+
+    /// A config forward live on the separate connection goes when the config drops its line.
+    @Test func aReattachDropsAConfigForwardTheConfigDropped() async throws {
+        bench.sharedOpener.configure(Bench.configured(8080))
+        let tab = try await bench.tab()
+        let hold = try await bench.hold()
+        #expect(await bench.becomes(8080, .active(local: 8080, loopbacks: .both)))
+        bench.sharedOpener.configure(Bench.configured(9090))
+        bench.sharedOpener.made[0].lose()
+        let ports = try await bench.ports()
+        #expect(await eventually { await ports.lease == nil })
+        let again = try await bench.shared.lease(for: bench.omarchy(), fresh: true)
+        #expect(await bench.becomes(9090, .active(local: 9090, loopbacks: .both)))
+        #expect(try await bench.state(of: 8080) == nil)
+        #expect(bench.separateCalls() == Bench.both(8080) + Bench.cancels(8080) + Bench.both(9090))
+        await hold.end()
+        await again.end()
+        await tab.end()
+    }
+
     /// The caller whose forward began the take going away doesn't cancel it: the forwards are
     /// applied once it opens.
     @Test func aCallerGoneDoesntStallTheOpen() async throws {

@@ -38,7 +38,7 @@ extension HostPorts {
                 await taken.end()
                 return nil
             }
-            separate = taken
+            (separate, separateCarried) = (taken, false)
             HostPortsLog.separateTaken()
         } catch .cancelled {
             return nil
@@ -80,6 +80,26 @@ extension HostPorts {
         return true
     }
 
+    /// At an attachment, of `config`'s forwards: the forwards live on the separate connection
+    /// that stay as they are (a config one only while the config keeps its line, else it is
+    /// cancelled), and the config lines none of them forwards.
+    func keepSeparate(_ config: [Entry]) async -> (kept: Set<ForwardID>, added: [Entry]) {
+        for entry in entries where entry.isLiveOnSeparate && entry.kind == .config {
+            let line = config.contains {
+                $0.forwards(entry.destination, entry.remotePort, localPort: entry.wanted)
+            }
+            if !line, await cancelInPlace(entry) == true { entries.removeAll { $0.id == entry.id } }
+        }
+        let live = entries.filter(\.isLiveOnSeparate)
+        let added = config.filter { line in
+            !live.contains {
+                line.forwards(
+                    $0.destination, $0.remotePort, localPort: $0.kind == .config ? $0.wanted : $0.typed)
+            }
+        }
+        return (Set(live.map(\.id)), added)
+    }
+
     /// Follows the separate connections' events from the first take on.
     private func followSeparate(on connections: HostConnections) async {
         guard separateEvents == nil else { return }
@@ -103,12 +123,23 @@ extension HostPorts {
     private func dropSeparate() async {
         guard let held = separate else { return }
         separate = nil
+        // Lost before it carried a forward while the shared one lives: a failed open, as of a
+        // host that drops each new master.
+        if !separateCarried, lease != nil {
+            route.separateFailed(for: target)
+            HostPortsLog.lostUnused()
+        }
         makeWaiting(on: .separate)
         await held.end()
     }
 }
 
 extension HostPortsLog {
+    static func lostUnused() {
+        GliffPorts.log.info(
+            "forwards: the separate connection ended before its first forward, on the shared one")
+    }
+
     static func separateTaken() { GliffPorts.log.info("forwards: on the separate connection") }
 
     static func fellBack(_ failure: TransportError) {

@@ -13,7 +13,8 @@ public import GliffTransport
 ///   session. A lost connection makes them `.waiting` until it attaches again, at once when
 ///   another connection lives, else at the next `.opened`.
 /// - Re-applied, a forward takes its old Mac port when free, else the chooser's, with a
-///   `.moved` notice.
+///   `.moved` notice. The setting changing moves each forward on its Mac port
+///   (`HostPorts+Move`).
 /// - Attached, it runs the watcher on a spare place (`HostPorts+Watcher`) and offers the new
 ///   ports it reports (`HostPorts+Offers`).
 /// - 10 s after the last hold ends it cancels every forward, ends its lease and is dropped.
@@ -41,6 +42,9 @@ public actor HostPorts {
         var state: ForwardState = .waiting
         /// The connection it is active on.
         var connection: ConnectionKind = .shared
+        /// Moving to the other connection on the loopbacks it had: its Mac port is asked for
+        /// again with no check, as a connection through the old forward may still hold it.
+        var moving: Loopbacks?
     }
 
     /// A port on the host, as a forward reaches it.
@@ -70,6 +74,10 @@ public actor HostPorts {
     var notApplied: [String] = []
     /// The grace has run out: the pass under way is the last.
     var expiring = false
+    /// The setting changed: active forwards move at the next pass that runs attached.
+    var rerouting = false
+    /// A forward was applied on the held separate lease: its loss is no failed open.
+    var separateCarried = false
     private var holds: [Int: [PortForward]] = [:]
     /// Saved forwards the person stopped: not added again until the next attachment, or until
     /// no hold saves them (`pruneStopped`).
@@ -136,6 +144,7 @@ public actor HostPorts {
                 await expire()
             } else {
                 if lease == nil { await attach() }
+                if rerouting { await reroute() }
                 await drain()
             }
         }
@@ -252,9 +261,7 @@ public actor HostPorts {
         var cancelled = 0
         var refused = 0
         for entry in entries {
-            guard case .active(let local, let loopbacks) = entry.state,
-                let forward = entry.forward(local: local), let on = heldLease(on: entry.connection)
-            else { continue }
+            guard let (forward, loopbacks, on) = place(of: entry) else { continue }
             if await Self.cancel(forward, loopbacks, on: on) { cancelled += 1 } else { refused += 1 }
         }
         await lease?.end()
@@ -297,8 +304,7 @@ public actor HostPorts {
     /// The forwards active on connection `kind`, gone with it, wait for the next.
     func makeWaiting(on kind: ConnectionKind) {
         var waiting = 0
-        for index in entries.indices where entries[index].connection == kind {
-            guard case .active = entries[index].state else { continue }
+        for index in entries.indices where entries[index].connection == kind && entries[index].isActive {
             entries[index].state = .waiting
             waiting += 1
         }
@@ -320,16 +326,14 @@ public actor HostPorts {
             entry.bindNotLoopback = !Self.isLoopbackBind(line.bind)
             return entry
         }
-        // A port the config forwards is kept once, as the config's; a forward still live on the
-        // separate connection stays as it is, and a config line it already forwards adds nothing.
-        let live = entries.filter(\.isLiveOnSeparate)
-        let added = config.filter { line in
-            !live.contains { line.forwards($0.destination, $0.remotePort, localPort: $0.typed) }
-        }
+        // A port the config forwards is kept once, as the config's, but for those live on the
+        // separate connection (`keepSeparate`).
+        let (kept, added) = await keepSeparate(config)
+        guard lease === attached else { return }
         entries =
             added
             + entries.filter { entry in
-                entry.isLiveOnSeparate
+                kept.contains(entry.id)
                     || entry.kind != .config
                         && !added.contains {
                             $0.forwards(entry.destination, entry.remotePort, localPort: entry.typed)

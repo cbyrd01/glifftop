@@ -41,28 +41,41 @@ extension HostPorts {
         else { return }
         let entry = entries[index]
         absent.removeValue(forKey: id)?.cancel()
-        guard case .active(let local, let loopbacks) = entry.state,
-            let lease = heldLease(on: entry.connection), let forward = entry.forward(local: local)
-        else {
-            forget(entry, asked: asked)
-            publish()
-            return
+        if await cancelInPlace(entry) != false { forget(entry, asked: asked) }
+        publish()
+    }
+
+    /// Cancels an active forward on its own connection, `meanwhile`'s state: true once gone
+    /// (or its connection with it); false when the master refused, and it is put back as it was;
+    /// nil when it isn't active.
+    func cancelInPlace(_ entry: Entry, meanwhile: ForwardState = .stopping) async -> Bool? {
+        guard let (forward, loopbacks, lease) = place(of: entry), let index = self.index(of: entry.id) else {
+            return nil
         }
-        entries[index].state = .stopping
+        entries[index].state = meanwhile
         publish()
         // The grace's end waits for these cancels before it ends the lease.
         let cancelling = Task { await Self.cancel(forward, loopbacks, on: lease) }
-        stops[id] = cancelling
+        stops[entry.id] = cancelling
         let gone = await cancelling.value
-        stops[id] = nil
-        if !gone, isCurrent(lease, entry.connection), let index = entries.firstIndex(where: { $0.id == id }) {
-            HostPortsLog.refused(cancels: 1)
-            entries[index].state = entry.state
-        } else {
-            forget(entry, asked: asked)
+        stops[entry.id] = nil
+        guard !gone, isCurrent(lease, entry.connection), let index = self.index(of: entry.id) else {
+            return true
         }
-        publish()
+        HostPortsLog.refused(cancels: 1)
+        entries[index].state = entry.state
+        return false
     }
+
+    /// An active forward's Mac forward, its loopbacks and the lease it is on.
+    func place(of entry: Entry) -> (forward: PortForward, loopbacks: Loopbacks, lease: any ForwardingLease)? {
+        guard case .active(let local, let loopbacks) = entry.state, let forward = entry.forward(local: local),
+            let lease = heldLease(on: entry.connection)
+        else { return nil }
+        return (forward, loopbacks, lease)
+    }
+
+    func index(of id: ForwardID) -> Int? { entries.firstIndex { $0.id == id } }
 
     /// Drops a stopped forward; one a hold saves stays stopped while this attachment lasts,
     /// if the person `asked`.
@@ -128,9 +141,10 @@ extension HostPorts {
     /// Applies one forward on `lease`, of connection `kind`: true when it became active, false
     /// when it failed or was stopped meanwhile, nil when the connection is gone (it stays
     /// `.waiting`).
-    private func apply(_ entry: Entry, _ kind: ConnectionKind, on lease: any ForwardingLease) async -> Bool? {
+    func apply(_ entry: Entry, _ kind: ConnectionKind, on lease: any ForwardingLease) async -> Bool? {
         let made = await make(entry, on: lease)
         let index = entries.firstIndex { $0.id == entry.id }
+        // A move asks for its port unchecked once.
         guard isCurrent(lease, kind), let index else {
             // Stopped, or its connection ended, while it was applied: what was made goes, and
             // a forward still kept is applied on the next connection.
@@ -161,7 +175,9 @@ extension HostPorts {
             entries[index].local = choice.port
             entries[index].state = .active(local: choice.port, loopbacks: choice.loopbacks)
             entries[index].connection = kind
+            if kind == .separate { separateCarried = true }
         case .failure(.connectionLost):
+            // A move lost on the way keeps skipping the check.
             entries[index].state = .waiting
         case .failure(.localPortInUse):
             (entries[index].state, entries[index].notice) = (.failed(.localPortInUse), nil)
@@ -170,18 +186,28 @@ extension HostPorts {
             (entries[index].state, entries[index].notice) = (.failed(.failed), nil)
             entries[index].movedFrom = nil
         }
+        if case .failure(.connectionLost) = made {
+            publish()
+            return nil
+        }
+        entries[index].moving = nil
         publish()
-        if case .failure(.connectionLost) = made { return nil }
         return made.isSuccess
     }
 
     /// Chooses a Mac port and forwards it on 127.0.0.1, then ::1. A port ssh finds taken since
-    /// the check (not a config or typed one) gives one more choice, from the next port.
+    /// the check (not a config or typed one) gives one more choice, from the next port. A move
+    /// first asks for its own port on its loopbacks, with no check.
     private func make(_ entry: Entry, on lease: any ForwardingLease) async -> Result<Choice, ForwardError> {
         var skipping = entry.kind == .automatic ? AutomaticPortPolicy.databasePorts : []
         var from = entry.local ?? entry.wanted
         for attempt in 1...2 {
-            guard let choice = await Self.choose(entry, from: from, skipping: skipping, chooser) else {
+            let choice: Choice
+            if attempt == 1, let local = entry.local, let moving = entry.moving {
+                choice = Choice(port: local, loopbacks: moving)
+            } else if let chosen = await Self.choose(entry, from: from, skipping: skipping, chooser) {
+                choice = chosen
+            } else {
                 return .failure(.localPortInUse)
             }
             guard let forward = entry.forward(local: choice.port) else { return .failure(.failed) }
@@ -272,9 +298,10 @@ extension HostPorts.Entry {
     }
 
     /// Whether it is active on the separate connection, which outlasts the shared one.
-    var isLiveOnSeparate: Bool {
-        guard case .active = state else { return false }
-        return connection == .separate
+    var isLiveOnSeparate: Bool { isActive && connection == .separate }
+
+    var isActive: Bool {
+        if case .active = state { true } else { false }
     }
 
     /// The Mac port the person typed, if any.

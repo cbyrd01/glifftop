@@ -32,6 +32,11 @@ The module for a host's port forwards and the ports it offers. It holds the modu
   shared connection keeps the separate one's forwards; a lost separate connection makes its
   forwards wait and applies them again at once, on a new separate connection or the shared one.
   Stops and the end cancel each forward on its own connection.
+- **The setting's move** (`HostPorts+Move`): the registry follows the route's setting, and each
+  host's ports move their active forwards to the connection it picks, one at a time: cancelled
+  on the old connection, then forwarded on the new at the same Mac port and loopbacks with no
+  loopback check. A refused cancel leaves a forward where it is; a port ssh refuses is applied
+  as after a reconnect. A change while detached moves them at the next attachment.
 - **The watcher and offers** (`HostPorts+Watcher`, `HostPorts+Offers`, `PortNotice`): the
   watcher runs on a spare place that yields to a tab, restarts with a back-off and stops after
   five failures in a row; a port that appears after the first frame is offered with a notice,
