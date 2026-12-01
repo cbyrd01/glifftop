@@ -101,6 +101,18 @@ import Testing
         #expect(!gate.reenables(at: .milliseconds(170)))
     }
 
+    /// The tap is enabled under the gate's lock, so a disarm can't fall between the check and
+    /// the enable.
+    @Test func reenablingEnablesOnlyWhenLive() {
+        let gate = ChordTapGate()
+        var enabled = 0
+        gate.reenables(at: .zero) { enabled += 1 }
+        gate.publish(armed, at: .zero)
+        gate.reenables(at: .milliseconds(100)) { enabled += 1 }
+        gate.reenables(at: .milliseconds(150)) { enabled += 1 }
+        #expect(enabled == 1)
+    }
+
     /// While macOS had the tap disabled, keys went by unseen: a held chord key's up among them.
     @Test func reenablingForgetsTheChordState() {
         let gate = ChordTapGate()

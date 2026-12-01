@@ -132,12 +132,14 @@ the remote holds, and when input is captured. Values in, values out: no I/O beyo
   until no chord key is held and ⇧ ⌃ ⌥ ⌘ are up) every modifier change is re-posted too, so
   they arrive in the order typed; other keys pass. A key-up or repeat whose down passed passes.
   A chord that passes lets go of the held keys and closes the queue, and chords stay the Mac's
-  until ⌘ is up. `reset` forgets the held keys and closes the queue; a ⌘ hold the Mac has
-  outlasts it.
+  until ⌘ is up or pressed afresh. `reset` forgets the held keys and closes the queue; a ⌘ hold
+  the Mac has outlasts it.
 - **`ChordTapArming`, `ChordTapSnapshot`, `TapRegion`, `ChordTapLease`, `ChordTapGate`:** when
   the tap acts. Armed only with the setting on, Accessibility granted (and the tap made), the
   app active, the key window captured, not away (asleep, locked) and no secure input;
-  `status` is what Settings says (off, needs Accessibility, paused by secure input, active).
+  `status` is what Settings says (off, needs Accessibility, paused by secure input, active);
+  `renews`: armed, or held off by secure input alone, which ends without a notification, so the
+  main thread keeps asking.
   The main thread publishes a snapshot: armed or not, the mode, and Integrated's region (the
   picture less attached windows and menu-bar strips, global display coordinates); Capture
   takes anywhere. The gate holds it, a 150 ms lease the main thread renews, and the
@@ -145,7 +147,7 @@ the remote holds, and when input is captured. Values in, values out: no I/O beyo
   tap's own re-post) passes unseen; under a disarmed gate or a stale lease every event passes,
   and the state still sees it as not taken. Disarming ends the lease and resets the state.
   After macOS disabled the tap for a slow callback, it is enabled again only while armed with
-  a fresh lease, resetting the state.
+  a fresh lease, under the gate's lock, resetting the state.
   Times are `Duration`s since an origin the caller picks.
 - **`QuitHold`:** the ⌘Q guard's timing, from values and with no clock: a first press shows the
   message, ⌘ and the key held 1 s (confirmed by the keys' real state at the tick) quits,

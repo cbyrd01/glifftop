@@ -14,4 +14,8 @@ enum ScreenCoordinates {
     @MainActor static func global(fromAppKit point: NSPoint) -> CGPoint {
         CGPoint(x: point.x, y: mainMaxY - point.y)
     }
+
+    @MainActor static func global(fromAppKit rect: NSRect) -> CGRect {
+        CGRect(x: rect.minX, y: mainMaxY - rect.maxY, width: rect.width, height: rect.height)
+    }
 }

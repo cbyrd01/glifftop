@@ -13,8 +13,8 @@ public enum TapDecision: Sendable, Equatable {
 /// typed. Other keys always pass, and may overtake a re-post still in flight.
 ///
 /// A chord that passes (the Mac's, over the chrome) lets go of the held keys, so their ups pass
-/// in order with ⌘'s, and closes the queue; chords stay the Mac's until ⌘ is up: its switcher,
-/// open while ⌘ is held, must see ⌘'s release.
+/// in order with ⌘'s, and closes the queue; chords stay the Mac's until ⌘ is up (or pressed
+/// afresh, its release unseen): its switcher, open while ⌘ is held, must see ⌘'s release.
 public struct ChordTapState: Sendable {
     private static let modifiers: MacModifierFlags = [.shift, .control, .option, .command]
 
@@ -32,6 +32,7 @@ public struct ChordTapState: Sendable {
     /// `taking`: a fresh chord key-down may be taken where it happened (Capture, or over the
     /// picture).
     public mutating func take(_ event: MacKeyEvent, taking: Bool) -> TapDecision {
+        if MacKeyTranslator.freshlyPressedModifier(event) == .command { commandIsTheMacs = false }
         let decision: TapDecision
         if SystemChord.takes(event, from: table) {
             if taking, !commandIsTheMacs {
@@ -58,7 +59,7 @@ public struct ChordTapState: Sendable {
     }
 
     /// Nothing held, the queue closed. A ⌘ hold the Mac has stays the Mac's until an event
-    /// without ⌘.
+    /// without ⌘, or a fresh press of either ⌘ (its release went by unseen).
     public mutating func reset() {
         held = MacChordKeys()
         isQueueOpen = false

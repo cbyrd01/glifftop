@@ -406,6 +406,22 @@ AppKit adapters for what SwiftUI can't do:
   under it, the video view's frame on screen and the menu bar's strip, and lets GliffInput's
   `PointerPlace.classify` decide: the chrome is the session window's title bar, toolbar, tab bar
   and status bar, its popovers (child windows), and the menu bar;
+- the system shortcuts' event tap, under Settings' "Send ⌘Tab and ⌘Space to the host" and the
+  Accessibility permission. `SystemShortcutsTap` is an active session tap on key events, made
+  disabled, on a thread and run loop of its own; for each event it asks GliffInput's
+  `ChordTapGate` (O(1)), and a taken event is swallowed and a copy, marked as its own
+  (`eventSourceUserData`), posted to Glifftop alone, where the key window's monitor handles it as
+  any other. When macOS disables it for a slow callback it is enabled again only under a fresh
+  lease. `SystemShortcuts` is the main thread's side: it reads the facts (the setting,
+  `AXIsProcessTrusted`, the app active, the key window captured, `AwayNotifications` (sleep,
+  the screen lock and another user, as capture follows them; each cause lasts until its own
+  return), `IsSecureEventInputEnabled`),
+  makes or drops the tap, sets the status Settings shows, publishes the snapshot (Integrated's
+  region: the video view's frame less attached windows and, while the menu bar shows,
+  `ChromeProbe.menuBarStrips()`, in global coordinates) and renews the lease every 50 ms while armed, so a hung main thread lets
+  every key pass within 150 ms. It logs the status, armed and disarmed with counts, never a
+  key. The tap reads an event's raw key code (`MacKeyEvent(_:type:)`): its chords are not among
+  an ISO keyboard's swapped keys;
 - Capture mode's confined pointer (`CaptureController+Confinement.swift`): once GliffInput says
   it is confined (captured, and the pointer has entered the picture), `PointerConfinement` warps
   the hidden Mac cursor to the video view's centre, cuts it off from the mouse
@@ -487,8 +503,9 @@ AppKit adapters for what SwiftUI can't do:
   (`AppDelegate` cancels a running paste first), nor for a second paste while one runs.
   `PasteProgressPanel` floats over the app being pasted into after a second: what is coming, the
   bytes so far and Cancel, or why it failed.
-- **Imports:** AppKit, Carbon (HIToolbox's input sources and keyboard type), Metal, QuartzCore,
-  CoreGraphics, ImageIO and UniformTypeIdentifiers (TIFF to PNG), Foundation, `os`,
-  Synchronization (`PasteProvider`'s outcome), Observation, the GliffKit modules, and SwiftUI
-  only for `NSViewRepresentable` wrappers. Must not use AppShell's views; AppShell calls in,
+- **Imports:** AppKit, Carbon (HIToolbox's input sources and keyboard type, secure input),
+  ApplicationServices (Accessibility's trust), Metal, QuartzCore, CoreGraphics, ImageIO and
+  UniformTypeIdentifiers (TIFF to PNG), Foundation, `os`, Synchronization (`PasteProvider`'s
+  outcome, the tap's counts), Observation, the GliffKit modules, and SwiftUI only for
+  `NSViewRepresentable` wrappers. Must not use AppShell's views; AppShell calls in,
   never the reverse.

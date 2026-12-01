@@ -9,7 +9,7 @@ import Observation
 /// takes the pointer events the video view hands it, and sends what it says through the
 /// session.
 @Observable final class CaptureController {
-    private(set) var isCaptured = false
+    private(set) var isCaptured = false { didSet { SystemShortcuts.shared.refresh() } }
     /// Input ▸ Release Input has something to release (`InputController.isReleasable`).
     private(set) var isReleasable = false
     /// The mode's input hint (`InputHintView`), for 3 s at a time.
@@ -79,7 +79,11 @@ import Observation
     }
     /// Integrated or Capture: applied on change, and to each session attached.
     var mode: CaptureMode = .integrated {
-        didSet { if mode != oldValue { apply(.mode(mode)) } }
+        didSet {
+            guard mode != oldValue else { return }
+            apply(.mode(mode))
+            SystemShortcuts.shared.refresh()
+        }
     }
     /// Where an activation puts the remote pointer, given the Mac pointer's place: the session's
     /// (`attach`), nil without a stream, and then nothing is sent.

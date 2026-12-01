@@ -38,6 +38,14 @@ public enum ChordTapArming {
             && !facts.secureInput
     }
 
+    /// The main thread keeps renewing the lease, and so asking again: armed, or held off by
+    /// secure input alone, which ends without a notification.
+    public static func renews(_ facts: Facts) -> Bool {
+        var facts = facts
+        facts.secureInput = false
+        return armed(facts)
+    }
+
     /// The setting's status line: the facts beyond the setting, the permission and secure input
     /// change only whether it acts now, not what it says.
     public static func status(_ facts: Facts) -> SystemShortcutsStatus {

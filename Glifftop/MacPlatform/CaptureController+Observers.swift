@@ -19,20 +19,11 @@ extension CaptureController {
             if !$0.isFrontmostApp { $0.leave() }
         }
         observe(workspace, NSWorkspace.activeSpaceDidChangeNotification) { $0.suspendConfinement() }
-        for name in [
-            NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification,
-            NSWorkspace.sessionDidResignActiveNotification,
-        ] {
-            observe(workspace, name) { $0.apply(.away) }
-        }
         // Back from sleep, a lock or another user: the host's focus again, if still captured.
-        for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
-            observe(workspace, name) { $0.reactivate() }
+        for (center, name, _, away) in AwayNotifications.all {
+            observe(center, name) { away ? $0.apply(.away) : $0.reactivate() }
         }
-        let distributed = DistributedNotificationCenter.default()
-        observe(distributed, Notification.Name("com.apple.screenIsLocked")) { $0.apply(.away) }
-        observe(distributed, Notification.Name("com.apple.screenIsUnlocked")) { $0.reactivate() }
-        observe(distributed, InputSource.changed) { $0.keymapChanged() }
+        observe(DistributedNotificationCenter.default(), InputSource.changed) { $0.keymapChanged() }
         // Any menu of the app open holds capture off. The tracker counts from the first
         // window's controller on, before any session.
         _ = MenuTracker.shared

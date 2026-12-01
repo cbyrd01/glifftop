@@ -15,6 +15,13 @@ import Testing
         #expect(ChordTapArming.armed(facts(bits)) == (bits == 0b00_1111))
     }
 
+    /// Secure input ends without a notification: while it alone holds the tap off, the main
+    /// thread keeps asking.
+    @Test(arguments: 0..<64)
+    func renewsWhileArmedOrOnlySecureInputHoldsItOff(_ bits: Int) {
+        #expect(ChordTapArming.renews(facts(bits)) == (bits & 0b01_1111 == 0b00_1111))
+    }
+
     @Test func statusFollowsSettingPermissionAndSecureInput() {
         for bits in 0..<64 where bits & 1 == 0 {
             #expect(ChordTapArming.status(facts(bits)) == .off)

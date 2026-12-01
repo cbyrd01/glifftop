@@ -156,4 +156,28 @@ import Testing
         #expect(state.take(flags(0x37, []), taking: true) == .pass)
         #expect(state.take(down(48, cmd), taking: true) == .repost)
     }
+
+    /// ⌘'s release went by unseen (the tap disabled): a fresh press of either ⌘ ends the hold.
+    /// The other ⌘ pressed while the Mac's switcher is open: not a fresh press, still the Mac's.
+    @Test func theOtherCommandPressedKeepsTheMacsHold() {
+        var state = ChordTapState()
+        let both: MacModifierFlags = [.command, .leftCommand, .rightCommand]
+        #expect(state.take(down(48, cmd), taking: false) == .pass)
+        #expect(state.take(flags(0x36, both), taking: true) == .pass)
+        #expect(state.take(down(48, both), taking: true) == .pass)
+    }
+
+    /// Left ⌘, right ⌘, and a ⌘ press posted by software, which can carry the shared bit alone.
+    private static let commandPresses: [(UInt16, MacModifierFlags)] = [
+        (0x37, .leftCommand), (0x36, .rightCommand), (0x37, []),
+    ]
+
+    @Test(arguments: commandPresses)
+    func aFreshCommandPressEndsTheMacsHold(_ code: UInt16, _ side: MacModifierFlags) {
+        var state = ChordTapState()
+        #expect(state.take(down(48, cmd), taking: false) == .pass)
+        state.reset()
+        #expect(state.take(flags(code, side.union(.command)), taking: true) == .pass)
+        #expect(state.take(down(48, side.union(.command)), taking: true) == .repost)
+    }
 }

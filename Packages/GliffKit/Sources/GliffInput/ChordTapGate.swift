@@ -59,12 +59,15 @@ public final class ChordTapGate: Sendable {
         }
     }
 
-    /// After macOS disabled the tap for a slow callback: enable it again only while armed with a
-    /// fresh lease, and then reset the chord state, as keys went by unseen meanwhile.
-    public func reenables(at now: Duration) -> Bool {
+    /// After macOS disabled the tap for a slow callback: enable it again (`enable`, run under
+    /// the lock, so a disarm can't fall between) only while armed with a fresh lease, and then
+    /// reset the chord state, as keys went by unseen meanwhile.
+    @discardableResult
+    public func reenables(at now: Duration, enabling enable: () -> Void = {}) -> Bool {
         state.withLock {
             guard $0.isLive(at: now) else { return false }
             $0.chords.reset()
+            enable()
             return true
         }
     }
