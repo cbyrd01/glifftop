@@ -39,6 +39,14 @@ extension HostPorts {
         guard !isFinished, let index = entries.firstIndex(where: { $0.id == id }),
             entries[index].state != .stopping
         else { return }
+        // A move's cancel under way: stopping, so the move applies it nowhere; that cancel's
+        // end finishes the stop (`cancelInPlace`).
+        if stops[id] != nil {
+            entries[index].state = .stopping
+            publish()
+            await withCheckedContinuation { stopsAfterCancel[id, default: (asked, [])].waiters.append($0) }
+            return
+        }
         let entry = entries[index]
         absent.removeValue(forKey: id)?.cancel()
         if await cancelInPlace(entry) != false { forget(entry, asked: asked) }
@@ -59,11 +67,19 @@ extension HostPorts {
         stops[entry.id] = cancelling
         let gone = await cancelling.value
         stops[entry.id] = nil
+        // A stop that came meanwhile: done with this cancel, or with its own once refused.
+        let stopping = stopsAfterCancel.removeValue(forKey: entry.id)
+        defer { for waiter in stopping?.waiters ?? [] { waiter.resume() } }
         guard !gone, isCurrent(lease, entry.connection), let index = self.index(of: entry.id) else {
+            if let stopping, let index = self.index(of: entry.id) {
+                forget(entries[index], asked: stopping.asked)
+                publish()
+            }
             return true
         }
         HostPortsLog.refused(cancels: 1)
         entries[index].state = entry.state
+        if let stopping { await stop(entry.id, asked: stopping.asked) }
         return false
     }
 

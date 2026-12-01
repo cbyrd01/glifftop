@@ -69,13 +69,14 @@ extension HostPorts {
 
     /// The held separate lease lost a forward: true when it was let go, its end already
     /// announced (or never to be), so a new one may be taken at once; false when its connection
-    /// is ended instead, and its end, when announced, applies its forwards again.
+    /// is ended instead, and its end, when announced, applies its forwards again, or when it was
+    /// closed (`closeAll()`), and its end makes them wait.
     func separateLost(_ held: HostLease) async -> Bool {
         guard await !held.isLive else {
             await held.channelSilent()
             return false
         }
-        guard separate === held else { return false }
+        guard separate === held, await !held.wasClosed else { return false }
         await dropSeparate()
         return true
     }
@@ -91,14 +92,18 @@ extension HostPorts {
             let line = config.contains {
                 $0.forwards(entry.destination, entry.remotePort, localPort: entry.wanted)
             }
-            if !line, await cancelInPlace(entry) == true { entries.removeAll { $0.id == entry.id } }
+            guard !line else { continue }
+            switch await cancelInPlace(entry) {
+            case true?: entries.removeAll { $0.id == entry.id }
+            // Refused, it may still listen: kept, no longer the config's.
+            case false?: if let index = self.index(of: entry.id) { entries[index].kind = .manual }
+            case nil: break
+            }
         }
         let live = entries.filter(\.isLiveOnSeparate)
+        // A line is carried only by a live forward on its Mac port.
         let added = config.filter { line in
-            !live.contains {
-                line.forwards(
-                    $0.destination, $0.remotePort, localPort: $0.kind == .config ? $0.wanted : $0.typed)
-            }
+            !live.contains { line.forwards($0.destination, $0.remotePort, localPort: $0.local) }
         }
         return (Set(live.map(\.id)), added)
     }

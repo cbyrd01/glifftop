@@ -80,12 +80,12 @@ public final class BulkRoute: Sendable {
         }
     }
 
-    /// Whether `error` is the network's answer (the host not found or not reached), not the
-    /// host's to this sign-in.
+    /// Whether `error` is the network's answer (the host not found or not reached, or the
+    /// connection lost under a channel's open), not the host's to this sign-in.
     public static func isNetwork(_ error: TransportError) -> Bool {
         switch error {
         case .exited(_, .hostNotFound), .exited(_, .localNameNotFound), .exited(_, .connectionRefused),
-            .exited(_, .unreachable), .exited(_, .noRoute):
+            .exited(_, .unreachable), .exited(_, .noRoute), .exited(_, .sharedConnectionLost):
             true
         default:
             false

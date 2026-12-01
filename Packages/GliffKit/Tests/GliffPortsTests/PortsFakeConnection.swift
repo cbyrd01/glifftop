@@ -2,10 +2,11 @@ import GliffTransport
 import Synchronization
 import Testing
 
-/// A forward or cancel a connection was asked for, in order.
+/// A forward or cancel a connection was asked for, in order; `close`, only to block one.
 enum PortsCall: Hashable, Sendable {
     case forward(Int, Loopback)
     case cancel(Int, Loopback)
+    case close
 }
 
 /// A connection for HostPorts' tests: it records forwards and cancels by local port, answers
@@ -130,8 +131,10 @@ final class PortsFakeConnection: HostConnection {
 
     func invalidate() async { finish(.unreachable) }
 
+    /// Marked closed at once; a blocked `.close` ends the connection only once released.
     func close() async {
         state.withLock { $0.closed = true }
+        await gate(.close)
         finish(nil)
     }
 

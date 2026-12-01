@@ -197,12 +197,37 @@ import Testing
         bench.route.setUsesSeparate(false)
         #expect(await eventually { bench.separateOpener.made[0].isParked(.cancel(5173, .ipv4)) })
         #expect(try await bench.state(of: 5173) == .waiting)
-        await ports.stop(id)
+        let stopping = Task(priority: .high) { await ports.stop(id) }
+        #expect(await bench.becomes(5173, .stopping))
         bench.separateOpener.made[0].release(.cancel(5173, .ipv4))
-        #expect(await eventually { await ports.snapshot.forwarded.isEmpty })
+        await stopping.value
+        #expect(await ports.snapshot.forwarded.isEmpty)
         await ports.forward(remote: 3000, destination: .localhost, localPort: nil)
         #expect(await bench.becomes(3000, .active(local: 3000, loopbacks: .both)))
         #expect(bench.sharedCalls() == Bench.both(3000))
+        await hold.end()
+        await tab.end()
+    }
+
+    /// A stop while the move's cancel is under way, the cancel then refused: the stop cancels
+    /// it again, where it was, and forgets it.
+    @Test func aStopDuringARefusedMoveStillStopsIt() async throws {
+        let tab = try await bench.tab()
+        let hold = try await bench.hold(saved: [Bench.forward(5173)])
+        #expect(await bench.becomes(5173, .active(local: 5173, loopbacks: .both)))
+        let ports = try await bench.ports()
+        let id = try #require(await ports.snapshot.forwarded.first?.id)
+        bench.separateOpener.made[0].answer(.cancel(5173, .ipv4), with: .failed)
+        bench.separateOpener.made[0].block(.cancel(5173, .ipv4))
+        bench.route.setUsesSeparate(false)
+        #expect(await eventually { bench.separateOpener.made[0].isParked(.cancel(5173, .ipv4)) })
+        let stopping = Task(priority: .high) { await ports.stop(id) }
+        #expect(await bench.becomes(5173, .stopping))
+        bench.separateOpener.made[0].release(.cancel(5173, .ipv4))
+        await stopping.value
+        #expect(await ports.snapshot.forwarded.isEmpty)
+        #expect(bench.separateCalls() == Bench.both(5173) + Bench.cancels(5173) + Bench.cancels(5173))
+        #expect(bench.sharedCalls() == [])
         await hold.end()
         await tab.end()
     }
@@ -232,6 +257,7 @@ import Testing
             switch call {
             case .forward(_, let loopback): net[loopback, default: 0] += 1
             case .cancel(_, let loopback): net[loopback, default: 0] -= 1
+            case .close: break
             }
         }
     }

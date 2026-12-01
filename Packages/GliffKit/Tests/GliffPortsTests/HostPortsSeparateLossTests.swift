@@ -86,6 +86,28 @@ import Testing
         await tab.end()
     }
 
+    /// A config line for a host port a person's forward on the separate connection already
+    /// carries, on another Mac port, is still forwarded at a reattach.
+    @Test func aReattachAddsAConfigLineOnAnotherMacPort() async throws {
+        let tab = try await bench.tab()
+        let hold = try await bench.hold()
+        let ports = try await bench.ports()
+        await ports.forward(remote: 8080, destination: .localhost, localPort: nil)
+        #expect(await bench.becomes(8080, .active(local: 8080, loopbacks: .both)))
+        bench.sharedOpener.configure(
+            ConfiguredForwards(
+                local: [ConfiguredForward(forward: Bench.forward(9000, remote: 8080), bind: nil)],
+                notApplied: []))
+        bench.sharedOpener.made[0].lose()
+        #expect(await eventually { await ports.lease == nil })
+        let again = try await bench.shared.lease(for: bench.omarchy(), fresh: true)
+        #expect(await eventually { bench.separateCalls() == Bench.both(8080) + Bench.both(9000) })
+        #expect(await ports.snapshot.forwarded.count == 2)
+        await hold.end()
+        await again.end()
+        await tab.end()
+    }
+
     /// A config forward live on the separate connection goes when the config drops its line.
     @Test func aReattachDropsAConfigForwardTheConfigDropped() async throws {
         bench.sharedOpener.configure(Bench.configured(8080))
@@ -100,6 +122,29 @@ import Testing
         #expect(await bench.becomes(9090, .active(local: 9090, loopbacks: .both)))
         #expect(try await bench.state(of: 8080) == nil)
         #expect(bench.separateCalls() == Bench.both(8080) + Bench.cancels(8080) + Bench.both(9090))
+        await hold.end()
+        await again.end()
+        await tab.end()
+    }
+
+    /// A config forward live on the separate connection whose line the config dropped, its
+    /// cancel refused: it stays, no longer the config's.
+    @Test func aRefusedCancelOfADroppedConfigForwardKeepsItAsManual() async throws {
+        bench.sharedOpener.configure(Bench.configured(8080))
+        let tab = try await bench.tab()
+        let hold = try await bench.hold()
+        #expect(await bench.becomes(8080, .active(local: 8080, loopbacks: .both)))
+        bench.separateOpener.made[0].answer(.cancel(8080, .ipv4), with: .failed)
+        bench.sharedOpener.configure(.none)
+        bench.sharedOpener.made[0].lose()
+        let ports = try await bench.ports()
+        #expect(await eventually { await ports.lease == nil })
+        let again = try await bench.shared.lease(for: bench.omarchy(), fresh: true)
+        #expect(await eventually { bench.separateCalls().count == 4 })
+        #expect(await eventually { await ports.lease != nil })
+        let row = await ports.snapshot.forwarded.first { $0.remotePort == 8080 }
+        #expect(row?.state == .active(local: 8080, loopbacks: .both))
+        #expect(row?.kind == .manual)
         await hold.end()
         await again.end()
         await tab.end()
@@ -134,6 +179,33 @@ import Testing
         #expect(await bench.becomes(5173, .waiting))
         try await Task.sleep(for: .milliseconds(100))
         #expect(bench.separateOpener.made.count == 1)
+        #expect(try await bench.state(of: 5173) == .waiting)
+        #expect(try bench.mayOpenSeparate())
+        await hold.end()
+        await tab.end()
+    }
+
+    /// A forward under way when the separate connections close, as at quit, fails as lost
+    /// before the close has ended the connection: no new connection is opened for it.
+    @Test func aForwardCutByTheCloseOpensNoNewConnection() async throws {
+        let tab = try await bench.tab()
+        let hold = try await bench.hold(saved: [Bench.forward(3000)])
+        #expect(await bench.becomes(3000, .active(local: 3000, loopbacks: .both)))
+        let connection = bench.separateOpener.made[0]
+        connection.answer(.forward(5173, .ipv4), with: .connectionLost)
+        connection.block(.forward(5173, .ipv4))
+        connection.block(.close)
+        let ports = try await bench.ports()
+        let forwarding = Task { await ports.forward(remote: 5173, destination: .localhost, localPort: nil) }
+        #expect(await eventually { connection.isParked(.forward(5173, .ipv4)) })
+        let closing = Task { await bench.separate.closeAll() }
+        #expect(await eventually { connection.isParked(.close) })
+        connection.release(.forward(5173, .ipv4))
+        _ = await forwarding.value
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(bench.separateOpener.opens == 1)
+        connection.release(.close)
+        await closing.value
         #expect(try await bench.state(of: 5173) == .waiting)
         #expect(try bench.mayOpenSeparate())
         await hold.end()

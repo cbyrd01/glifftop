@@ -142,6 +142,25 @@
             await files.leave(user)
         }
 
+        /// A request that mustn't run twice, such as a rename, keeps its session through a
+        /// change, which closes it once the request ends.
+        @Test func aRequestRunOnceKeepsItsSessionThroughAChange() async throws {
+            defer { removeFolders() }
+            let files = hostFiles()
+            let user = await files.join(asker: nil)
+            let first = try await files.session(for: user)
+            let folder = target
+            let listing = try await files.once(for: user) { session async throws(FilesError) in
+                await files.routeChanged()
+                return try await RemoteListing.read(folder, on: session)
+            }
+            #expect(listing.folder == folder)
+            #expect(await first.isEnded)
+            #expect(try await files.session(for: user) !== first)
+            #expect(transport.connects == 2)
+            await files.leave(user)
+        }
+
         /// A request ended by the last user leaving fails as ended, not run again.
         @Test func aRequestEndedByLeavingIsNotRunAgain() async throws {
             defer { removeFolders() }

@@ -120,7 +120,8 @@ The sftp client: a session over any byte stream.
   - A change of the route's setting (`HostFiles+Route`) closes an idle session, so the next
     request opens on the new choice; a running try finishes on its own, which closes when the
     try ends. An opening under way opens again for its waiters. `rerunning(for:_:)` runs a
-    request that may run twice, such as a listing, again when a change closed its session.
+    request that may run twice, such as a listing, again when a change closed its session;
+    `once(for:_:)` runs one that mustn't, such as a rename, keeping its session until it ends.
   - Its users are the Files window while open and each queued or running batch. It opens at
     the first user's first request and closes when the last leaves.
   - Callers waiting for it share one opening. A cancelled caller stops waiting at once; the

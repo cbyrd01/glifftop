@@ -42,6 +42,8 @@ public actor HostFiles {
     /// The route's setting changed while a try ran or a session opened: the session goes when
     /// the try ends or the opening finishes; an opening started since settles it.
     var reroutes = false
+    /// Requests run `once` under way: a change closes no session under them.
+    var onceRunning = 0
 
     var queue: [QueuedBatch] = []
     var running: (id: TransferBatch.ID, task: Task<Void, Never>)?

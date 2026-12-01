@@ -113,6 +113,9 @@ public actor HostPorts {
     var absent: [ForwardID: Task<Void, Never>] = [:]
     /// The cancels of each forward being stopped.
     var stops: [ForwardID: Task<Bool, Never>] = [:]
+    /// Stops asked while another's cancel ran (a move's), whether the person asked, and the
+    /// callers waiting for them.
+    var stopsAfterCancel: [ForwardID: (asked: Bool, waiters: [CheckedContinuation<Void, Never>])] = [:]
 
     /// Waiting for it to end; nil once it has.
     var endWaiters: [CheckedContinuation<Void, Never>]? = []

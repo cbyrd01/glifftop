@@ -57,6 +57,7 @@ import Testing
     @Test func networkFailuresAreTheNetworksAnswers() {
         for failure in [
             ConnectFailure.hostNotFound, .localNameNotFound, .connectionRefused, .unreachable, .noRoute,
+            .sharedConnectionLost,
         ] {
             #expect(BulkRoute.isNetwork(.exited(status: 255, failure: failure)))
         }

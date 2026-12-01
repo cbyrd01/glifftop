@@ -133,9 +133,14 @@ enum FilesPlace: Hashable {
         }
     }
 
-    func session() async throws(FilesError) -> SFTPSession {
+    /// `body` on the host's session, never run twice: a change of the connection setting
+    /// closes no session under it.
+    func once<T: Sendable>(_ body: @Sendable (SFTPSession) async throws(FilesError) -> T)
+        async throws(FilesError)
+        -> T
+    {
         guard let files, let user else { throw .cancelled }
-        return try await files.session(for: user)
+        return try await files.once(for: user, body)
     }
 
     // MARK: Moving around

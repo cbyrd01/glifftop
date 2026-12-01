@@ -28,6 +28,11 @@ extension HostLease: ForwardingLease {
         get async { await liveForwardingConnection() != nil }
     }
 
+    /// Whether its owner's `closeAll()` has come since it was taken.
+    public var wasClosed: Bool {
+        get async { await owner.generation != generation }
+    }
+
     private func liveForwarding() async throws(ForwardError) -> any HostConnection {
         guard let connection = await liveForwardingConnection() else { throw .connectionLost }
         return connection

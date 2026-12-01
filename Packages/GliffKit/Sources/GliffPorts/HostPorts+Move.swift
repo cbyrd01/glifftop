@@ -44,7 +44,7 @@ extension HostPorts {
             guard let current = index(of: entry.id).map({ entries[$0] }), current.isActive,
                 current.connection != kind
             else { continue }
-            // Waiting while cancelled: a stop meanwhile forgets it.
+            // Waiting while cancelled: a stop meanwhile waits for the cancel, then forgets it.
             guard let (_, loopbacks, _) = place(of: current),
                 await cancelInPlace(current, meanwhile: .waiting) == true,
                 let index = self.index(of: entry.id)
