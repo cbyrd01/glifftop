@@ -81,7 +81,7 @@ let package = Package(
             name: "GliffSessionTests",
             dependencies: [
                 "GliffSession", "GliffProtocol", "GliffTransport", "GliffVideo", "GliffInput",
-                "GliffClipboard", "GliffMachines", "GliffFiles", "GliffTestSupport",
+                "GliffClipboard", "GliffMachines", "GliffFiles", "GliffPorts", "GliffTestSupport",
             ],
             swiftSettings: strictSettings),
         .target(

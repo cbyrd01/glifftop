@@ -39,6 +39,9 @@ enum AppSettings {
     /// Settings ▸ Run macros automatically: on unless turned off; off, only Connection ▸ Run
     /// Macro runs them.
     static let runsMacrosAutomaticallyKey = "macrosRunAutomatically"
+    /// Settings ▸ Connection: port forwards and files on a separate connection to each host; on
+    /// unless turned off.
+    static let separateConnectionKey = "separateConnection"
 
     /// Settings' input mode, which each new window starts in.
     static var inputMode: CaptureMode {
@@ -56,6 +59,9 @@ enum AppSettings {
             reconnects: defaults.object(forKey: reconnectsKey) as? Bool ?? true)
     }
     static var placesMonitorWindows: Bool { UserDefaults.standard.bool(forKey: placeMonitorWindowsKey) }
+    static var usesSeparateConnection: Bool {
+        UserDefaults.standard.object(forKey: separateConnectionKey) as? Bool ?? true
+    }
     static var runsMacrosAutomatically: Bool {
         UserDefaults.standard.object(forKey: runsMacrosAutomaticallyKey) as? Bool ?? true
     }
@@ -122,6 +128,7 @@ struct SettingsView: View {
             .font(.callout)
             .foregroundStyle(.secondary)
             MacroSettingsSection()
+            ConnectionSettingsSection()
         }
         .formStyle(.grouped)
         .clipboardSharingConfirmation($askingClipboard) {

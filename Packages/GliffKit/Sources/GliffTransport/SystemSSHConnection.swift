@@ -53,14 +53,16 @@
 
         /// Opens a master for `target` on `socket`, read through one `ssh -G`: a connect timeout
         /// where `SSHConnectTimeout` finds one wanted, `questions` asked through `helper`, and
-        /// the config's `LocalForward`s kept for `configuredForwards` (GliffPorts applies them).
+        /// the config's `LocalForward`s kept for `configuredForwards` (GliffPorts applies them),
+        /// and its packets marked by `marking`.
         public static func open(
-            target: SSHTarget, socket: String, questions: (any SignInAsker)? = nil, helper: URL? = nil
+            target: SSHTarget, socket: String, questions: (any SignInAsker)? = nil, helper: URL? = nil,
+            marking: TrafficMarking = .interactive
         ) async throws(TransportError) -> SystemSSHConnection {
             let config = await SSHResolvedConfig.probe(sshArguments: [], target: target)
             return try await open(
                 target: target, socket: socket, config: config, questions: questions, helper: helper,
-                executable: URL(filePath: SSHCommand.executable))
+                executable: URL(filePath: SSHCommand.executable), marking: marking)
         }
 
         /// What a master that asks needs: who answers, the helper, and the ssh it must run under.
@@ -75,7 +77,7 @@
             target: SSHTarget, socket: String, config: SSHResolvedConfig?, questions: (any SignInAsker)?,
             helper: URL?, executable: URL, ssh: String = SSHCommand.executable,
             limit: Duration = .seconds(60),
-            ceiling: Duration = .seconds(300)
+            ceiling: Duration = .seconds(300), marking: TrafficMarking = .interactive
         ) async throws(TransportError) -> SystemSSHConnection {
             let asking = config.flatMap(MasterAsking.init(config:))
             let signIn: SignIn? =
@@ -85,7 +87,7 @@
             let command = SSHMasterCommand(
                 target: target, socket: socket,
                 connectTimeout: config.map(SSHConnectTimeout.isWanted) ?? false,
-                asking: signIn == nil ? nil : asking)
+                asking: signIn == nil ? nil : asking, marking: marking)
             let connection = try await open(
                 command: command, executable: executable, signIn: signIn,
                 knownHostsName: config?.hasProxy == false ? config?.knownHostsName : nil,

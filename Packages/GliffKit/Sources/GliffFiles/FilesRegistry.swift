@@ -7,19 +7,37 @@ public final class FilesRegistry: Sendable {
     private let make: @Sendable (SSHTarget) -> HostFiles
     private let state = Mutex((hosts: [String: HostFiles](), streaming: Set<String>()))
 
+    /// Each host's channels on the connection `route` picks, sharing one ledger; a change of its
+    /// setting reaches every host.
+    public convenience init(
+        route: BulkRoute, ledger: TemporaryLedger, activity: any TransferActivity = ProcessActivity()
+    ) {
+        self.init { target in
+            HostFiles(
+                host: target.value, channels: FilesChannels(route: route, target: target),
+                ledger: ledger, activity: activity)
+        }
+        follow(route)
+    }
+
     /// Each host's channels on `connections`, sharing one ledger.
     public convenience init(
         connections: HostConnections, ledger: TemporaryLedger,
         activity: any TransferActivity = ProcessActivity()
     ) {
-        self.init { target in
-            HostFiles(
-                host: target.value, channels: FilesChannels(connections: connections, target: target),
-                ledger: ledger, activity: activity)
-        }
+        self.init(route: BulkRoute(shared: connections), ledger: ledger, activity: activity)
     }
 
     init(make: @escaping @Sendable (SSHTarget) -> HostFiles) { self.make = make }
+
+    /// Passes each change of `route`'s setting to every host's files.
+    func follow(_ route: BulkRoute) {
+        route.observe { [weak self] in
+            for files in self?.state.withLock({ Array($0.hosts.values) }) ?? [] {
+                Task { await files.routeChanged() }
+            }
+        }
+    }
 
     /// The host's files, made streaming or not as `setStreaming` last said.
     public func files(for target: SSHTarget) -> HostFiles {

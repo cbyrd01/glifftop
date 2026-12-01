@@ -73,6 +73,7 @@ extension HostFiles {
 
     /// Starts the first queued batch when none is running.
     func startNext() {
+        if let old = reroute() { Task { await old.close() } }
         if running == nil,
             let next = queue.first(where: { $0.batch.progress.counts.state == .queued && $0.user != nil }),
             let user = next.user
