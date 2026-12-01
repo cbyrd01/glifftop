@@ -25,6 +25,12 @@ import Testing
             }
         }
 
+        /// Events the Mac has (a chord over the chrome): the state sees them, not taken; they
+        /// never reach the app.
+        mutating func toTheMac(_ events: MacKeyEvent...) {
+            for event in events { #expect(state.take(event, taking: false) == .pass) }
+        }
+
         mutating func land() {
             for event in inFlight { messages += controller.key(event).messages }
             inFlight = []
@@ -113,6 +119,19 @@ import Testing
             delivery.messages == [
                 key(125, true), key(42, true), key(15, true), key(125, false), key(15, false), key(42, false),
             ])
+        delivery.expectBalanced()
+    }
+
+    /// Tab taken over the picture, then Space over the chrome goes to the Mac: Tab's up and ⌘'s
+    /// reach the app in order, and Super is pressed once.
+    @Test func aChordToTheMacMidChordSendsOneSuper() {
+        var delivery = TapDelivery()
+        delivery.press(flags(0x37, Self.cmd), down(48, Self.cmd))
+        delivery.land()
+        delivery.toTheMac(down(49, Self.cmd), up(49, Self.cmd))
+        delivery.press(up(48, Self.cmd), flags(0x37, []))
+        delivery.land()
+        #expect(delivery.messages == [key(125, true), key(15, true), key(15, false), key(125, false)])
         delivery.expectBalanced()
     }
 }

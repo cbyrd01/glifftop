@@ -124,15 +124,29 @@ the remote holds, and when input is captured. Values in, values out: no I/O beyo
   swallowed with it; a bracket pressed before ⌘⇧ passes, its release too; a new press of the
   chord's key (its key-up went to the window the chord moved to) passes, its release too.
 - **`SystemChord`:** the system shortcuts the optional event tap takes for the host (⌘Tab and
-  ⌘Space, with any of ⇧, ⌃, ⌥; a later opt-in list appends), by raw Mac key code, and those it
+  ⌘Space, with any of ⇧, ⌃, ⌥), by raw Mac key code, and those it
   never takes, whatever a table holds (⇧Esc, ⇧⌘[ and ⇧⌘], ⌘⌥Esc, ⌃⌘Q, ⌘Q). `takes` answers
   only for a fresh key-down.
 - **`ChordTapState`, `TapDecision`:** the tap's swallow-and-repost rule. A taken chord key's
   down, repeats and up are re-posted to Glifftop; while its queue is open (from a taken down
   until no chord key is held and ⇧ ⌃ ⌥ ⌘ are up) every modifier change is re-posted too, so
   they arrive in the order typed; other keys pass. A key-up or repeat whose down passed passes.
-  A chord that passes closes the queue, and chords stay the Mac's until ⌘ is up. `reset` (the
-  tap disarmed) forgets it all.
+  A chord that passes lets go of the held keys and closes the queue, and chords stay the Mac's
+  until ⌘ is up. `reset` forgets the held keys and closes the queue; a ⌘ hold the Mac has
+  outlasts it.
+- **`ChordTapArming`, `ChordTapSnapshot`, `TapRegion`, `ChordTapLease`, `ChordTapGate`:** when
+  the tap acts. Armed only with the setting on, Accessibility granted (and the tap made), the
+  app active, the key window captured, not away (asleep, locked) and no secure input;
+  `status` is what Settings says (off, needs Accessibility, paused by secure input, active).
+  The main thread publishes a snapshot: armed or not, the mode, and Integrated's region (the
+  picture less attached windows and menu-bar strips, global display coordinates); Capture
+  takes anywhere. The gate holds it, a 150 ms lease the main thread renews, and the
+  `ChordTapState` under one `Mutex`, so the tap's thread asks in O(1): a marked event (the
+  tap's own re-post) passes unseen; under a disarmed gate or a stale lease every event passes,
+  and the state still sees it as not taken. Disarming ends the lease and resets the state.
+  After macOS disabled the tap for a slow callback, it is enabled again only while armed with
+  a fresh lease, resetting the state.
+  Times are `Duration`s since an origin the caller picks.
 - **`QuitHold`:** the ⌘Q guard's timing, from values and with no clock: a first press shows the
   message, ⌘ and the key held 1 s (confirmed by the keys' real state at the tick) quits,
   letting go early leaves the message 1.5 s (late, after the second, quits), a fresh press

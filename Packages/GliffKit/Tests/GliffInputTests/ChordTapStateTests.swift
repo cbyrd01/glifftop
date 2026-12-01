@@ -137,4 +137,23 @@ import Testing
         #expect(state.take(flags(0x37, cmd), taking: true) == .pass)
         #expect(state.take(down(48, cmd), taking: true) == .repost)
     }
+
+    /// Tab taken, then Space over the chrome goes to the Mac: Tab's up passes with ⌘'s, in the
+    /// order typed, so a late Tab up can't press Super again after ⌘'s release.
+    @Test func aChordPassedToTheMacLetsGoOfTheTakenKeys() {
+        var state = ChordTapState()
+        #expect(state.take(down(48, cmd), taking: true) == .repost)
+        #expect(state.take(down(49, cmd), taking: false) == .pass)
+        #expect(state.take(up(48, cmd), taking: true) == .pass)
+        #expect(state.take(flags(0x37, []), taking: true) == .pass)
+    }
+
+    @Test func aCommandHoldTheMacHasOutlastsAReset() {
+        var state = ChordTapState()
+        #expect(state.take(down(48, cmd), taking: false) == .pass)
+        state.reset()
+        #expect(state.take(down(48, cmd), taking: true) == .pass)
+        #expect(state.take(flags(0x37, []), taking: true) == .pass)
+        #expect(state.take(down(48, cmd), taking: true) == .repost)
+    }
 }

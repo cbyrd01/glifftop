@@ -5,6 +5,11 @@ public struct PictureRect: Sendable, Equatable {
     public init(x: Double, y: Double, width: Double, height: Double) {
         (self.x, self.y, self.width, self.height) = (x, y, width, height)
     }
+
+    /// Half-open: `x ≤ px < x + width`, the same for `y`.
+    func contains(x px: Double, y py: Double) -> Bool {
+        x <= px && px < x + width && y <= py && py < y + height
+    }
 }
 
 /// What a picture shows: the coded stream's size, the remote view box it fills, and the

@@ -22,7 +22,7 @@ public struct SystemChord: Sendable, Equatable {
     /// ⌘Space: Spotlight, on most Macs.
     public static let commandSpace = SystemChord(keyCode: 49, requires: .command)
 
-    /// What the tap takes. A later opt-in list appends to it.
+    /// What the tap takes: ⌘Tab and ⌘Space, with any of ⇧, ⌃, ⌥.
     public static let taken: [SystemChord] = [.commandTab, .commandSpace]
 
     /// Never taken, whatever a table holds: ⇧Esc (release input), the tab chord ⇧⌘[ and ⇧⌘],
