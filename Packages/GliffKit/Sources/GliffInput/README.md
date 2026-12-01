@@ -123,6 +123,10 @@ the remote holds, and when input is captured. Values in, values out: no I/O beyo
   press. `TabChordKeys` follows them as they come: the chord's own repeats and key-up are
   swallowed with it; a bracket pressed before ⌘⇧ passes, its release too; a new press of the
   chord's key (its key-up went to the window the chord moved to) passes, its release too.
+- **`SystemChord`:** the system shortcuts the optional event tap takes for the host (⌘Tab and
+  ⌘Space, with any of ⇧, ⌃, ⌥; a later opt-in list appends), by raw Mac key code, and those it
+  never takes, whatever a table holds (⇧Esc, ⇧⌘[ and ⇧⌘], ⌘⌥Esc, ⌃⌘Q, ⌘Q). `takes` answers
+  only for a fresh key-down.
 - **`QuitHold`:** the ⌘Q guard's timing, from values and with no clock: a first press shows the
   message, ⌘ and the key held 1 s (confirmed by the keys' real state at the tick) quits,
   letting go early leaves the message 1.5 s (late, after the second, quits), a fresh press
