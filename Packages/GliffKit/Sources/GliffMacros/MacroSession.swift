@@ -101,6 +101,7 @@ public struct MacroSession: Sendable {
 
     /// A connect: a new connection forgets the old one's answers and cancels its runs but a
     /// departing one's; a try or a switch cancels the old session's `before` and `ready` runs.
+    /// A switch before the session reached HelloAck is that connect again, on the new screen.
     private mutating func connect(
         _ kind: MacroConnectKind, list: [Macro], screen: ScreenChoice, access: MacroAccess
     ) -> [MacroAction] {
@@ -108,6 +109,7 @@ public struct MacroSession: Sendable {
             (self.screen, phase) = (screen, .connecting)
             return cancel { $0.moment == .before || $0.moment == .ready } + [.startSession]
         }
+        let kind = if kind == .screenSwitch, case .connecting = phase { self.kind } else { kind }
         var actions = closeQuestions()
         if kind.startsConnection {
             (answers, ranOnce) = ([:], [])

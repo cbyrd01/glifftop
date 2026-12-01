@@ -66,23 +66,25 @@ connection, before the session, once the screen exists, on demand and at Disconn
 - `MacroPlan`: which macros a moment runs: the list's enabled ones of that moment whose script
   can run, in list order; a "first connect only" `before` or `ready` one once per connection;
   with automatic runs off, only `manual` ones; of macros sharing an id, the first.
-- `MacroSession` (`MacroEvent`, `MacroAction`): one window's rules as a value, fed events with
-  the time and the stored list, returning what to do. It asks only at a person's connect (Try
-  Again included) and at Run Macro, before the host is reached; elsewhere an unapproved macro is
-  logged "Not run: not approved". Answers hold for the connection, for that text and moment.
-  A try, a Screen switch (but one after the session ended for good) and a restart in place stay
-  in the connection; a switch runs no `disconnect` macros, and a restart no `before` macro again.
-  Disconnect, closing and quitting cancel the window's other runs and run the `disconnect`
-  macros only when the session reached HelloAck and isn't interrupted, reconnecting or ended,
-  then end the departing session when they finish or at 5 s. "Stop the session if this fails"
-  holds only at a person's connect. A `before` run that couldn't sign in ends the start with
-  that failure; a shared connection lost as its channel opened doesn't, and the session opens
-  its own. `ready` and `disconnect` runs never open a connection; Run Macro's asks again and
-  may open one, with the window's asker. A HelloAck that comes
-  after the window moved on is ignored. Run Macro takes any moment's enabled macro not already
-  running (a cancelled run counts until it reports) and runs it as `manual`, a `disconnect` one
-  with 30 s; its answer holds for Run Macro only. A "first connect only" macro counts once its
-  text was sent (`MacroRun.mayHaveRun`), even if stopped.
+- `MacroSession` (`MacroEvent`, `MacroAction`): one window's rules as a value, fed events with the
+  time and the stored list, returning what to do. It asks only at a person's connect (Try Again
+  included) and at Run Macro, before the host is reached; elsewhere an unapproved macro is logged
+  "Not run: not approved". Answers hold for the connection, for that text and moment. A try, a
+  Screen switch (but one after the session ended for good) and a restart in place stay in the
+  connection; a switch runs no `disconnect` macros, and a restart no `before` macro again. A switch
+  before the session reached HelloAck is that connect again, on the new screen. Disconnect, closing
+  and quitting cancel the window's other runs and run the `disconnect` macros only when the session
+  reached HelloAck and isn't interrupted, reconnecting or ended, then end the departing session when
+  they finish or at 5 s. "Stop the session if this fails" holds only at a person's connect. A
+  `before` run that couldn't sign in ends the start with that failure; a shared connection lost as
+  its channel opened, a full one or a refused channel doesn't, and the session opens its own, unless
+  the macro stops the session if it fails: then the start ends with the channel's failure, which
+  offers Try Again. `ready` and `disconnect` runs never open a connection; Run Macro's asks again
+  and may open one, with the window's asker. A HelloAck that comes after the window moved on is
+  ignored. Run Macro takes any moment's enabled macro not already running (a cancelled run counts
+  until it reports) and runs it as `manual`, a `disconnect` one with 30 s; its answer holds for Run
+  Macro only. A "first connect only" macro counts once its text was sent (`MacroRun.mayHaveRun`),
+  even if stopped.
 - `BeforeSessionTransport`: a session's transport with its `before` macros first: `connect()`
   awaits `prepare`, then the inner transport, which is never connected after a cancel or a
   throw; `macroFailed` ends the session `.connectFailed(.macroFailed)`, and a sign-in failure

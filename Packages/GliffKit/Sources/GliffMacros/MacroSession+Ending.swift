@@ -68,10 +68,11 @@ extension MacroSession {
 
     /// A run's result: logged, and once its batch is done, the session started or the departing
     /// one ended. A `before` run that couldn't sign in ends the start with that failure (a shared
-    /// connection lost as its channel opened doesn't: the session opens its own); a failed
-    /// "Stop the session if this fails" macro at a person's connect stops the session. Either
-    /// cancels the rest of its batch. A "first connect only" macro that never started may run
-    /// again in the connection; one that started, even if stopped, doesn't.
+    /// connection lost as its channel opened, or a full one, doesn't: the session opens its own);
+    /// a failed "Stop the session if this fails" macro at a person's connect stops the session,
+    /// but one the connection kept from starting ends the start with the channel's failure, which
+    /// offers Try Again. Either cancels the rest of its batch. A "first connect only" macro that
+    /// never started may run again in the connection; one that started, even if stopped, doesn't.
     mutating func finished(runID: UUID, _ run: MacroRun) -> [MacroAction] {
         guard let entry = running.first(where: { $0.value.pending[runID] != nil }) else { return [] }
         let id = entry.key
@@ -82,12 +83,13 @@ extension MacroSession {
         if !run.mayHaveRun { ranOnce.remove(request.macro.id) }
         let log = MacroAction.log(MacroLogEntry(request.macro, context: request.context, run: run))
         guard !batch.cancelled else { return [log] }
+        let gates = batch.stops && request.macro.stopsSessionOnFailure
         let ending: MacroAction? =
-            if batch.moment == .before, run.result == .notStarted(.noConnection),
-                let error = run.channelError, !Self.lostShared(error)
+            if batch.moment == .before, let error = run.channelError,
+                Self.endsStart(run.result, error, gates: gates)
             {
                 .failStart(error)
-            } else if batch.stops, request.macro.stopsSessionOnFailure, run.result.countsAsFailure {
+            } else if gates, run.result.countsAsFailure {
                 .stopSession(MacroFailure(name: request.macro.name, result: run.result))
             } else {
                 nil
@@ -102,6 +104,17 @@ extension MacroSession {
         case .before: return [log, .startSession]
         case .disconnect: return [log, .endDepartingSession(id)]
         case .ready, .manual: return [log]
+        }
+    }
+
+    /// Whether a `before` run's channel failure ends the start: a sign-in's always; another
+    /// window's master lost, a full connection or a refused channel, only for a macro that
+    /// `gates` the session.
+    private static func endsStart(_ result: MacroResult, _ error: TransportError, gates: Bool) -> Bool {
+        switch result {
+        case .notStarted(.noConnection): gates || !lostShared(error)
+        case .notStarted(.connectionFull), .notStarted(.refused): gates
+        default: false
         }
     }
 

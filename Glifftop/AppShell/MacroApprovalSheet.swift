@@ -79,7 +79,6 @@ struct MacroApprovalSheet: View {
         count == 1 ? "1 character is shown as \\u{…}." : "\(count) characters are shown as \\u{…}."
     }
 
-    /// Each line with its number, right-aligned.
     /// The script's lines: its last newline ends its last line and starts no new one.
     private static func lines(of text: String) -> [Substring] {
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false)
@@ -87,6 +86,7 @@ struct MacroApprovalSheet: View {
         return lines
     }
 
+    /// Each line with its number, right-aligned.
     private func numbered(_ lines: [Substring]) -> String {
         let width = String(lines.count).count
         return lines.enumerated().map { index, line in

@@ -36,6 +36,23 @@ import Testing
                 .restart, machineID: fixture.machineID, destination: fixture.destination))
     }
 
+    /// View ▸ Screen before the session reached HelloAck is that connect again, on the new
+    /// screen: a gating `before` macro still running runs again and still gates the start, and
+    /// one still asked about is asked about again.
+    @Test mutating func aSwitchBeforeHelloAckIsTheConnectAgain() {
+        let gate = fixture.macro("Gate", .before, runs: .firstConnect, stops: true)
+        #expect(fixture.connect(.person, [gate]).ran == ["Gate"])
+        let switched = fixture.connect(.screenSwitch, [gate])
+        #expect(switched.cancelled.count == 1 && switched.ran == ["Gate"])
+        #expect(fixture.finish(switched, with: .exited(1)).stopsSession)
+
+        var asking = MacroSessionFixture()
+        let unasked = asking.macro("Ask", .before, approved: false, stops: true)
+        #expect(asking.connect(.person, [unasked]).asked == ["Ask"])
+        let again = asking.connect(.screenSwitch, [unasked])
+        #expect(again.closesQuestions && again.asked == ["Ask"])
+    }
+
     /// A try or a switch to the same machine and destination goes on with these rules; a new
     /// connection, another machine or another destination starts new ones.
     @Test func whichConnectsGoOnWithTheseRules() {
@@ -105,24 +122,27 @@ import Testing
         #expect(fixture.handle(.finished(runID: requests[1].runID, rest)).count == 1)
     }
 
-    @Test mutating func aFullConnectionIsNotASignInFailure() {
-        let list = [fixture.macro("Wake", .before)]
-        let request = fixture.connect(.person, list).requests[0]
-        let failure = TransportError.exited(status: 1, failure: .noRoomOnConnection)
-        let run = MacroRun(result: .notStarted(.connectionFull), duration: .zero, channelError: failure)
-        let actions = fixture.handle(.finished(runID: request.runID, run))
-        #expect(actions.failsStart.isEmpty && actions.startsSession)
-    }
-
-    /// Another window's master lost as the channel opened: the session's own connect opens a
-    /// new one, as it would with no macro.
-    @Test mutating func aLostSharedConnectionIsNotASignInFailure() {
-        let list = [fixture.macro("Wake", .before)]
-        let request = fixture.connect(.person, list).requests[0]
-        let failure = TransportError.exited(status: 255, failure: .sharedConnectionLost)
-        let run = MacroRun(result: .notStarted(.noConnection), duration: .zero, channelError: failure)
-        let actions = fixture.handle(.finished(runID: request.runID, run))
-        #expect(actions.failsStart.isEmpty && actions.startsSession)
+    /// A full connection, a refused channel, or another window's master lost as the channel
+    /// opened: the session's own connect opens a new one, as it would with no macro. A "Stop the
+    /// session if this fails" macro that never ran doesn't let the session start, nor stops it
+    /// for good: the start ends with the channel's failure, which offers Try Again.
+    @Test(arguments: [false, true])
+    mutating func aRunTheConnectionKeptFromStartingIsNotAMacroFailure(stops: Bool) {
+        let failures: [(MacroResult, TransportError)] = [
+            (.notStarted(.connectionFull), .exited(status: 1, failure: .noRoomOnConnection)),
+            (.notStarted(.refused), .exited(status: 255, failure: .channelRefused)),
+            (.notStarted(.noConnection), .exited(status: 255, failure: .sharedConnectionLost)),
+        ]
+        for (result, failure) in failures {
+            var fixture = MacroSessionFixture()
+            let list = [fixture.macro("Wake", .before, stops: stops)]
+            let request = fixture.connect(.person, list).requests[0]
+            let run = MacroRun(result: result, duration: .zero, channelError: failure)
+            let actions = fixture.handle(.finished(runID: request.runID, run))
+            #expect(!actions.stopsSession)
+            #expect(actions.failsStart == (stops ? [failure] : []))
+            #expect(actions.startsSession == !stops)
+        }
     }
 
     @Test(arguments: [false, true])
