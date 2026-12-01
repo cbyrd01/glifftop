@@ -93,7 +93,9 @@ extension HostPorts {
                 $0.forwards(entry.destination, entry.remotePort, localPort: entry.wanted)
             }
             guard !line else { continue }
-            switch await cancelInPlace(entry) {
+            // Waiting while cancelled, as a move's: a stop meanwhile waits for the cancel, then
+            // forgets it, cancelling it again if this one is refused.
+            switch await cancelInPlace(entry, meanwhile: .waiting) {
             case true?: entries.removeAll { $0.id == entry.id }
             // Refused, it may still listen: kept, no longer the config's.
             case false?: if let index = self.index(of: entry.id) { entries[index].kind = .manual }

@@ -42,9 +42,13 @@ public actor HostPorts {
         var state: ForwardState = .waiting
         /// The connection it is active on.
         var connection: ConnectionKind = .shared
-        /// Moving to the other connection on the loopbacks it had: its Mac port is asked for
-        /// again with no check, as a connection through the old forward may still hold it.
-        var moving: Loopbacks?
+        /// Moving to the other connection: applied before any other waiting forward, so none
+        /// takes the Mac port it just freed, until it is active or failed.
+        var moving = false
+        /// The loopbacks its Mac port is asked for again on, with no check, at its next apply: a
+        /// move's, as the port it just freed is its own. Spent at that apply, whatever its
+        /// outcome, so a later one checks the port.
+        var ownPort: Loopbacks?
     }
 
     /// A port on the host, as a forward reaches it.

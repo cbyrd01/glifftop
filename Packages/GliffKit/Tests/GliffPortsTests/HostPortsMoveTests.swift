@@ -34,7 +34,7 @@ import Testing
         await tab.end()
     }
 
-    /// A TCP connection still open through the old forward makes its port look taken.
+    /// The port a move just freed is its own: it is asked for again with no check.
     @Test func aMoveSkipsTheLoopbackCheck() async throws {
         let tab = try await bench.tab()
         let hold = try await bench.hold(saved: [Bench.forward(5173)])
@@ -254,8 +254,61 @@ import Testing
         await tab.end()
     }
 
-    /// The new connection lost while a move applies it: the next apply still skips the check.
-    @Test func aMoveLostOnTheWayStillSkipsTheCheck() async throws {
+    /// The new connection lost while a move applies it: the next apply checks the port, and a
+    /// port something else holds gives the forward another, with a notice.
+    @Test func aMoveLostOnTheWayChecksItsPortAgain() async throws {
+        let (tab, hold, ports) = try await lostMove()
+        let id = try #require(await ports.snapshot.forwarded.first?.id)
+        bench.mac.take(5173)
+        let again = try await bench.shared.lease(for: bench.omarchy(), fresh: true)
+        #expect(await bench.becomes(5173, .active(local: 5174, loopbacks: .both)))
+        #expect(bench.sharedCalls(1) == Bench.both(5174))
+        #expect(await ports.snapshot.notices == [.moved(id: id, remote: 5173, from: 5173, to: 5174)])
+        await hold.end()
+        await again.end()
+        await tab.end()
+    }
+
+    /// The same with the port free: the check finds it so, and the forward keeps it.
+    @Test func aMoveLostOnTheWayKeepsAFreePort() async throws {
+        let (tab, hold, _) = try await lostMove()
+        let checked = bench.mac.checked.count
+        let again = try await bench.shared.lease(for: bench.omarchy(), fresh: true)
+        #expect(await eventually { bench.sharedCalls(1) == Bench.both(5173) })
+        #expect(try await bench.state(of: 5173) == .active(local: 5173, loopbacks: .both))
+        #expect(bench.mac.checked.dropFirst(checked).contains(5173))
+        await hold.end()
+        await again.end()
+        await tab.end()
+    }
+
+    /// A move lost on the way still goes first on the next connection, so a forward that came
+    /// to wait meanwhile can't take the Mac port it freed.
+    @Test func aLostMoveKeepsItsPortFromAForwardWaitingMeanwhile() async throws {
+        let tab = try await bench.tab()
+        let hold = try await bench.hold()
+        let ports = try await bench.ports()
+        await ports.forward(remote: 5173, destination: .localhost, localPort: nil)
+        #expect(await bench.becomes(5173, .active(local: 5173, loopbacks: .both)))
+        bench.sharedOpener.made[0].answer(.forward(5173, .ipv4), with: .connectionLost)
+        bench.route.setUsesSeparate(false)
+        #expect(await eventually { await ports.lease == nil })
+        bench.sharedOpener.made[0].lose()
+        let second = try await bench.hold(saved: [Bench.forward(5173, remote: 9000)])
+        #expect(await bench.becomes(9000, .waiting))
+        bench.sharedOpener.bindEachExclusively()
+        let again = try await bench.shared.lease(for: bench.omarchy(), fresh: true)
+        #expect(await bench.becomes(9000, .active(local: 5174, loopbacks: .both)))
+        #expect(try await bench.state(of: 5173) == .active(local: 5173, loopbacks: .both))
+        await second.end()
+        await hold.end()
+        await again.end()
+        await tab.end()
+    }
+
+    /// A saved forward on 5173 whose move to the shared connection was lost on the way, the
+    /// shared connection then gone: it waits for the next one.
+    private func lostMove() async throws -> (tab: HostLease, hold: PortsHold, ports: HostPorts) {
         let tab = try await bench.tab()
         let hold = try await bench.hold(saved: [Bench.forward(5173)])
         #expect(await bench.becomes(5173, .active(local: 5173, loopbacks: .both)))
@@ -264,13 +317,7 @@ import Testing
         bench.route.setUsesSeparate(false)
         #expect(await eventually { await ports.lease == nil })
         bench.sharedOpener.made[0].lose()
-        bench.mac.take(5173)
-        let again = try await bench.shared.lease(for: bench.omarchy(), fresh: true)
-        #expect(await eventually { bench.sharedCalls(1) == Bench.both(5173) })
-        #expect(try await bench.state(of: 5173) == .active(local: 5173, loopbacks: .both))
-        await hold.end()
-        await again.end()
-        await tab.end()
+        return (tab, hold, ports)
     }
 
     /// Forwards minus cancels, per loopback.

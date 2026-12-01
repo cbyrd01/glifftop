@@ -150,6 +150,33 @@ import Testing
         await tab.end()
     }
 
+    /// A stop while that cancel is under way, the cancel then refused: the stop cancels it
+    /// again and forgets it.
+    @Test func aStopDuringADroppedConfigForwardsCancelStillStopsIt() async throws {
+        bench.sharedOpener.configure(Bench.configured(8080))
+        let tab = try await bench.tab()
+        let hold = try await bench.hold()
+        #expect(await bench.becomes(8080, .active(local: 8080, loopbacks: .both)))
+        let ports = try await bench.ports()
+        let id = try #require(await ports.snapshot.forwarded.first?.id)
+        bench.separateOpener.made[0].answer(.cancel(8080, .ipv4), with: .failed)
+        bench.separateOpener.made[0].block(.cancel(8080, .ipv4))
+        bench.sharedOpener.configure(.none)
+        bench.sharedOpener.made[0].lose()
+        #expect(await eventually { await ports.lease == nil })
+        let again = try await bench.shared.lease(for: bench.omarchy(), fresh: true)
+        #expect(await eventually { bench.separateOpener.made[0].isParked(.cancel(8080, .ipv4)) })
+        let stopping = Task(priority: .high) { await ports.stop(id) }
+        #expect(await eventually { await ports.stopsAfterCancel[id] != nil })
+        bench.separateOpener.made[0].release(.cancel(8080, .ipv4))
+        await stopping.value
+        #expect(await eventually { await ports.snapshot.forwarded.isEmpty })
+        #expect(bench.separateCalls() == Bench.both(8080) + Bench.cancels(8080) + Bench.cancels(8080))
+        await hold.end()
+        await again.end()
+        await tab.end()
+    }
+
     /// The caller whose forward began the take going away doesn't cancel it: the forwards are
     /// applied once it opens.
     @Test func aCallerGoneDoesntStallTheOpen() async throws {

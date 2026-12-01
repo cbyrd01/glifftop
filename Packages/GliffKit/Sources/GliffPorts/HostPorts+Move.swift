@@ -4,9 +4,11 @@ import os
 /// The setting changing: forwards move to the connection it now picks, on their Mac ports.
 ///
 /// - Each active forward on the other connection, one at a time, is cancelled there and
-///   applied on the new one (`drain`) at its Mac port and loopbacks, with no loopback check: a
-///   TCP connection through the old forward runs on until it closes, and makes the port look
-///   taken.
+///   applied on the new one (`drain`) before any other waiting forward, at its Mac port and
+///   loopbacks with no loopback check, as the port it just freed is its own; a TCP connection
+///   through the old forward runs on until it closes. Only that apply skips the check: after
+///   the new connection was lost on the way, the next apply (still first) checks the port, so
+///   the forward moves only when something else holds it.
 /// - A cancel the master refuses leaves the forward where it is. A port ssh refuses on the new
 ///   connection is applied as after a reconnect: the chooser's, with a `.moved` notice; a config
 ///   or typed one fails as in use.
@@ -52,7 +54,7 @@ extension HostPorts {
                 refused.insert(entry.id)
                 continue
             }
-            entries[index].moving = loopbacks
+            (entries[index].moving, entries[index].ownPort) = (true, loopbacks)
             await drain()
             if let index = self.index(of: entry.id), entries[index].isActive,
                 entries[index].connection == kind

@@ -149,7 +149,7 @@ extension HostPorts {
     /// The first waiting forward: one moving first, so no other takes the Mac port its move just
     /// freed; then in `order`.
     private var nextWaiting: Entry? {
-        entries.first { $0.state == .waiting && $0.moving != nil }
+        entries.first { $0.state == .waiting && $0.moving }
             ?? Self.order.lazy.compactMap { kind in
                 self.entries.first { $0.kind == kind && $0.state == .waiting }
             }.first
@@ -161,6 +161,7 @@ extension HostPorts {
     /// when it failed or was stopped meanwhile, nil when the connection is gone (it stays
     /// `.waiting`).
     func apply(_ entry: Entry, _ kind: ConnectionKind, on lease: any ForwardingLease) async -> Bool? {
+        if let index = index(of: entry.id) { entries[index].ownPort = nil }
         let made = await make(entry, on: lease)
         let index = entries.firstIndex { $0.id == entry.id }
         guard isCurrent(lease, kind), let index else {
@@ -195,7 +196,6 @@ extension HostPorts {
             entries[index].connection = kind
             if kind == .separate { separateCarried = true }
         case .failure(.connectionLost):
-            // A move lost on the way keeps skipping the check.
             entries[index].state = .waiting
         case .failure(.localPortInUse):
             (entries[index].state, entries[index].notice) = (.failed(.localPortInUse), nil)
@@ -208,21 +208,21 @@ extension HostPorts {
             publish()
             return nil
         }
-        entries[index].moving = nil
+        entries[index].moving = false
         publish()
         return made.isSuccess
     }
 
     /// Chooses a Mac port and forwards it on 127.0.0.1, then ::1. A port ssh finds taken since
     /// the check (not a config or typed one) gives one more choice, from the next port. A move
-    /// first asks for its own port on its loopbacks, with no check.
+    /// first asks for its own port on its loopbacks (`ownPort`), with no check.
     private func make(_ entry: Entry, on lease: any ForwardingLease) async -> Result<Choice, ForwardError> {
         var skipping = entry.kind == .automatic ? AutomaticPortPolicy.databasePorts : []
         var from = entry.local ?? entry.wanted
         for attempt in 1...2 {
             let choice: Choice
-            if attempt == 1, let local = entry.local, let moving = entry.moving {
-                choice = Choice(port: local, loopbacks: moving)
+            if attempt == 1, let local = entry.local, let own = entry.ownPort {
+                choice = Choice(port: local, loopbacks: own)
             } else if let chosen = await Self.choose(entry, from: from, skipping: skipping, chooser) {
                 choice = chosen
             } else {

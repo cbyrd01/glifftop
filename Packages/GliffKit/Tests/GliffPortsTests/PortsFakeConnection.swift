@@ -181,6 +181,7 @@ final class PortsOpener: Sendable {
         var answers: [(PortsCall, ForwardError)] = []
         var held = false
         var waiting: [CheckedContinuation<Void, Never>] = []
+        var exclusive = false
     }
 
     private let state = Mutex(State())
@@ -200,6 +201,9 @@ final class PortsOpener: Sendable {
     func answerEach(_ call: PortsCall, with error: ForwardError) {
         state.withLock { $0.answers.append((call, error)) }
     }
+
+    /// Each connection opened from now on binds exclusively (`bindExclusively()`).
+    func bindEachExclusively() { state.withLock { $0.exclusive = true } }
 
     /// Opens from now on wait until `release()`.
     func hold() { state.withLock { $0.held = true } }
@@ -229,6 +233,7 @@ final class PortsOpener: Sendable {
         return try state.withLock { state throws(TransportError) in
             if !state.failures.isEmpty { throw state.failures.removeFirst() }
             let connection = PortsFakeConnection(configured: state.configured)
+            if state.exclusive { connection.bindExclusively() }
             for (call, error) in state.answers { connection.answer(call, with: error) }
             state.made.append(connection)
             return connection
