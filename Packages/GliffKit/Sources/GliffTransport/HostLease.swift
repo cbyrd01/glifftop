@@ -11,7 +11,7 @@ final class ConnectionActivity: Sendable {
 /// One user's hold on a host's shared connection (a tab's session, a Get Screens): the
 /// connection stays open while any lease does, and for a grace after the last one ends.
 public final class HostLease: Sendable {
-    private let owner: HostConnections
+    let owner: HostConnections
     let target: SSHTarget
     /// Asks the sign-in's questions if a move opens another connection.
     let asker: (any SignInAsker)?
@@ -41,6 +41,11 @@ public final class HostLease: Sendable {
     /// The connection this lease is on, and its number among the host's connections.
     var current: (id: Int, connection: any HostConnection) {
         state.withLock { ($0.id, $0.connection) }
+    }
+
+    /// The connection this lease is on, and its number; nil once `end()` has been called.
+    var liveConnection: (id: Int, connection: any HostConnection)? {
+        state.withLock { $0.ended ? nil : ($0.id, $0.connection) }
     }
 
     /// Takes the lease off its connection for a move: its place, or nil once it has ended. Until

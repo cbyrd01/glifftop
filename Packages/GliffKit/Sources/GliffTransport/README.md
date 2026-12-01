@@ -87,6 +87,17 @@ Owns the byte stream to a gliff-server: the `Transport` seam, and ssh.
   own (`spareChannelEnded()` says when that channel is gone); a lease that finds the connection
   full calls the spare's `yield` and takes that place without an open. A spare the host refuses
   lowers the connection's limit to the places in use.
+- **Port forwards' and files' own connection:** `BulkRoute` holds the app's two
+  `HostConnections` (`shared`, the sessions'; `separate`, for forwards and files, opened with no
+  asker, so in batch mode), the person's setting (`usesSeparate`, always false without
+  `separate`, observers told of each change), and the hosts whose separate open failed: those use
+  the shared connection until `connected(_:)`, a connect the person starts. `BulkTransport` opens
+  a channel on the separate connection while the route allows it, with no asker; on a failure it
+  opens it on the shared one, asking through the caller's asker, and marks the host once that
+  opened (not when the caller was cancelled, nor for an open begun before the last connect). A
+  changed host key there is logged as an error; the shared connection carries on.
+  `ForwardingLease` is what forwards are asked of: a `PassiveLease` (the shared connection) or a
+  `HostLease` (the separate one, kept open while held); `ConnectionKind` says which.
 - **Port forwards on a connection:** `HostConnection.forward(_:on:)` listens on one of this
   Mac's loopbacks (`Loopback`: 127.0.0.1 or ::1) and carries each connection to the host;
   `cancel(_:on:)` ends it; `configuredForwards` are the person's ssh_config forwards. A
