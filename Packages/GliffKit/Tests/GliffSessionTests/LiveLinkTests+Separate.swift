@@ -110,7 +110,8 @@
         let screen: LiveScreens.Screen
         let target: SSHTarget
         let directory: String
-        let separate = HostConnections(open: SystemSSH.opener())
+        /// Opened as the app opens it, marked as bulk traffic.
+        let separate = HostConnections(open: SystemSSH.opener(marking: .bulk))
         let route: BulkRoute
         let registry: PortsRegistry
         /// Kept: it tells `files` of the route's changes.

@@ -53,7 +53,7 @@
                         opens.add()
                         let command = SSHMasterCommand(
                             target: target, socket: sshd.directory.appending(path: "s").path,
-                            sshArguments: arguments)
+                            sshArguments: arguments, marking: .bulk)
                         return try await SystemSSHConnection.open(
                             command: command, executable: URL(filePath: SSHCommand.executable))
                     }, clock: ManualClock())

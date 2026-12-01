@@ -57,7 +57,7 @@ import Testing
     @Test func networkFailuresAreTheNetworksAnswers() {
         for failure in [
             ConnectFailure.hostNotFound, .localNameNotFound, .connectionRefused, .unreachable, .noRoute,
-            .sharedConnectionLost,
+            .sharedConnectionLost, .other("Connection reset by peer"),
         ] {
             #expect(BulkRoute.isNetwork(.exited(status: 255, failure: failure)))
         }

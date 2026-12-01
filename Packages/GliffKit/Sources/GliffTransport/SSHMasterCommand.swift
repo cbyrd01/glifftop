@@ -8,6 +8,7 @@
 ///   `-N`): a master with no command, in the foreground,
 ///   that ends with its process, opening none of the config's forwards.
 ///   `SystemSSHConnection` adds the config's `LocalForward`s itself, with `forward`.
+/// - `marking` is its `IPQoS` (`TrafficMarking`): `.bulk` for the separate connection's master.
 /// - With `asking`, the master may ask its questions through askpass: no `BatchMode=yes`,
 ///   ssh's stdin `/dev/null` (`-n`), `StrictHostKeyChecking` from `MasterAsking` first, and
 ///   `UpdateHostKeys=no` when it says so.
@@ -30,13 +31,15 @@ public struct SSHMasterCommand: Equatable, Sendable {
     public var connectTimeout: Bool
     /// How the master may ask its questions; nil: it never asks.
     public var asking: MasterAsking?
+    /// How the master's packets are marked.
+    public var marking: TrafficMarking
 
     public init(
         target: SSHTarget, socket: String, sshArguments: [String] = [], connectTimeout: Bool = false,
-        asking: MasterAsking? = nil
+        asking: MasterAsking? = nil, marking: TrafficMarking = .interactive
     ) {
-        (self.target, self.socket, self.sshArguments, self.connectTimeout, self.asking) =
-            (target, socket, sshArguments, connectTimeout, asking)
+        (self.target, self.socket, self.sshArguments, self.connectTimeout, self.asking, self.marking) =
+            (target, socket, sshArguments, connectTimeout, asking, marking)
     }
 
     public var master: [String] {
@@ -44,9 +47,9 @@ public struct SSHMasterCommand: Equatable, Sendable {
             "-o", "ControlMaster=yes", "-o", "ControlPersist=no", "-o", "ForkAfterAuthentication=no", "-S",
             socketArgument, "-N",
         ]
-        return SSHCommand.options(sshArguments, connectTimeout: connectTimeout, own: own, asking: asking) + [
-            "--", target.value,
-        ]
+        return SSHCommand.options(
+            sshArguments, connectTimeout: connectTimeout, own: own, asking: asking, marking: marking)
+            + ["--", target.value]
     }
 
     public var check: [String] { askMaster("check") }

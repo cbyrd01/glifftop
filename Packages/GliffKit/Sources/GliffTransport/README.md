@@ -11,7 +11,8 @@ Owns the byte stream to a gliff-server: the `Transport` seam, and ssh.
   of ssh.
 - **ssh:** `SSHTarget` checks what was typed (trimmed; no leading dash, whitespace, control
   characters, ssh_config wildcards or the shell characters ssh refuses), `SSHCommand` builds the
-  argv (`BatchMode=yes`, `StrictHostKeyChecking=yes` first so nothing can relax it, `IPQoS=ef`,
+  argv (`BatchMode=yes`, `StrictHostKeyChecking=yes` first so nothing can relax it, `IPQoS=ef`
+  (`TrafficMarking`; a master's `marking` may be `.bulk`, `af11`),
   keepalives that end a dead link after about a minute, a 10 s `ConnectTimeout` for a host that
   drops packets, added only when `ssh -G` (`SSHResolvedConfig`, read once per open, never
   logged) shows the person's ssh_config sets no timeout and no proxy (`SSHConnectTimeout`), `--`
@@ -89,10 +90,12 @@ Owns the byte stream to a gliff-server: the `Transport` seam, and ssh.
   lowers the connection's limit to the places in use.
 - **Port forwards' and files' own connection:** `BulkRoute` holds the app's two
   `HostConnections` (`shared`, the sessions'; `separate`, for forwards and files, opened with no
-  asker, so in batch mode), the person's setting (`usesSeparate`, always false without
-  `separate`, observers told of each change), and the hosts whose separate open failed: those use
-  the shared connection until `connected(_:fresh:)` with `fresh`, a connect the person starts, or
-  after a network failure (`isNetwork(_:)`), until any session start. `BulkTransport` opens a
+  asker, so in batch mode, the app's marked `.bulk`), the person's setting (`usesSeparate`,
+  always false without `separate`, observers told of each change), and the hosts whose separate
+  open failed: those use the shared connection until `connected(_:fresh:)` with `fresh`, a
+  connect the person starts, or after a network failure (`isNetwork(_:)`: the host not found or
+  not reached, the shared connection lost, or ssh's words for anything else, such as a reset),
+  until any session start. `BulkTransport` opens a
   channel on the separate connection while the route allows it, with no asker; on a failure it
   opens it on the shared one, asking through the caller's asker, and marks the host once that
   opened (not when the caller was cancelled, nor for an open begun before the last session start). A

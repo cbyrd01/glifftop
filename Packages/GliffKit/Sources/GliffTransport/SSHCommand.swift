@@ -6,7 +6,7 @@
 /// - `BatchMode=yes`: never prompt. `StrictHostKeyChecking=yes` comes before any other
 ///   option because ssh keeps the first value it sees, so neither the extra arguments nor
 ///   the person's ssh_config can relax host keys.
-/// - `IPQoS=ef`: OpenSSH 10 reads the old `lowdelay` keyword as no marking at all.
+/// - `IPQoS=ef`: `TrafficMarking.interactive`, the sessions' marking.
 /// - `ClearAllForwardings=yes`, also before the extra arguments: none of the config's port
 ///   forwards is opened (one on a busy port fails the ssh under `ExitOnForwardFailure yes`).
 /// - `ServerAliveInterval=10`, `ServerAliveCountMax=6`: a dead link ends after about a minute,
@@ -46,9 +46,10 @@ public struct SSHCommand: Equatable, Sendable {
     /// Every option before `--`, the safety ones first, then `own` (which the extra arguments
     /// can't change); shared with `ScreenListCommand` and `SSHMasterCommand`. With `asking`
     /// (a master that may ask), `-n` and its host-key rule replace BatchMode and strict checking.
+    /// `marking` gives the `IPQoS`, before the extra arguments; it counts only for a master.
     static func options(
         _ sshArguments: [String], connectTimeout: Bool = false, own: [String] = [],
-        asking: MasterAsking? = nil
+        asking: MasterAsking? = nil, marking: TrafficMarking = .interactive
     ) -> [String] {
         let safety =
             asking.map {
@@ -56,7 +57,7 @@ public struct SSHCommand: Equatable, Sendable {
                     + ($0.updateHostKeysOff ? ["-o", "UpdateHostKeys=no"] : [])
                     + ($0.addKeysToAgentOff ? ["-o", "AddKeysToAgent=no"] : [])
             } ?? ["-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes"]
-        return ["-T"] + safety + ["-o", "Compression=no", "-o", "IPQoS=ef"] + noConfigForwards + own
+        return ["-T"] + safety + ["-o", "Compression=no", "-o", marking.option] + noConfigForwards + own
             + sshArguments
             + ["-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=6"]
             + (connectTimeout ? SSHConnectTimeout.options : [])

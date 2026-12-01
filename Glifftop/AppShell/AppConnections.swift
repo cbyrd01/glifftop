@@ -9,8 +9,8 @@ import GliffTransport
 enum AppConnections {
     static let shared = HostConnections(open: SystemSSH.opener(helper: helper))
     /// Port forwards' and files' own connection to each host: batch mode, with no helper, so it
-    /// signs in with a key or agent or not at all.
-    static let separate = HostConnections(open: SystemSSH.opener())
+    /// signs in with a key or agent or not at all; its packets are marked as bulk traffic.
+    static let separate = HostConnections(open: SystemSSH.opener(marking: .bulk))
     /// Where port forwards and files go: the separate connection while Settings' setting is on
     /// and it opens, else the shared one.
     static let route = BulkRoute(

@@ -115,7 +115,8 @@ encode).
 
    **Use a separate connection for port forwards and files** (Settings ▸ Connection, on by
    default) gives forwards and file copies a second ssh connection to each host, so their
-   traffic doesn't queue behind the picture's. It signs in with your key or agent and shows
+   traffic doesn't queue behind the picture's; it is marked as bulk traffic (`af11`, the
+   picture's `ef`), for networks such as Wi-Fi that queue by it. It signs in with your key or agent and shows
    no sheet (an agent such as 1Password may still ask, in its own window); a host that would
    ask for a password, a passphrase or an unknown key uses the session's connection until the
    next connect.

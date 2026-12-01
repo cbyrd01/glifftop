@@ -40,13 +40,14 @@
         func open(
             _ environment: String, config: SSHResolvedConfig? = SSHResolvedConfig(resolved: ""),
             limit: Duration = .seconds(60), ceiling: Duration = .seconds(300),
+            marking: TrafficMarking = .interactive,
             asking answer: (@Sendable (SignInQuestion) async -> SignInAnswer)?
         ) async throws -> SystemSSHConnection {
             try await SystemSSHConnection.open(
                 target: SSHTarget("omarchy"), socket: socket, config: config,
                 questions: answer.map { Asker(answer: $0) }, helper: Self.helper,
                 executable: stub(environment),
-                ssh: "/bin/bash", limit: limit, ceiling: ceiling)
+                ssh: "/bin/bash", limit: limit, ceiling: ceiling, marking: marking)
         }
 
         func file(_ name: String) -> String? {
@@ -126,6 +127,13 @@
             let connection = try await open("", asking: nil)
             #expect(file("args")?.contains("BatchMode=yes") == true)
             #expect(file("bridge") == "")
+            await connection.close()
+        }
+
+        @Test func aBulkOpenMarksItsMasterAF11() async throws {
+            let connection = try await open("", marking: .bulk, asking: nil)
+            #expect(file("args")?.contains("IPQoS=af11") == true)
+            #expect(file("args")?.contains("IPQoS=ef") == false)
             await connection.close()
         }
 
