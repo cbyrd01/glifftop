@@ -30,7 +30,7 @@ public struct MacroSequence: Sendable {
                 } body: { [start] in
                     await start(request.macro, request.context, request.access)
                 }
-            await report(request.runID, run ?? MacroRun(result: .stopped, duration: .zero))
+            await report(request.runID, run ?? MacroRun(result: .stopped, duration: .zero, mayHaveRun: false))
         }
     }
 

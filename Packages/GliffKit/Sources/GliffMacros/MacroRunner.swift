@@ -34,11 +34,12 @@ public struct MacroRunner: Sendable {
         }
         return MacroRun(
             result: attempt.result, duration: duration, output: attempt.output?.kept ?? [],
-            droppedBytes: attempt.output?.dropped ?? 0, channelError: attempt.channelError)
+            droppedBytes: attempt.output?.dropped ?? 0, channelError: attempt.channelError,
+            mayHaveRun: attempt.output != nil)
     }
 
-    /// A run's result, its output, and the channel's own failure when it kept the run from
-    /// starting.
+    /// A run's result, its output (set once the text is sent), and the channel's own failure
+    /// when it kept the run from starting.
     struct Attempt {
         var result: MacroResult
         var output: MacroOutput?

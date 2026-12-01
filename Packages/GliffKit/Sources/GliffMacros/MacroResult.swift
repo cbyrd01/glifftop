@@ -92,6 +92,9 @@ public struct MacroRun: Sendable {
     /// The channel's own failure, when it kept the run from starting (no connection, a full
     /// one, or a refusal): a `before` run passes the sign-in's failure on.
     public let channelError: TransportError?
+    /// Whether its text was sent, so the script may have run on the host: false for a run
+    /// stopped before its turn or before its channel opened.
+    public let mayHaveRun: Bool
 
     /// How long it ran, in tenths of a second: "0.8 s".
     public var time: String {
@@ -101,9 +104,9 @@ public struct MacroRun: Sendable {
 
     public init(
         result: MacroResult, duration: Duration, output: [UInt8] = [], droppedBytes: Int = 0,
-        channelError: TransportError? = nil
+        channelError: TransportError? = nil, mayHaveRun: Bool = true
     ) {
         (self.result, self.duration, self.output) = (result, duration, output)
-        (self.droppedBytes, self.channelError) = (droppedBytes, channelError)
+        (self.droppedBytes, self.channelError, self.mayHaveRun) = (droppedBytes, channelError, mayHaveRun)
     }
 }

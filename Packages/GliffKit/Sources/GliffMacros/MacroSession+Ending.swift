@@ -67,7 +67,8 @@ extension MacroSession {
     }
 
     /// A run's result: logged, and once its batch is done, the session started or the departing
-    /// one ended. A `before` run that couldn't sign in ends the start with that failure; a failed
+    /// one ended. A `before` run that couldn't sign in ends the start with that failure (a shared
+    /// connection lost as its channel opened doesn't: the session opens its own); a failed
     /// "Stop the session if this fails" macro at a person's connect stops the session. Either
     /// cancels the rest of its batch. A "first connect only" macro that never started may run
     /// again in the connection; one that started, even if stopped, doesn't.
@@ -78,10 +79,12 @@ extension MacroSession {
         guard let request = batch.pending.removeValue(forKey: runID) else { return [] }
         running[id] = batch.pending.isEmpty ? nil : batch
         if case .notStarted = run.result { ranOnce.remove(request.macro.id) }
+        if !run.mayHaveRun { ranOnce.remove(request.macro.id) }
         let log = MacroAction.log(MacroLogEntry(request.macro, context: request.context, run: run))
         guard !batch.cancelled else { return [log] }
         let ending: MacroAction? =
-            if batch.moment == .before, run.result == .notStarted(.noConnection), let error = run.channelError
+            if batch.moment == .before, run.result == .notStarted(.noConnection),
+                let error = run.channelError, !Self.lostShared(error)
             {
                 .failStart(error)
             } else if batch.stops, request.macro.stopsSessionOnFailure, run.result.countsAsFailure {
@@ -100,6 +103,11 @@ extension MacroSession {
         case .disconnect: return [log, .endDepartingSession(id)]
         case .ready, .manual: return [log]
         }
+    }
+
+    /// Another window's master lost as this channel opened, whatever ssh's status.
+    private static func lostShared(_ error: TransportError) -> Bool {
+        if case .exited(_, .sharedConnectionLost) = error { true } else { false }
     }
 
     /// Disconnect, closing or quitting: the questions close, the window's other runs stop, and

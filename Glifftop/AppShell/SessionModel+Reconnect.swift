@@ -43,13 +43,13 @@ extension SessionModel {
     }
 
     /// Reconnect Now, Connection ▸ Reconnect (⇧⌘R): cuts a countdown short; on a quiet link,
-    /// ends the session and tries at once; after an end, Try Again.
+    /// ends the session and tries at once; after an end that offers it, Try Again.
     func reconnectNow() {
         if let run = reconnectRun {
             run.asked = true
             // During a try it does nothing: the next automatic try isn't the person's.
             Task { if await run.reconnector?.reconnectNow() == false { run.asked = false } }
-        } else if phase == .ended {
+        } else if offersTryAgain {
             tryAgain()
         } else if phase == .streaming, !quitting {
             // Asked for: it counts afresh.

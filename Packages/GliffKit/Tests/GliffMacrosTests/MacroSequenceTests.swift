@@ -103,8 +103,13 @@ import Testing
         let batch = try batch(["B", "C"])
         sequence.stop(runID: batch.requests[1].runID)
         var results: [MacroResult] = []
-        await sequence.run(batch) { _, run in results.append(run.result) }
+        var mayHaveRun: [Bool] = []
+        await sequence.run(batch) { _, run in
+            results.append(run.result)
+            mayHaveRun.append(run.mayHaveRun)
+        }
         #expect(started.withLock { $0 } == ["B"])
         #expect(results == [.exited(0), .stopped])
+        #expect(mayHaveRun == [true, false])
     }
 }

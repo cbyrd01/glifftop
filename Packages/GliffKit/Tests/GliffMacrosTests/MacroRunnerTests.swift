@@ -71,7 +71,8 @@ struct MacroRunnerTests {
         let host = ScriptedHost([.start, .text("working")])
         let task = try await started(host)
         task.cancel()
-        #expect(await task.value.result == .stopped)
+        let run = await task.value
+        #expect(run.result == .stopped && run.mayHaveRun)
         #expect(await within(.seconds(5)) { host.channels.allSatisfy(\.closed) })
     }
 
@@ -100,7 +101,7 @@ struct MacroRunnerTests {
     /// A cancel that comes as the channel opens writes nothing: the script never runs.
     @Test func aCancelAsTheChannelOpensWritesNothing() async throws {
         let (run, host) = try await run([.start, .trailer("exit 0")], cancelsOnOpen: true)
-        #expect(run.result == .stopped)
+        #expect(run.result == .stopped && !run.mayHaveRun)
         #expect(host.channels.map(\.writes.count) == [0])
         #expect(await within(.seconds(5)) { host.channels.allSatisfy(\.closed) })
     }

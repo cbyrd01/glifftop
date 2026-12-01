@@ -114,6 +114,17 @@ import Testing
         #expect(actions.failsStart.isEmpty && actions.startsSession)
     }
 
+    /// Another window's master lost as the channel opened: the session's own connect opens a
+    /// new one, as it would with no macro.
+    @Test mutating func aLostSharedConnectionIsNotASignInFailure() {
+        let list = [fixture.macro("Wake", .before)]
+        let request = fixture.connect(.person, list).requests[0]
+        let failure = TransportError.exited(status: 255, failure: .sharedConnectionLost)
+        let run = MacroRun(result: .notStarted(.noConnection), duration: .zero, channelError: failure)
+        let actions = fixture.handle(.finished(runID: request.runID, run))
+        #expect(actions.failsStart.isEmpty && actions.startsSession)
+    }
+
     @Test(arguments: [false, true])
     mutating func aBeforeMacroWithABadMonitorNameIsLogged(stops: Bool) {
         let list = [fixture.macro("Wake", .before, stops: stops)]
@@ -123,6 +134,20 @@ import Testing
         #expect(actions.logged["Wake"] == .badMonitorName)
         #expect(actions.stopsSession == stops)
         #expect(actions.startsSession == !stops)
+    }
+
+    /// Run Macro is the person's: it asks again and may sign in, with the window's asker.
+    @Test mutating func runMacroMayOpenAConnectionWithTheWindowsAsker() {
+        final class Asker: SignInAsker {
+            func ask(_ question: SignInQuestion) async -> SignInAnswer { .cancel }
+        }
+        let asker = Asker()
+        let layout = fixture.macro("Layout", .manual)
+        _ = fixture.finish(fixture.connect(.person, [layout], access: MacroAccess(fresh: true, asker: asker)))
+        _ = fixture.reach([layout])
+        let access = fixture.handle(.runMacro(id: layout.id, list: [layout])).batches[0].requests[0].access
+        #expect(access.fresh && access.opening)
+        #expect(access.asker as? Asker === asker)
     }
 
     @Test mutating func runMacroWaitsForACancelledRunToEnd() {
@@ -138,6 +163,16 @@ import Testing
     @Test mutating func aFirstConnectMacroThatNeverStartedRunsAtTheNextTry() {
         let layout = fixture.macro("Layout", .ready, runs: .firstConnect)
         _ = fixture.finish(fixture.live([layout]), with: .notStarted(.noConnection))
+        _ = fixture.connect(.reconnectTry, [layout])
+        #expect(fixture.reach([layout]).ran == ["Layout"])
+    }
+
+    /// Stopped before its text was sent (its turn never came, or a cancel as the channel opened).
+    @Test mutating func aFirstConnectMacroStoppedBeforeItsTextWasSentRunsAtTheNextTry() {
+        let layout = fixture.macro("Layout", .ready, runs: .firstConnect)
+        let request = fixture.live([layout]).batches[0].requests[0]
+        let unsent = MacroRun(result: .stopped, duration: .zero, mayHaveRun: false)
+        _ = fixture.handle(.finished(runID: request.runID, unsent))
         _ = fixture.connect(.reconnectTry, [layout])
         #expect(fixture.reach([layout]).ran == ["Layout"])
     }

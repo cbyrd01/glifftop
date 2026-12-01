@@ -53,6 +53,8 @@ public struct MacroSession: Sendable {
     var phase = Phase.idle
     var kind = MacroConnectKind.person
     var screen = ScreenChoice.focused
+    /// The window's sign-in asker, from its connect, for Run Macro's runs.
+    var asker: (any SignInAsker)?
     var answers: [UUID: Answered] = [:]
     var ranOnce: Set<UUID> = []
     var questions: Questions?
@@ -114,6 +116,7 @@ public struct MacroSession: Sendable {
             actions += cancel { $0.moment == .before || $0.moment == .ready }
         }
         (self.kind, self.screen, phase) = (kind, screen, .connecting)
+        asker = access.asker
         if kind.startsConnection {
             let unasked = [MacroMoment.before, .ready, .disconnect]
                 .flatMap { planned($0, in: list) }
@@ -148,11 +151,12 @@ public struct MacroSession: Sendable {
     }
 
     /// `macro` run as `manual`, with its own limit; a `disconnect` macro's is a `manual` one's.
+    /// The person asked, so it asks again and may open a connection, with the window's asker.
     private mutating func runManual(_ macro: Macro) -> [MacroAction] {
         var run = macro
         run.moment = .manual
         if macro.moment == .disconnect { run.timeLimit = MacroMoment.manual.defaultLimit }
-        return start(.manual, ([run], []), access: MacroAccess()).actions
+        return start(.manual, ([run], []), access: MacroAccess(fresh: true, asker: asker)).actions
     }
 
     /// Whether a run of macro `id` hasn't reported yet, a cancelled one included: it goes on
