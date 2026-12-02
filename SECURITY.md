@@ -43,9 +43,9 @@ the latest commit on `main` is supported.
   (with ⇧, ⌃ or ⌥), only while a Glifftop window has input captured, re-posting them to
   Glifftop alone, with the modifier changes made while such a chord is held; every other key
   passes untouched, and nothing is recorded or logged but counts. It lets go within 500 ms
-  of Glifftop no longer answering, and another app's secure input blinds it. The tap exists
-  only while Glifftop takes chords (in front, with input captured): it is made then and
-  removed as soon as either ends, so it isn't there to read keys the rest of the time.
+  of Glifftop no longer answering, and secure input blinds it. The tap exists only while
+  Glifftop takes chords (in front, with input captured): it is made then and removed as soon
+  as either ends, so it isn't there to read keys the rest of the time.
 - **Revoking Accessibility** from an app while its event tap exists can stop the Mac's
   keyboard input until you log out (a macOS bug, whatever the tap does). Glifftop's tap exists
   only while it is in front and capturing, so turning Glifftop off in System Settings, while

@@ -88,10 +88,11 @@ encode).
    ⌘Tab and ⌘Space stay the Mac's unless you turn on **Settings ▸ General ▸ Send ⌘Tab and
    ⌘Space to the host** (off by default). It needs the Accessibility permission, and then
    sends them, with ⇧, ⌃ or ⌥ too, to the host while input is captured: anywhere under
-   Capture, only over the picture under Integrated. While another app has secure input on (a
-   password field, Terminal's Secure Keyboard Entry), the Mac keeps them, and Settings says
-   so. Two limits: a chord pressed just as input leaves the host (within about a twentieth
-   of a second) can reach neither the host nor the Mac, so press it again; and while a
+   Capture, only over the picture under Integrated. While secure input is on with Glifftop
+   in front (a password field: Glifftop's own sign-in sheet, or another app that keeps secure
+   input on in the background), the Mac keeps them, and Settings says so. Two limits: a
+   chord pressed just as input leaves the host (within about a twentieth of a second) can
+   reach neither the host nor the Mac, so press it again; and while a
    launcher's panel that leaves Glifftop in front, such as Raycast's or Alfred's, has the
    keyboard, they still go to the host. The event tap behind it exists only while Glifftop is
    in front with input captured. Revoking an app's Accessibility while its tap exists can stop
