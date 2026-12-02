@@ -19,4 +19,16 @@ import Testing
         let outcome = try await failing.resultWithin()
         #expect(throws: TimedOut.self) { try outcome.get() }
     }
+
+    /// Stopping the bound's timer once the task has ended never ends the wait as timed out. The
+    /// bound is long, so only that race, not a loaded machine, can time a wait out.
+    @Test func aTaskThatEndsNeverTimesOut() async {
+        let timedOut = await withTaskGroup(of: Bool.self) { group in
+            for _ in 0..<5_000 {
+                group.addTask { (try? await Task { 1 }.valueWithin(.seconds(600))) == nil }
+            }
+            return await group.reduce(0) { $0 + ($1 ? 1 : 0) }
+        }
+        #expect(timedOut == 0)
+    }
 }

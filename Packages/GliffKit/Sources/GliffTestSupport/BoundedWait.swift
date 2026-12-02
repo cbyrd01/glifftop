@@ -16,8 +16,10 @@ extension Task {
         let waiter = OnceWaiter<Result<Success, Failure>>()
         let outcome = await withCheckedContinuation { continuation in
             waiter.start(continuation)
+            // Only a sleep that ran its length ends the wait: a timer cancelled because the
+            // task ended must not answer before the task's own outcome does.
             let timer = Task<Void, Never> {
-                try? await Task<Never, Never>.sleep(for: limit)
+                do { try await Task<Never, Never>.sleep(for: limit) } catch { return }
                 waiter.resume(with: nil)
             }
             Task<Void, Never> {
