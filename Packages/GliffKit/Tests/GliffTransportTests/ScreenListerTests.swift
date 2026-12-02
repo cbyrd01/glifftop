@@ -78,11 +78,15 @@
             #expect(await failure("head -c 2000000 /dev/zero") == .tooLarge)
         }
 
-        /// Output that never ends is stopped at once, not after close()'s grace periods.
-        @Test func endlessOutputStopsQuickly() async {
-            let start = ContinuousClock.now
-            #expect(await failure("exec cat /dev/zero") == .tooLarge)
-            #expect(ContinuousClock.now - start < .seconds(1.5))
+        /// Output that never ends is stopped at once, not after close()'s grace periods. Timed
+        /// from the shell's start, which a busy machine can take seconds to reach.
+        @Test func endlessOutputStopsQuickly() async throws {
+            let started = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: started) }
+            #expect(await failure(": > '\(started.path)'; exec cat /dev/zero") == .tooLarge)
+            let start = try #require(
+                try FileManager.default.attributesOfItem(atPath: started.path)[.modificationDate] as? Date)
+            #expect(Date.now.timeIntervalSince(start) < 1.5)
         }
 
         /// Whoever asked went away (the host was edited): cancelled, not a timeout.

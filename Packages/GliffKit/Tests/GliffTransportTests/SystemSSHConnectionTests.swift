@@ -68,10 +68,11 @@
             await connection.close()
         }
 
-        /// The limit leaves a busy machine time to start ssh and the helper before the question.
+        /// The limit leaves a busy machine time to start ssh and the helper before the question,
+        /// which then lasts longer than the limit.
         @Test func aQuestionPausesTheSignInLimit() async throws {
-            let connection = try await open("STUB_ASK=\"\(Self.password)\"", limit: .seconds(3)) { _ in
-                try? await Task.sleep(for: .seconds(4))
+            let connection = try await open("STUB_ASK=\"\(Self.password)\"", limit: .seconds(10)) { _ in
+                try? await Task.sleep(for: .seconds(11))
                 return .secret(SignInSecret(copying: "pw"))
             }
             #expect(file("answer") == "pw")
@@ -82,7 +83,7 @@
         @Test func theCeilingEndsALongQuestion() async throws {
             let asked = Mutex(false)
             await #expect(throws: TransportError.exited(status: 255, failure: .signInTimedOut)) {
-                try await self.open("STUB_ASK=\"\(Self.password)\"", ceiling: .seconds(3)) { _ in
+                try await self.open("STUB_ASK=\"\(Self.password)\"", ceiling: .seconds(10)) { _ in
                     asked.withLock { $0 = true }
                     try? await Task.sleep(for: .seconds(30))
                     return .cancel

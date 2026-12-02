@@ -55,31 +55,37 @@
             #expect(ExitGrace.closes(descriptor, readSinceLastCheck: false, check: ExitGrace.checks))
         }
 
-        /// A grandchild holding the pipes, quiet: the output still ends about a second after the
-        /// process, with what it wrote.
-        @Test func aQuietGrandchildLetsTheOutputEnd() async throws {
+        /// What `script` writes, and how long after the shell's exit its output ends. Timed from
+        /// the exit, not the launch: a busy machine can take seconds to start the shell.
+        private func outputEnd(_ script: String) async throws -> (output: String, afterExit: Duration) {
             let connection = try ProcessConnection.launch(
-                executable: URL(filePath: "/bin/sh"), arguments: ["-c", "echo omarchy; (sleep 4) & exit 0"],
+                executable: URL(filePath: "/bin/sh"), arguments: ["-c", script],
                 classify: SSHErrorClassifier.classify)
-            let start = ContinuousClock.now
-            var bytes: [UInt8] = []
-            for try await chunk in connection.incoming { bytes += chunk }
-            #expect(String(decoding: bytes, as: UTF8.self) == "omarchy\n")
-            #expect(ContinuousClock.now - start < .seconds(3))
+            let reader = Task {
+                var bytes: [UInt8] = []
+                for try await chunk in connection.incoming { bytes += chunk }
+                return (bytes, ContinuousClock.now)
+            }
+            #expect(await connection.waitForExit(within: .seconds(30)))
+            let exited = ContinuousClock.now
+            let (bytes, ended) = try await reader.value
+            return (String(decoding: bytes, as: UTF8.self), ended - exited)
+        }
+
+        /// A grandchild holding the pipes, quiet: the output still ends about a second after the
+        /// process, with what it wrote, not when the grandchild does.
+        @Test func aQuietGrandchildLetsTheOutputEnd() async throws {
+            let (output, afterExit) = try await outputEnd("echo omarchy; (sleep 10) & exit 0")
+            #expect(output == "omarchy\n")
+            #expect(afterExit < .seconds(3))
         }
 
         /// A grandchild writing on: the output ends at the first check, not the last.
         @Test func aWritingGrandchildLetsTheOutputEnd() async throws {
-            let connection = try ProcessConnection.launch(
-                executable: URL(filePath: "/bin/sh"),
-                arguments: [
-                    "-c",
-                    "(i=0; while [ $i -lt 80 ]; do echo omarchy; sleep 0.05; i=$((i+1)); done) & exit 0",
-                ],
-                classify: SSHErrorClassifier.classify)
-            let start = ContinuousClock.now
-            for try await _ in connection.incoming {}
-            #expect(ContinuousClock.now - start < .seconds(3))
+            let (_, afterExit) = try await outputEnd(
+                "(i=0; while [ $i -lt 200 ]; do echo omarchy; sleep 0.05; i=$((i+1)); done) & exit 0"
+            )
+            #expect(afterExit < .seconds(3))
         }
     }
 #endif
