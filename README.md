@@ -56,11 +56,19 @@ as does a monitor of Hyprland's headless backend (`HEADLESS-N`, such as a contai
 there the Mac pointer is hidden and the host's shows, a frame behind.
 
 A Hyprland config reload on the host resets a virtual screen to the config's default mode.
-Omarchy runs one when switching themes, and by default Hyprland reloads by itself when its
-config files are saved. gliff-server 0.4.3 then stops sending pictures: the window freezes
-while the connection stays up. Leaving the window at a different size brings it back
+Omarchy runs one when switching themes and after an update, and by default Hyprland reloads by
+itself when its config files are saved. gliff-server 0.4.3 then stops sending pictures: the
+window freezes or stays black while the connection stays up. Leaving the window at a clearly
+different size brings it back
 ([omacom/gliff#91](https://github.com/omacom/gliff/issues/91); the open
-[PR #92](https://github.com/omacom/gliff/pull/92) fixes it).
+[omacom/gliff#92](https://github.com/omacom/gliff/pull/92) fixes it).
+
+On Omarchy 4.5.0, a virtual screen shows black for up to about a second each time it's
+resized, for example when the tab bar appears or goes: Omarchy's shell hides its wallpaper
+and loads it again. Omarchy 4.6.0 doesn't hide it (in its release candidates;
+[omacom/omarchy#17229](https://github.com/omacom/omarchy/pull/17229)), and the open
+[omacom/omarchy#14084](https://github.com/omacom/omarchy/pull/14084) keeps the old wallpaper
+while the new one loads.
 
 ## Requirements
 
