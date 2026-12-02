@@ -113,7 +113,8 @@ struct ChannelMode: Sendable {
 /// The stream `ChannelTransport` hands out: the current channel's bytes, through refusals.
 final class LeasedChannel: ByteConnection {
     let incoming: AsyncThrowingStream<[UInt8], any Error>
-    private let continuation: AsyncThrowingStream<[UInt8], any Error>.Continuation
+    /// The channel's bytes not yet taken by the reader of `incoming`.
+    private let unread = UnreadBytes()
     private let lease: HostLease
     private let request: ChannelRequest
     private let mode: ChannelMode
@@ -139,14 +140,17 @@ final class LeasedChannel: ByteConnection {
         lease: HostLease, request: ChannelRequest, mode: ChannelMode, channel: any ByteConnection,
         silenceLimit: Duration, clock: any Clock<Duration>
     ) {
-        (incoming, continuation) = AsyncThrowingStream.makeStream()
+        incoming = unread.stream()
         (self.lease, self.request, self.mode) = (lease, request, mode)
         (self.silenceLimit, self.clock) = (silenceLimit, clock)
         state = Mutex(State(channel: channel, lastHeard: lease.activityMark))
     }
 
     func start() {
-        continuation.onTermination = { _ in Task { await self.close() } }
+        unread.whenReaderGone { [weak self] in
+            guard let self else { return }
+            Task { await self.close() }
+        }
         let pump = Task { await self.pump() }
         state.withLock { $0.pump = pump }
     }
@@ -194,9 +198,9 @@ final class LeasedChannel: ByteConnection {
             }
         }
         if state.withLock({ $0.closed }) {
-            continuation.finish()
+            unread.finish()
         } else {
-            continuation.finish(throwing: failure)
+            unread.finish(throwing: failure)
         }
         await close()
     }
@@ -221,7 +225,7 @@ final class LeasedChannel: ByteConnection {
                     state.kept = nil
                     state.lastHeard = mark
                 }
-                continuation.yield(chunk)
+                if !unread.append(chunk) { return UnreadBytes.fellBehind }
             }
             return nil
         } catch {
