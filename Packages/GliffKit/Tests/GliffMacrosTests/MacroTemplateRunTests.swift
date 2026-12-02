@@ -92,7 +92,8 @@ struct MacroTemplateRunTests {
             "GLIFF_HEADLESS": "1",
         ]
         let script = MacroTemplates.omarchyLayout.script
-        return try await runProcess("/bin/sh", ["-c", script], environment: environment).status
+        return try await runProcess("/bin/sh", ["-c", script], environment: environment, stderr: .discarded)
+            .status
     }
 
     /// The workspace of each window, in the order they opened.

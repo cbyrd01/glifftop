@@ -25,5 +25,20 @@
             let run = Task { try await runProcess("/bin/sh", ["-c", "exit 3"], input: input) }
             #expect(try await run.valueWithin().status == 3)
         }
+
+        /// Merged, stderr comes in the output with stdout.
+        @Test func mergedStderrIsInTheOutput() async throws {
+            let run = Task {
+                try await runProcess("/bin/sh", ["-c", "echo out; echo err >&2"], stderr: .merged)
+            }
+            #expect(try await run.valueWithin().text == "out\nerr\n")
+        }
+
+        /// Discarded, stderr is /dev/null: the program checks its own.
+        @Test func discardedStderrIsTheNullDevice() async throws {
+            let isNull = "[ \"$(stat -L -f %d:%i /dev/fd/2)\" = \"$(stat -f %d:%i /dev/null)\" ]"
+            let run = Task { try await runProcess("/bin/sh", ["-c", isNull], stderr: .discarded) }
+            #expect(try await run.valueWithin().status == 0)
+        }
     }
 #endif

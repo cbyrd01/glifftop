@@ -64,10 +64,6 @@ jobs:
         run: mise exec -- scripts/cargo-net.sh fetch --locked
       - name: Gate
         run: mise exec -- scripts/test.sh
-      # TEMPORARY, never merged: the timing flakes' diagnosis.
-      - name: Diagnose the timing flakes
-        if: ${{ always() }}
-        run: scripts/ci-diag.sh 4
 
   workflows:
     name: Workflow audit

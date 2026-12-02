@@ -75,7 +75,7 @@
                 environment(signature: signature, runtimeDirectory: runtimeDirectory) + [
                     "/bin/sh", "-c", script,
                 ]
-            return try await runProcess("/usr/bin/env", arguments, mergingStderr: true)
+            return try await runProcess("/usr/bin/env", arguments, stderr: .merged)
         }
 
         deinit {

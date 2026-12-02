@@ -44,7 +44,9 @@ import Testing
 
     @Test(arguments: MacroTemplates.all)
     func templatesParseUnderSh(template: MacroTemplate) async throws {
-        #expect(try await runProcess("/bin/sh", ["-n"], input: Data(template.script.utf8)).status == 0)
+        #expect(
+            try await runProcess("/bin/sh", ["-n"], input: Data(template.script.utf8), stderr: .discarded)
+                .status == 0)
     }
 
     /// Omarchy Layout waits up to 15 s for each of its three windows: its limit covers them.
