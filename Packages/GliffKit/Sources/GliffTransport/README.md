@@ -199,7 +199,11 @@ Owns the byte stream to a gliff-server: the `Transport` seam, and ssh.
   `SSHCommand.remoteCommand` is the session's command line for a channel, as ssh sends it.
 - **Processes (macOS only):** `ProcessTransport` runs a program and speaks over its stdin/stdout
   through `DispatchIO` (never blocking the cooperative pool); it keeps stderr's last 16 KiB for
-  the classifier. `SystemSSHTransport` is that with `/usr/bin/ssh` and `SSHCommand.arguments`,
+  the classifier. Its stdout, like a `ChannelTransport` channel's bytes, waits for the reader of
+  `incoming` in an `UnreadBytes`, at most 128 MiB: past that the connection ends with
+  `UnreadBytes.fellBehind`, so a reader that falls behind or stops costs bounded memory. The
+  limit stops runaway output, not a stream's own flow (gliff-server keeps about twice the
+  link's bandwidth-delay product in flight). `SystemSSHTransport` is that with `/usr/bin/ssh` and `SSHCommand.arguments`,
   after the `ssh -G` probe; cancelled by then, it throws `.cancelled` without starting ssh, as
   `ProcessOutput` does. `close()` closes stdin, waits 2 s, SIGTERMs, waits 1 s, SIGKILLs, and
   returns once the process is reaped; it also runs when the reader of `incoming` goes away.
