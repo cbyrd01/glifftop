@@ -1,0 +1,26 @@
+#if os(macOS)
+    import Foundation
+    import GliffTestSupport
+    import Testing
+
+    /// GliffTestSupport's `runProcess`, which this target's helpers run their shells through.
+    @Suite(.timeLimit(.minutes(1))) struct RunProcessTests {
+        /// Input past a pipe's buffer, to a program that answers as it reads, still all comes
+        /// back: the input is written while the output is read.
+        @Test func aLargeInputIsEchoedWhole() async throws {
+            let input = Data((0..<(1 << 20)).map { _ in UInt8.random(in: 0...255) })
+            let run = Task { try await runProcess("/bin/cat", [], input: input) }
+            let result = try await run.valueWithin()
+            #expect(result.status == 0)
+            #expect(result.output == input)
+        }
+
+        /// A program that exits without reading its input still gives its status: the unread
+        /// input is no SIGPIPE and no error.
+        @Test func aProgramThatIgnoresItsInputGivesItsStatus() async throws {
+            let input = Data(count: 1 << 20)
+            let run = Task { try await runProcess("/bin/sh", ["-c", "exit 3"], input: input) }
+            #expect(try await run.valueWithin().status == 3)
+        }
+    }
+#endif

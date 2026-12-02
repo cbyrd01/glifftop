@@ -1,5 +1,6 @@
 #if os(macOS)
     import Foundation
+    import GliffTestSupport
     import GliffTransport
     import Synchronization
     import Testing
@@ -237,15 +238,10 @@
         @Test(arguments: [PortWatchScriptTests.nonce, "x;y $z"]) func theCommandRunsThroughShellQuoting(
             _ nonce: String
         ) async throws {
-            let process = Process()
-            process.executableURL = URL(filePath: "/bin/sh")
-            process.arguments = ["-c", PortWatchCommand.make(nonce: nonce, proc: root.path + "/none")]
-            process.environment = ["PATH": stubs.path + ":/usr/bin:/bin"]
-            let output = Pipe()
-            process.standardOutput = output
-            try process.run()
-            process.waitUntilExit()
-            let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            let command = PortWatchCommand.make(nonce: nonce, proc: root.path + "/none")
+            let text = try await runProcess(
+                "/bin/sh", ["-c", command], environment: ["PATH": stubs.path + ":/usr/bin:/bin"]
+            ).text
             #expect(text == "B \(nonce) none\nE \(nonce)\n")
         }
 

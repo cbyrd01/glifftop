@@ -1,4 +1,5 @@
 import Foundation
+import GliffTestSupport
 import Testing
 
 @testable import GliffMacros
@@ -42,19 +43,8 @@ import Testing
     }
 
     @Test(arguments: MacroTemplates.all)
-    func templatesParseUnderSh(template: MacroTemplate) throws {
-        let process = Process()
-        process.executableURL = URL(filePath: "/bin/sh")
-        process.arguments = ["-n"]
-        let input = Pipe()
-        process.standardInput = input
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        try input.fileHandleForWriting.write(contentsOf: Data(template.script.utf8))
-        try input.fileHandleForWriting.close()
-        process.waitUntilExit()
-        #expect(process.terminationStatus == 0)
+    func templatesParseUnderSh(template: MacroTemplate) async throws {
+        #expect(try await runProcess("/bin/sh", ["-n"], input: Data(template.script.utf8)).status == 0)
     }
 
     /// Omarchy Layout waits up to 15 s for each of its three windows: its limit covers them.
