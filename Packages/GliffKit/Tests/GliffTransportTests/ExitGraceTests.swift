@@ -18,18 +18,33 @@
 
         /// The reader is late: nothing read since the last check, the bytes still in the pipe.
         @Test func aPipeWithBytesWaitingStaysOpen() throws {
-            let full = try pipe("omarchy")
-            #expect(
-                !ExitGrace.closes(
-                    full.fileHandleForReading.fileDescriptor, readSinceLastCheck: false, check: 1))
+            try expectStaysOpen(try pipe("omarchy"))
         }
 
         /// An end no reader has seen yet waits too.
         @Test func aPipeWithItsEndWaitingStaysOpen() throws {
-            let ended = try pipe(ended: true)
+            try expectStaysOpen(try pipe(ended: true))
+        }
+
+        /// Expects `pipe` to stay open at the first check. A failure says what its read end
+        /// held: whether it was still open and the same pipe (another test closing or reusing
+        /// its descriptor), and what `poll` saw.
+        private func expectStaysOpen(_ pipe: Pipe) throws {
+            let descriptor = pipe.fileHandleForReading.fileDescriptor
+            var before = stat()
+            try #require(fstat(descriptor, &before) == 0)
+            let closes = ExitGrace.closes(descriptor, readSinceLastCheck: false, check: 1)
+            var after = stat()
+            let open = fstat(descriptor, &after) == 0
+            var entry = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)
+            let ready = poll(&entry, 1, 0)
+            withExtendedLifetime(pipe) {}
             #expect(
-                !ExitGrace.closes(
-                    ended.fileHandleForReading.fileDescriptor, readSinceLastCheck: false, check: 1))
+                !closes,
+                """
+                descriptor \(descriptor): open \(open), same pipe \(open && after.st_ino == before.st_ino), \
+                poll \(ready), revents \(entry.revents)
+                """)
         }
 
         /// A grandchild holds it, quiet.
@@ -51,41 +66,48 @@
         @Test func theLastCheckClosesAnyway() throws {
             let full = try pipe("omarchy")
             let descriptor = full.fileHandleForReading.fileDescriptor
-            #expect(!ExitGrace.closes(descriptor, readSinceLastCheck: false, check: ExitGrace.checks - 1))
-            #expect(ExitGrace.closes(descriptor, readSinceLastCheck: false, check: ExitGrace.checks))
+            withExtendedLifetime(full) {
+                #expect(!ExitGrace.closes(descriptor, readSinceLastCheck: false, check: ExitGrace.checks - 1))
+                #expect(ExitGrace.closes(descriptor, readSinceLastCheck: false, check: ExitGrace.checks))
+            }
         }
 
-        /// What `script` writes, and how long after the shell's exit its output ends. Timed from
-        /// the exit, not the launch: a busy machine can take seconds to start the shell.
-        private func outputEnd(_ script: String) async throws -> (output: String, afterExit: Duration) {
+        /// A loop writing `omarchy` lines for 8 s, the date checked after each thousand.
+        private static let writesForEightSeconds = """
+            end=$(($(date +%s) + 8)); while [ "$(date +%s)" -lt "$end" ]; do \
+            i=0; while [ "$i" -lt 1000 ]; do echo omarchy; i=$((i + 1)); done; done
+            """
+
+        /// What a shell writes that runs `first`, starts `grandchild` holding its pipes, and
+        /// exits (its first 4 KiB at most); and how long after that exit its output ends
+        /// (`ShellStamp`).
+        private func outputEnd(first: String = "", grandchild: String) async throws -> (
+            output: String, afterExit: TimeInterval
+        ) {
+            let exiting = ShellStamp()
             let connection = try ProcessConnection.launch(
-                executable: URL(filePath: "/bin/sh"), arguments: ["-c", script],
+                executable: URL(filePath: "/bin/sh"),
+                arguments: ["-c", "\(first)(\(grandchild)) & \(exiting.command); exit 0"],
                 classify: SSHErrorClassifier.classify)
-            let reader = Task {
-                var bytes: [UInt8] = []
-                for try await chunk in connection.incoming { bytes += chunk }
-                return (bytes, ContinuousClock.now)
-            }
-            #expect(await connection.waitForExit(within: .seconds(30)))
-            let exited = ContinuousClock.now
-            let (bytes, ended) = try await reader.value
-            return (String(decoding: bytes, as: UTF8.self), ended - exited)
+            var bytes: [UInt8] = []
+            for try await chunk in connection.incoming where bytes.count < 4096 { bytes += chunk }
+            return (String(decoding: bytes, as: UTF8.self), try exiting.secondsSince())
         }
 
         /// A grandchild holding the pipes, quiet: the output still ends about a second after the
         /// process, with what it wrote, not when the grandchild does.
         @Test func aQuietGrandchildLetsTheOutputEnd() async throws {
-            let (output, afterExit) = try await outputEnd("echo omarchy; (sleep 10) & exit 0")
+            let (output, afterExit) = try await outputEnd(first: "echo omarchy; ", grandchild: "sleep 4")
             #expect(output == "omarchy\n")
-            #expect(afterExit < .seconds(3))
+            #expect(afterExit < 3)
         }
 
-        /// A grandchild writing on: the output ends at the first check, not the last.
+        /// A grandchild writing on: the output ends at the first check, not the last. It writes
+        /// for 8 s with the shell's own echo, so a slow machine can't make it write less than
+        /// once a second; the pipe's close ends it sooner, and nothing ends it later.
         @Test func aWritingGrandchildLetsTheOutputEnd() async throws {
-            let (_, afterExit) = try await outputEnd(
-                "(i=0; while [ $i -lt 200 ]; do echo omarchy; sleep 0.05; i=$((i+1)); done) & exit 0"
-            )
-            #expect(afterExit < .seconds(3))
+            let (_, afterExit) = try await outputEnd(grandchild: Self.writesForEightSeconds)
+            #expect(afterExit < 3)
         }
     }
 #endif

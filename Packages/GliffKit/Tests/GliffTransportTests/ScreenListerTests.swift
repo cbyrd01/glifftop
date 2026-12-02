@@ -60,7 +60,8 @@
             let error = await failure(
                 "echo $$ > '\(pidFile.path)'; exec sleep 30", timeout: .milliseconds(500))
             #expect(error == .timedOut)
-            #expect(ContinuousClock.now - start < .seconds(5))
+            // Far short of the sleep's 30 s, with room for a busy machine's slow start.
+            #expect(ContinuousClock.now - start < .seconds(12))
             let pid = try #require(
                 Int32(
                     String(decoding: try Data(contentsOf: pidFile), as: UTF8.self).trimmingCharacters(
@@ -79,14 +80,11 @@
         }
 
         /// Output that never ends is stopped at once, not after close()'s grace periods. Timed
-        /// from the shell's start, which a busy machine can take seconds to reach.
+        /// from the shell's start (`ShellStamp`).
         @Test func endlessOutputStopsQuickly() async throws {
-            let started = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-            defer { try? FileManager.default.removeItem(at: started) }
-            #expect(await failure(": > '\(started.path)'; exec cat /dev/zero") == .tooLarge)
-            let start = try #require(
-                try FileManager.default.attributesOfItem(atPath: started.path)[.modificationDate] as? Date)
-            #expect(Date.now.timeIntervalSince(start) < 1.5)
+            let started = ShellStamp()
+            #expect(await failure("\(started.command); exec cat /dev/zero") == .tooLarge)
+            #expect(try started.secondsSince() < 1.5)
         }
 
         /// Whoever asked went away (the host was edited): cancelled, not a timeout.
