@@ -41,6 +41,11 @@
             return host
         }
 
+        /// A connection whose `sh` is `target`, the system's tools after it.
+        func host(sh target: String) throws -> LocalHostConnection {
+            host(environment: ["PATH": try bin(sh: target) + ":/usr/bin:/bin"])
+        }
+
         /// A folder holding only `sh`, as `target`: a `PATH` without `head` on its own.
         func bin(sh target: String) throws -> String {
             let bin = folder.appending(path: "bin-\(UUID())")
@@ -79,10 +84,32 @@
             #expect(run.body == "ran\n")
         }
 
-        @Test func startLineComesFirst() async throws {
-            let run = try await run("echo hello")
+        /// The start line, the script's output and the trailer, and nothing else: no shell's
+        /// notice of the watcher it kills, even once the run has ended.
+        @Test(arguments: ["/bin/bash", "/bin/dash"]) func startLineComesFirst(sh: String) async throws {
+            let host = try host(sh: sh)
+            let run = try await run("echo hello", on: host)
             #expect(await run.trailer(within: .seconds(10)) == "exit 0")
-            #expect(run.output == "\(run.startLine)hello\n\n#\(run.token.hex) exit 0\n")
+            try await expectEndedWith(run, "hello\n", trailer: "exit 0")
+        }
+
+        /// A script that dies by a signal gives its status, and no shell's notice of it, which
+        /// would quote the wrapper, before the trailer or after it.
+        @Test(arguments: ["/bin/bash", "/bin/dash"]) func aScriptKilledByASignalLeavesNoNotice(sh: String)
+            async throws
+        {
+            let host = try host(sh: sh)
+            let run = try await run("echo before; exec /bin/sh -c 'kill -KILL $$'", on: host)
+            #expect(await run.trailer(within: .seconds(10)) == "exit 137")
+            try await expectEndedWith(run, "before\n", trailer: "exit 137")
+        }
+
+        /// Waits for the channel's end, which the wrapper's own group kill may make a failure
+        /// (any end will do: it means every byte has arrived), then expects exactly the start
+        /// line, `body` and the trailer.
+        func expectEndedWith(_ run: WrapperRun, _ body: String, trailer: String) async throws {
+            try #require(await run.end(within: .seconds(5) + Self.slack) != nil)
+            #expect(run.output == "\(run.startLine)\(body)\n#\(run.token.hex) \(trailer)\n")
         }
 
         @Test(arguments: [0, 3, 255]) func exitStatusesAreReported(status: Int) async throws {
@@ -184,7 +211,7 @@
         /// With dash as `sh`. bash 5 gives the same line (checked on a host); macOS's bash 3.2
         /// counts one less, so it isn't checked here.
         @Test func errorLineNumbersMatchTheScript() async throws {
-            let host = host(environment: ["PATH": try bin(sh: "/bin/dash") + ":/usr/bin:/bin"])
+            let host = try host(sh: "/bin/dash")
             let run = try await run("true\n\nglifftop_missing_command\nexit 0", on: host)
             #expect(await run.trailer(within: .seconds(10)) == "exit 0")
             #expect(run.body == "glifftop-macro: 3: eval: glifftop_missing_command: not found\n")

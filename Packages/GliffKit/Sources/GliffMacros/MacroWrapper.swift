@@ -46,10 +46,12 @@ public enum MacroWrapper {
         "{ trap \"\" HUP TERM; cat <&3 >/dev/null; glifftop_end; } & glifftop_watch=$!;",
         // The timer.
         "{ trap \"\" HUP TERM; sleep \"$glifftop_limit\"; printf \"\\n#%s timeout\\n\" \"$glifftop_token\"; glifftop_end; } 3<&- &",
-        "wait \"$glifftop_pid\"; glifftop_status=$?;",
+        // Each `wait` with its stderr thrown away: a shell's notice of a job ended by a signal,
+        // which quotes the job's text, goes to it, and never to the output.
+        "wait \"$glifftop_pid\" 2>/dev/null; glifftop_status=$?;",
         // The script ended: the Mac's close at the trailer no longer ends the group. A cancel's
         // TERM from the watcher, already sent, can't end the wrapper once the watcher is gone.
-        "trap \"\" TERM; kill -KILL \"$glifftop_watch\";",
+        "trap \"\" TERM; kill -KILL \"$glifftop_watch\"; wait \"$glifftop_watch\" 2>/dev/null;",
         "printf \"\\n#%s exit %s\\n\" \"$glifftop_token\" \"$glifftop_status\";",
         // After the trailer, without waiting for the Mac, once a detached program has left.
         "sleep 1; glifftop_end",
