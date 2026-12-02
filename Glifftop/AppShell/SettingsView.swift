@@ -75,7 +75,8 @@ enum AppSettings {
 }
 
 /// Settings ▸ General: the options each new host or machine starts from, the clipboard, and
-/// the input mode, forwarding new ports, where Show as Windows puts its windows, and macros.
+/// the input mode, sending ⌘Tab and ⌘Space to the host (`SystemShortcutsSection`), forwarding
+/// new ports, where Show as Windows puts its windows, and macros.
 struct SettingsView: View {
     @AppStorage(AppSettings.connectScreenKey) private var connectScreen = "focused"
     @AppStorage(AppSettings.virtualTextSizeKey) private var virtualTextSize = TextSize.mac.factor
@@ -118,6 +119,7 @@ struct SettingsView: View {
             )
             .font(.callout)
             .foregroundStyle(.secondary)
+            SystemShortcutsSection()
             PortsSettingsSection()
             Toggle("Place monitor windows in the host's order", isOn: $placeMonitorWindows)
             Text(

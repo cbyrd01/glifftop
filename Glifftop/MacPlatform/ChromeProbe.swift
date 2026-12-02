@@ -32,26 +32,38 @@ enum ChromeProbe {
             return .keySession(inVideoView: inVideoView)
         }
         guard let window = NSApp.window(withWindowNumber: number) else { return .notOurs }
-        var parent = window.parent
-        while let current = parent {
-            if current === keyWindow { return .attachedToKeySession }
-            parent = current.parent
-        }
-        return .otherOfOurs
+        return window.isAttached(to: keyWindow) ? .attachedToKeySession : .otherOfOurs
     }
 
-    /// The menu bar's strip at the top of the screen `point` is on, shown or revealed: the menu
-    /// bar's height (the status bar's thickness while it is hidden), or the screen's top inset
-    /// where a camera housing makes the bar taller. Only a screen with a menu bar: each one
-    /// with separate Spaces, else the first.
     @MainActor private static func inMenuBarStrip(_ point: NSPoint) -> Bool {
+        menuBarStrips().contains { NSMouseInRect(point, $0, false) }
+    }
+
+    /// The menu bar's strips at the top of the screens, shown or revealed, in AppKit
+    /// coordinates: the menu bar's height (the status bar's thickness while it is hidden), or
+    /// the screen's top inset where a camera housing makes the bar taller. Only screens with a
+    /// menu bar: each one with separate Spaces, else the first.
+    @MainActor static func menuBarStrips() -> [NSRect] {
         let screens =
             NSScreen.screensHaveSeparateSpaces ? NSScreen.screens : Array(NSScreen.screens.prefix(1))
-        guard let screen = screens.first(where: { NSMouseInRect(point, $0.frame, false) }) else {
-            return false
+        let barHeight = max(NSApp.mainMenu?.menuBarHeight ?? 0, NSStatusBar.system.thickness)
+        return screens.map { screen in
+            let height = max(barHeight, screen.safeAreaInsets.top)
+            return NSRect(
+                x: screen.frame.minX, y: screen.frame.maxY - height, width: screen.frame.width, height: height
+            )
         }
-        let height = max(
-            NSApp.mainMenu?.menuBarHeight ?? 0, NSStatusBar.system.thickness, screen.safeAreaInsets.top)
-        return point.y >= screen.frame.maxY - height
+    }
+}
+
+extension NSWindow {
+    /// Its parent chain reaches `window`: a popover's or a sheet's window over it.
+    func isAttached(to window: NSWindow) -> Bool {
+        var parent = self.parent
+        while let current = parent {
+            if current === window { return true }
+            parent = current.parent
+        }
+        return false
     }
 }

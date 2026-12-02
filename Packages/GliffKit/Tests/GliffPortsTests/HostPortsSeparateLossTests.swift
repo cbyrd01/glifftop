@@ -140,10 +140,16 @@ import Testing
         let ports = try await bench.ports()
         #expect(await eventually { await ports.lease == nil })
         let again = try await bench.shared.lease(for: bench.omarchy(), fresh: true)
-        #expect(await eventually { bench.separateCalls().count == 4 })
+        #expect(await eventually { bench.separateCalls() == Bench.both(8080) + Bench.cancels(8080) })
         #expect(await eventually { await ports.lease != nil })
+        // The attachment applies the refusal after it sets its lease, so the row is waited for.
+        let active = ForwardState.active(local: 8080, loopbacks: .both)
+        _ = await eventually {
+            let row = await ports.snapshot.forwarded.first { $0.remotePort == 8080 }
+            return row?.state == active && row?.kind == .manual
+        }
         let row = await ports.snapshot.forwarded.first { $0.remotePort == 8080 }
-        #expect(row?.state == .active(local: 8080, loopbacks: .both))
+        #expect(row?.state == active)
         #expect(row?.kind == .manual)
         await hold.end()
         await again.end()

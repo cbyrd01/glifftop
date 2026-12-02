@@ -45,7 +45,8 @@ The SwiftUI side of the app.
     tried again: why it ended, the countdown and the try, Reconnect Now and Disconnect.
   - `InputHintView`, for a few seconds: in Integrated "⌘ shortcuts work over the toolbar ·
     Shift+Esc releases input" after capture, in Capture "Shift+Esc frees the pointer and
-    keyboard" after confinement.
+    keyboard" after confinement; while the system shortcuts' tap is active, each starts with
+    "⌘Tab and ⌘Space go to the host · ".
   - `StatusBar`, under the picture with View ▸ Show Status Bar: the state, fps, Mbit/s, round
     trip, chroma · encoder, the newest port notice (`PortsNoticeBar`), the window's newest drop
     (`WindowTransferStatus`) and the clipboard read, on the bar material. Its height counts when
@@ -169,8 +170,14 @@ The SwiftUI side of the app.
   open window titled as its tab, with each message type's count, bytes, last seen and rate per
   direction, and the last 200 messages, refreshed once a second, with Pause and Clear;
   `InspectorModel` holds a `ProtocolTally` per window behind a `Mutex`, filled by the session's
-  `ProtocolObserver`: types and sizes only, never a body), Record 5 Seconds, and Test Cursor
-  Shape (`TestCursor`'s crosshair in place of the session's shapes).
+  `ProtocolObserver`: types and sizes only, never a body), Record 5 Seconds, Test Cursor
+  Shape (`TestCursor`'s crosshair in place of the session's shapes), and Block Main Thread for
+  3 Seconds (the app hung, so the system shortcuts' tap must give the Mac its shortcuts back).
+- Settings' `SystemShortcutsSection`: "Send ⌘Tab and ⌘Space to the host" (off by default),
+  its callout, and with it on the tap's status: "Needs Accessibility" with "Allow…" (an alert
+  explains, then `SystemShortcuts.requestAccess` has macOS ask and opens Privacy & Security ▸
+  Accessibility), "Active", or "Paused: another app has secure input on". Shown, it reads the
+  permission and the facts again (`SystemShortcuts.recheck`).
 
 - **Owns:**
   - `MachineStore`: the saved machines in `UserDefaults` (key `machines`), as GliffMachines'
@@ -369,7 +376,8 @@ AppKit adapters for what SwiftUI can't do:
 - input capture, keys and pointer together: `CaptureController` (one per window's session) feeds
   GliffInput's `InputController` the window, app, picture, link, popover, sleep and lock changes
   (its observers in `CaptureController+Observers.swift`), swallows the window's key events while
-  captured (a local monitor, only while there is a picture), takes the pointer events
+  captured (a local monitor, only while there is a picture; the shortcuts tap's marked
+  re-post, posted to the app with no window, is the key window's), takes the pointer events
   `VideoNSView` hands it (`onPointer`), sends what it says through `Session.send`, and shows the
   mode's hint for 3 s. It holds the mode, Integrated or Capture, applied on change and to each
   session attached. An overlay holds capture off: any menu of the app open (`MenuTracker`) or
@@ -413,6 +421,27 @@ AppKit adapters for what SwiftUI can't do:
   under it, the video view's frame on screen and the menu bar's strip, and lets GliffInput's
   `PointerPlace.classify` decide: the chrome is the session window's title bar, toolbar, tab bar
   and status bar, its popovers (child windows), and the menu bar;
+- the system shortcuts' event tap, under Settings' "Send ⌘Tab and ⌘Space to the host" and the
+  Accessibility permission. `SystemShortcutsTap` is an active session tap on key events, on
+  a thread and run loop of its own, made on arming and invalidated on disarming (its run loop
+  woken so the thread ends), so no tap exists while disarmed; for each event it asks GliffInput's
+  `ChordTapGate` (O(1)), and a taken event is swallowed and a copy, marked as its own
+  (`eventSourceUserData`), posted to Glifftop alone, where the key window's monitor handles it as
+  any other. When macOS disables it for a slow callback it is enabled again only under a fresh
+  lease. `SystemShortcuts` is the main thread's side: it reads the facts (the setting,
+  `AXIsProcessTrusted` when the app becomes active and when Settings shows the status, the app
+  active, the key window captured, `AwayNotifications` (sleep, the screen lock and another user,
+  as capture follows them; each cause lasts until its own return, the system's wake (sleep) or
+  the app becoming active), and `IsSecureEventInputEnabled`), sets the status Settings shows,
+  makes the tap when it arms and removes it when it disarms (GliffInput's `ChordTapPresence`;
+  the disarmed snapshot first, so every event passes before the tap goes; a tap macOS refuses
+  isn't asked for again until the permission is read again), publishes the snapshot (Integrated's region: the video view's frame
+  less attached windows and `ChromeProbe.menuBarStrips()`, shown or hidden, in global
+  coordinates, with whether ⌘ is down as it arms) and renews the lease every 50 ms while
+  armed, so a hung main thread lets every key pass within 500 ms. It logs the status, "tap
+  created", "tap not created" and "tap removed" with counts, never a key. The
+  tap reads an event's raw key code (`MacKeyEvent(_:type:)`): its chords are not among an ISO
+  keyboard's swapped keys;
 - Capture mode's confined pointer (`CaptureController+Confinement.swift`): once GliffInput says
   it is confined (captured, and the pointer has entered the picture), `PointerConfinement` warps
   the hidden Mac cursor to the video view's centre, cuts it off from the mouse
@@ -494,8 +523,9 @@ AppKit adapters for what SwiftUI can't do:
   (`AppDelegate` cancels a running paste first), nor for a second paste while one runs.
   `PasteProgressPanel` floats over the app being pasted into after a second: what is coming, the
   bytes so far and Cancel, or why it failed.
-- **Imports:** AppKit, Carbon (HIToolbox's input sources and keyboard type), Metal, QuartzCore,
-  CoreGraphics, ImageIO and UniformTypeIdentifiers (TIFF to PNG), Foundation, `os`,
-  Synchronization (`PasteProvider`'s outcome), Observation, the GliffKit modules, and SwiftUI
-  only for `NSViewRepresentable` wrappers. Must not use AppShell's views; AppShell calls in,
+- **Imports:** AppKit, Carbon (HIToolbox's input sources and keyboard type, secure input),
+  ApplicationServices (Accessibility's trust), Metal, QuartzCore, CoreGraphics, ImageIO and
+  UniformTypeIdentifiers (TIFF to PNG), Foundation, `os`, Synchronization (`PasteProvider`'s
+  outcome, the tap's counts), Observation, the GliffKit modules, and SwiftUI only for
+  `NSViewRepresentable` wrappers. Must not use AppShell's views; AppShell calls in,
   never the reverse.

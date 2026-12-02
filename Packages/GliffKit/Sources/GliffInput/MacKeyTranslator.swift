@@ -71,6 +71,17 @@ public enum MacKeyTranslator {
         return Set(modifiers.filter { !$0.value.isDown(in: flags) }.keys.compactMap(MacKeyCode.evdev))
     }
 
+    /// The modifier (its shared flag) whose key this change pressed while its other key is up,
+    /// so it was all up before; nil for a release, the second key of a held modifier, or any
+    /// other event.
+    static func freshlyPressedModifier(_ event: MacKeyEvent) -> MacModifierFlags? {
+        guard event.kind == .flagsChanged, let modifier = modifiers[event.keyCode],
+            modifier.isDown(in: event.modifiers),
+            event.modifiers.isDisjoint(with: modifier.sides.subtracting(modifier.own))
+        else { return nil }
+        return modifier.shared
+    }
+
     /// A modifier key: its shared (device-independent) flag, its own device-dependent flag, and
     /// both sides' device-dependent flags.
     private struct Modifier {

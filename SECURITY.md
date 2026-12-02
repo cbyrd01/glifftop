@@ -38,6 +38,20 @@ the latest commit on `main` is supported.
 - **The remote computer** is trusted with what you send it: your keystrokes while captured,
   and your clipboard while sharing is on. Everything it sends back (video, cursor images,
   clipboard data, the monitor list) is read as untrusted and checked for size and shape.
+- **Accessibility** is asked for only when you turn on **Send ⌘Tab and ⌘Space to the host**.
+  Glifftop uses it for one event tap that reads key events and takes only ⌘Tab and ⌘Space
+  (with ⇧, ⌃ or ⌥), only while a Glifftop window has input captured, re-posting them to
+  Glifftop alone, with the modifier changes made while such a chord is held; every other key
+  passes untouched, and nothing is recorded or logged but counts. It lets go within 500 ms
+  of Glifftop no longer answering, and secure input blinds it. The tap exists only while
+  Glifftop takes chords (in front, with input captured): it is made then and removed as soon
+  as either ends, so it isn't there to read keys the rest of the time.
+- **Revoking Accessibility** from an app while its event tap exists can stop the Mac's
+  keyboard input until you log out (a macOS bug, whatever the tap does). Glifftop's tap exists
+  only while it is in front and capturing, so turning Glifftop off in System Settings, while
+  Glifftop is responding, is safe; revoking it by script (`tccutil`) while it is in front and
+  capturing, or while it has stopped responding, is not. Turning the
+  setting off, or switching to another app, first avoids it.
 - **The clipboard** is shared only after you turn it on and confirm. While Glifftop is in
   front, what you copy on the Mac, passwords included, goes to the remote computer; an item
   marked as a password is flagged so the remote's clipboard history can leave it out. A copy

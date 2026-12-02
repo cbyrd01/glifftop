@@ -5,6 +5,9 @@ public struct MacChordKeys: Sendable {
 
     public init() {}
 
+    /// No key held.
+    public var isEmpty: Bool { held.isEmpty }
+
     /// `keyCode`'s key-down went to the Mac.
     public mutating func hold(_ keyCode: UInt16) { held.insert(keyCode) }
 

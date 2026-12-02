@@ -19,6 +19,8 @@ desktop for Hyprland/Omarchy, written in Swift. Not affiliated with Gliff.
   - two input modes: Integrated (⌘ shortcuts over the toolbar are the Mac's) and Capture (the
     pointer kept in the picture);
   - ⌘Q held to quit while a session is live;
+  - ⌘Tab and ⌘Space (with ⇧, ⌃, ⌥) sent to the host while captured (under Integrated, over
+    the picture), under an optional setting and the Accessibility permission (an event tap);
   - choosing the screen (a monitor, the focused one, or a virtual screen that follows the
     window);
   - the shared clipboard: text, HTML and images, both ways, off until turned on;
@@ -40,7 +42,6 @@ desktop for Hyprland/Omarchy, written in Swift. Not affiliated with Gliff.
     folders, with the transfers queued, resumable by item, and their temporaries cleaned up by
     a ledger.
 - **Not yet:**
-  - an optional event tap for ⌘Space and ⌘Tab (they stay with the Mac);
   - signed releases.
 - **Known, upstream:** Hyprland 0.56.2 shares every cursor image fully transparent, so over a
   monitor the Mac arrow shows; a virtual screen's picture carries the host's own pointer, as
@@ -60,7 +61,7 @@ desktop for Hyprland/Omarchy, written in Swift. Not affiliated with Gliff.
   typed. Examples use `omarchy`.
 - Swift 6 language mode, strict concurrency, no warnings.
 - SwiftUI app lifecycle with Observation; AppKit only where SwiftUI can't do the job (the
-  video and input view, the pasteboard, the cursor).
+  video and input view, the pasteboard, the cursor, the system shortcuts' event tap).
 - Small modules in the local package `Packages/GliffKit`, with dependencies pointing one way.
   - Everything below the UI imports only Foundation, VideoToolbox, CoreMedia, Metal,
     CoreVideo, `os` and `Synchronization`.
@@ -356,7 +357,7 @@ GliffKit       Packages/GliffKit/, platform-neutral, one target per module
   GliffClipboard  offer/request/data/ack/abort state machine, sharing policy (no pasteboard)
   GliffVideo      H.264 → VideoToolbox (2 sessions) → Metal recombine → BGRA texture
   GliffInput      macOS keycode → evdev, key ledger, XKB keymap text, pointer mapping, cursor,
-                  focus target, the tab chord
+                  focus target, the tab chord, the system shortcuts' tap rules
   GliffFiles      the sftp client and transfers: a session over any byte stream, listings,
                   plans, uploads and downloads, a host's queue, and the temporaries' ledger
   GliffTransport  `Transport` protocol; HostConnections: one ssh ControlMaster per host, each

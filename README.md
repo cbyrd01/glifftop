@@ -21,6 +21,8 @@ The name combines *gliff*, the Scots word for a glimpse, with *desktop* and *cli
 - Two input modes: Integrated (⌘ shortcuts over the toolbar are the Mac's) and Capture (the
   pointer kept in the picture).
 - ⌘Q held to quit while a session is live.
+- ⌘Tab and ⌘Space sent to the host while input is captured, under a setting that needs
+  Accessibility.
 - Choosing the screen: one of the host's monitors, the focused one, or a virtual screen that
   follows the window's size.
 - A shared clipboard (text, HTML and images, both ways), off until you turn it on.
@@ -43,7 +45,6 @@ The name combines *gliff*, the Scots word for a glimpse, with *desktop* and *cli
 
 - Forwards the other way (a port on the host reaching the Mac) or a SOCKS proxy: of your ssh
   config's forwards only `LocalForward` lines apply, not `RemoteForward` or `DynamicForward`.
-- ⌘Space and ⌘Tab stay with the Mac.
 - Signed releases: for now, build it yourself.
 
 **Known, upstream:** Hyprland 0.56.2 shares every cursor image fully transparent, so over a
@@ -61,6 +62,9 @@ there the Mac pointer is hidden and the host's shows, a frame behind.
 - For a host on your local network, macOS asks once whether Glifftop may use the local
   network, as the ssh it starts counts as Glifftop's own traffic. If that was refused, a
   connect says where to allow it: System Settings ▸ Privacy & Security ▸ Local Network.
+- Accessibility, only for **Send ⌘Tab and ⌘Space to the host**: with it on, **Allow…** in
+  Settings has macOS ask, and you turn Glifftop on in System Settings ▸ Privacy & Security ▸
+  Accessibility.
 
 Tested with gliff-server 0.4.3 and Hyprland 0.56.2 on an NVIDIA RTX 3070 Ti (Vulkan Video
 encode).
@@ -80,6 +84,20 @@ encode).
    ⌘Q); everything else still goes to the remote. **Input ▸ Capture** keeps the pointer in
    the picture too. **Input ▸ Release Input** (⇧Esc) gives everything back to the Mac, as
    does the Ports popover while it is open.
+
+   ⌘Tab and ⌘Space stay the Mac's unless you turn on **Settings ▸ General ▸ Send ⌘Tab and
+   ⌘Space to the host** (off by default). It needs the Accessibility permission, and then
+   sends them, with ⇧, ⌃ or ⌥ too, to the host while input is captured: anywhere under
+   Capture, only over the picture under Integrated. While secure input is on with Glifftop
+   in front (a password field: Glifftop's own sign-in sheet, or another app that keeps secure
+   input on in the background), the Mac keeps them, and Settings says so. Two limits: a
+   chord pressed just as input leaves the host (within about a twentieth of a second) can
+   reach neither the host nor the Mac, so press it again; and while a
+   launcher's panel that leaves Glifftop in front, such as Raycast's or Alfred's, has the
+   keyboard, they still go to the host. The event tap behind it exists only while Glifftop is
+   in front with input captured. Revoking an app's Accessibility while its tap exists can stop
+   the Mac's keyboard until you log out (a macOS bug), so turn the setting off, or switch to
+   another app, before revoking Glifftop's by script.
 3. **View ▸ Actual Size** (⌘0) shows the remote 1:1, turning Scale to Fit off; **View ▸ Scale
    to Fit** (⌥⌘0) scales a smaller screen up.
 4. **Settings ▸ Clipboard**, or the clipboard button in the toolbar, shares the clipboard,

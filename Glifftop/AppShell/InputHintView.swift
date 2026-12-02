@@ -6,6 +6,8 @@ import SwiftUI
 /// under it.
 struct InputHintView: View {
     let mode: CaptureMode
+    /// The system shortcuts' tap is active: ⌘Tab and ⌘Space go to the host.
+    let sendsSystemShortcuts: Bool
 
     var body: some View {
         Text(text)
@@ -13,10 +15,12 @@ struct InputHintView: View {
     }
 
     private var text: String {
-        switch mode {
-        case .integrated: "⌘ shortcuts work over the toolbar · Shift+Esc releases input"
-        case .confined: "Shift+Esc frees the pointer and keyboard"
-        }
+        let release =
+            switch mode {
+            case .integrated: "⌘ shortcuts work over the toolbar · Shift+Esc releases input"
+            case .confined: "Shift+Esc frees the pointer and keyboard"
+            }
+        return sendsSystemShortcuts ? "⌘Tab and ⌘Space go to the host · " + release : release
     }
 }
 
