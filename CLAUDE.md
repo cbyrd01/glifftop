@@ -45,7 +45,13 @@ desktop for Hyprland/Omarchy, written in Swift. Not affiliated with Gliff.
   - signed releases.
 - **Known, upstream:** Hyprland 0.56.2 shares every cursor image fully transparent, so over a
   monitor the Mac arrow shows; a virtual screen's picture carries the host's own pointer, as
-  does a `HEADLESS-N` monitor's (Hyprland's headless backend, such as a container's).
+  does a `HEADLESS-N` monitor's (Hyprland's headless backend, such as a container's). A
+  Hyprland config reload on the host (Omarchy's theme switch or update, or by default saving the
+  config) resets a virtual screen's mode, and gliff-server 0.4.3 stops sending pictures until
+  the window is left at a clearly different size (omacom/gliff#91; the open omacom/gliff#92
+  fixes it). On Omarchy 4.5.0 a virtual screen shows black for up to about a second at each
+  resize, as Omarchy's shell hides and reloads its wallpaper (omacom/omarchy#17229 stops the
+  hiding in 4.6.0; the open omacom/omarchy#14084 keeps the old wallpaper while loading).
 
 ## Engineering rules
 
