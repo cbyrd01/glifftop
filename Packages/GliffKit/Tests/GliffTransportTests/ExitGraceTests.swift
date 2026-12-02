@@ -72,9 +72,14 @@
             }
         }
 
-        /// A loop writing `omarchy` lines for 8 s, the date checked after each thousand.
-        private static let writesForEightSeconds = """
-            end=$(($(date +%s) + 8)); while [ "$(date +%s)" -lt "$end" ]; do \
+        /// The most seconds from the shell's exit to its output's end at the first check (about
+        /// 1 s), on a machine busy with other tests; the last check comes at 10 s, and the
+        /// grandchildren below outlast it.
+        private static let firstCheckBound: TimeInterval = 6
+
+        /// A loop writing `omarchy` lines for 12 s, the date checked after each thousand.
+        private static let writesForTwelveSeconds = """
+            end=$(($(date +%s) + 12)); while [ "$(date +%s)" -lt "$end" ]; do \
             i=0; while [ "$i" -lt 1000 ]; do echo omarchy; i=$((i + 1)); done; done
             """
 
@@ -97,17 +102,17 @@
         /// A grandchild holding the pipes, quiet: the output still ends about a second after the
         /// process, with what it wrote, not when the grandchild does.
         @Test func aQuietGrandchildLetsTheOutputEnd() async throws {
-            let (output, afterExit) = try await outputEnd(first: "echo omarchy; ", grandchild: "sleep 4")
+            let (output, afterExit) = try await outputEnd(first: "echo omarchy; ", grandchild: "sleep 12")
             #expect(output == "omarchy\n")
-            #expect(afterExit < 3)
+            #expect(afterExit < Self.firstCheckBound)
         }
 
         /// A grandchild writing on: the output ends at the first check, not the last. It writes
-        /// for 8 s with the shell's own echo, so a slow machine can't make it write less than
+        /// for 12 s with the shell's own echo, so a slow machine can't make it write less than
         /// once a second; the pipe's close ends it sooner, and nothing ends it later.
         @Test func aWritingGrandchildLetsTheOutputEnd() async throws {
-            let (_, afterExit) = try await outputEnd(grandchild: Self.writesForEightSeconds)
-            #expect(afterExit < 3)
+            let (_, afterExit) = try await outputEnd(grandchild: Self.writesForTwelveSeconds)
+            #expect(afterExit < Self.firstCheckBound)
         }
     }
 #endif
