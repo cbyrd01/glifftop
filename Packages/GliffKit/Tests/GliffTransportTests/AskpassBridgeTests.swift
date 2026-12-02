@@ -288,11 +288,13 @@
             #expect(!FileManager.default.fileExists(atPath: path))
         }
 
+        /// Closed by its 100 ms limit: the wait is half the 10 s default, with room for a slow,
+        /// busy runner.
         @Test func aSilentHelperTimesOut() async throws {
             let bridge = try bridge(ioLimit: .milliseconds(100)) { _ in .allow }
             let socket = try connect(sending: [])
             defer { close(socket) }
-            #expect(await closes(socket, within: .seconds(2)))
+            #expect(await closes(socket, within: .seconds(5)))
             #expect(record.asked == 0)
             bridge.revoke()
         }

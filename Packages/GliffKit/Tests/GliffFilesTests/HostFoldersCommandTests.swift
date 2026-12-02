@@ -72,7 +72,7 @@ import Testing
     /// Runs the script with `HOME` set to a new folder and `PATH` holding a stub
     /// `xdg-user-dir` that prints `answers[key]`, or `$HOME` for a key not set, as the real one
     /// does; with `answers` nil there is no `xdg-user-dir`.
-    func run(answers: [String: String]?, folders: [String]) throws -> (HostFolders?, home: String) {
+    func run(answers: [String: String]?, folders: [String]) async throws -> (HostFolders?, home: String) {
         let temporary = try TemporaryFolder()
         defer { temporary.remove() }
         let base = temporary.url
@@ -89,56 +89,50 @@ import Testing
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stub.path)
         }
 
-        let process = Process()
-        process.executableURL = URL(filePath: "/bin/sh")
-        process.arguments = ["-c", HostFoldersCommand.script]
         let homePath = home.path(percentEncoded: false).replacing(/\/$/, with: "")
-        process.environment = ["HOME": homePath, "PATH": bin.path(percentEncoded: false) + ":/usr/bin:/bin"]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        try process.run()
-        let output = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return (HostFoldersCommand.parse(Array(output)), homePath)
+        let environment = ["HOME": homePath, "PATH": bin.path(percentEncoded: false) + ":/usr/bin:/bin"]
+        let ran = try await runProcess(
+            "/bin/sh", ["-c", HostFoldersCommand.script], environment: environment)
+        return (HostFoldersCommand.parse(Array(ran.output)), homePath)
     }
 
-    @Test func theFoldersScriptFallsBackToHomeDownloads() throws {
-        let (folders, home) = try run(answers: ["DOWNLOAD": "/nonexistent"], folders: ["Downloads"])
+    @Test func theFoldersScriptFallsBackToHomeDownloads() async throws {
+        let (folders, home) = try await run(answers: ["DOWNLOAD": "/nonexistent"], folders: ["Downloads"])
         #expect(folders?.downloads == Self.path(home + "/Downloads"))
         #expect(folders?.home == Self.path(home))
     }
 
     /// `xdg-user-dir` answers `$HOME` for a folder not set.
-    @Test func anUnsetDownloadFallsBackToHomeDownloads() throws {
-        let (folders, home) = try run(answers: [:], folders: ["Downloads"])
+    @Test func anUnsetDownloadFallsBackToHomeDownloads() async throws {
+        let (folders, home) = try await run(answers: [:], folders: ["Downloads"])
         #expect(folders?.downloads == Self.path(home + "/Downloads"))
         #expect(folders?.desktop == nil && folders?.documents == nil)
     }
 
-    @Test func withoutXDGTheScriptFallsBack() throws {
-        let (folders, home) = try run(answers: nil, folders: ["Downloads", "Desktop"])
+    @Test func withoutXDGTheScriptFallsBack() async throws {
+        let (folders, home) = try await run(answers: nil, folders: ["Downloads", "Desktop"])
         #expect(folders?.downloads == Self.path(home + "/Downloads"))
         #expect(folders?.desktop == nil)
     }
 
     /// Each record ends in NUL, so a folder name holding a newline is kept whole and can't
     /// supply another key.
-    @Test func aNewlineInAFolderNameIsKeptWhole() throws {
+    @Test func aNewlineInAFolderNameIsKeptWhole() async throws {
         let folder = "x\nHOME\t/etc\nDESKTOP\t/etc"
-        let (folders, home) = try run(answers: ["DOWNLOAD": "$HOME/\(folder)"], folders: [folder])
+        let (folders, home) = try await run(answers: ["DOWNLOAD": "$HOME/\(folder)"], folders: [folder])
         #expect(folders?.home == Self.path(home))
         #expect(folders?.downloads == Self.path(home + "/" + folder))
         #expect(folders?.desktop == nil)
     }
 
-    @Test func theFoldersScriptFallsBackToHome() throws {
-        let (folders, home) = try run(answers: [:], folders: [])
+    @Test func theFoldersScriptFallsBackToHome() async throws {
+        let (folders, home) = try await run(answers: [:], folders: [])
         #expect(folders?.downloads == Self.path(home))
         #expect(folders?.desktop == nil)
     }
 
-    @Test func theFoldersScriptUsesXDG() throws {
-        let (folders, home) = try run(
+    @Test func theFoldersScriptUsesXDG() async throws {
+        let (folders, home) = try await run(
             answers: ["DOWNLOAD": "$HOME/dl", "DESKTOP": "$HOME", "DOCUMENTS": "$HOME/docs"],
             folders: ["dl", "docs"])
         #expect(folders?.downloads == Self.path(home + "/dl"))

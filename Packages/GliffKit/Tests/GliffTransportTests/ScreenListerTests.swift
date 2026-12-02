@@ -79,12 +79,20 @@
             #expect(await failure("head -c 2000000 /dev/zero") == .tooLarge)
         }
 
-        /// Output that never ends is stopped at once, not after close()'s grace periods. Timed
-        /// from the shell's start (`ShellStamp`).
-        @Test func endlessOutputStopsQuickly() async throws {
-            let started = ShellStamp()
-            #expect(await failure("\(started.command); exec cat /dev/zero") == .tooLarge)
-            #expect(try started.secondsSince() < 1.5)
+        /// A program whose output runs past the limit is ended at once: SIGTERM reaches it before
+        /// close() closes its stdin, where close()'s grace periods close stdin first and signal
+        /// 2 s later. Checked by order, not time, as a busy runner can take seconds: the shell's
+        /// trap marks the signal (`ShellStamp`), and at its stdin's end the shell marks whether
+        /// that came first. 16 MiB is far past the limit yet bounded, and short of the
+        /// `UnreadBytes` limit that would end the program without the lister.
+        @Test func outputPastTheLimitEndsTheProgramAtOnce() async throws {
+            let (signalled, stdinEndedFirst) = (ShellStamp(), ShellStamp())
+            let script =
+                "trap \"\(signalled.command)\" TERM; head -c 16777216 /dev/zero & "
+                + "while read -r _; do :; done; [ -e '\(signalled.path)' ] || \(stdinEndedFirst.command)"
+            #expect(await failure(script) == .tooLarge)
+            #expect(FileManager.default.fileExists(atPath: signalled.path))
+            #expect(!FileManager.default.fileExists(atPath: stdinEndedFirst.path))
         }
 
         /// Whoever asked went away (the host was edited): cancelled, not a timeout.

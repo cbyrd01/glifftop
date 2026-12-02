@@ -1,4 +1,5 @@
 import Foundation
+import GliffTestSupport
 import GliffTransport
 import Testing
 
@@ -92,23 +93,14 @@ import Testing
     #if os(macOS)
         /// The script `sh` is given, read back by stopping the text just before it runs. The
         /// text goes on stdin, as on the host: `Process` arguments are decomposed (NFD).
-        func scriptAsShReadsIt(_ script: String) throws -> [UInt8] {
+        func scriptAsShReadsIt(_ script: String) async throws -> [UInt8] {
             let built = try text(script)
             let run = try #require(built.range(of: "\n" + MacroScript.runLine + "\n"))
             let probe = built[..<run.lowerBound] + "\nprintf %s \"$glifftop_script\"\n"
-            let process = Process()
-            process.executableURL = URL(filePath: "/bin/sh")
-            let (input, output) = (Pipe(), Pipe())
-            (process.standardInput, process.standardOutput) = (input, output)
-            try process.run()
-            try input.fileHandleForWriting.write(contentsOf: Data(probe.utf8))
-            try input.fileHandleForWriting.close()
-            let read = output.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            return Array(read)
+            return Array(try await runProcess("/bin/sh", [], input: Data(probe.utf8)).output)
         }
 
-        @Test func scriptBytesPassThrough() throws {
+        @Test func scriptBytesPassThrough() async throws {
             let script = """
                 echo "it's" 'a "test"' \\ $(date) `id -u`
                 cat <<'EOF'
@@ -117,7 +109,7 @@ import Testing
                 printf '%s\\n' "done"
                 """
             for script in [script, "echo '\n"] {
-                let read = try scriptAsShReadsIt(script)
+                let read = try await scriptAsShReadsIt(script)
                 #expect(read == Array(script.utf8))
             }
         }

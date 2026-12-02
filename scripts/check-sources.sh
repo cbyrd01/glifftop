@@ -7,6 +7,9 @@
 #   - print(, debugPrint(, dump( or NSLog( outside Tests/, in code rather than comments
 #     (log through os.Logger);
 #   - a subsystem other than io.github.cbyrd01.Glifftop (`subsystem: "…"` or `subsystem = "…"`);
+#   - waitUntilExit( in a test outside the live checks (Live*.swift): it blocks a thread of Swift's
+#     cooperative pool, which on a small runner stalls every other test's timing (GliffTestSupport's
+#     runProcess waits on a thread of its own);
 #   - a file over 400 lines;
 #   - a swift-format-ignore directive without a reason in a plain // comment on the line above
 #     (swift-format rejects any text after the rule names, so the reason can't share its line;
@@ -59,6 +62,9 @@ FILENAME !~ /(^|\/)Tests\// &&
         }
         before = before substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH)
     }
+}
+FILENAME ~ /(^|\/)Tests\// && FILENAME !~ /(^|\/)Live[^\/]*\.swift$/ && code ~ /waitUntilExit[ \t]*\(/ {
+    report("wait for a process with runProcess (GliffTestSupport), not waitUntilExit(")
 }
 /swift-format-ignore/ && !explains(previous) {
     report("explain this swift-format-ignore in a plain // comment on the line above")
