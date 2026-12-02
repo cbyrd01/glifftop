@@ -8,7 +8,10 @@
         /// Input past a pipe's buffer, to a program that answers as it reads, still all comes
         /// back: the input is written while the output is read.
         @Test func aLargeInputIsEchoedWhole() async throws {
-            let input = Data((0..<(1 << 20)).map { _ in UInt8.random(in: 0...255) })
+            // A 251-byte block repeated, so a slip shows; made a byte at a time, 1 MiB takes a
+            // debug build a while on the cooperative pool.
+            let block = (0..<251).map { UInt8($0) }
+            let input = Data((0..<((1 << 20) / block.count)).flatMap { _ in block })
             let run = Task { try await runProcess("/bin/cat", [], input: input) }
             let result = try await run.valueWithin()
             #expect(result.status == 0)
