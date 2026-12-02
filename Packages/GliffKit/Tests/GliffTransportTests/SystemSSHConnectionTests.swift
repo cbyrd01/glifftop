@@ -68,10 +68,11 @@
             await connection.close()
         }
 
-        /// The limit leaves a busy machine time to start ssh and the helper before the question.
+        /// The limit leaves a busy machine time to start ssh and the helper before the question,
+        /// which then lasts longer than the limit.
         @Test func aQuestionPausesTheSignInLimit() async throws {
-            let connection = try await open("STUB_ASK=\"\(Self.password)\"", limit: .seconds(3)) { _ in
-                try? await Task.sleep(for: .seconds(4))
+            let connection = try await open("STUB_ASK=\"\(Self.password)\"", limit: .seconds(20)) { _ in
+                try? await Task.sleep(for: .seconds(21))
                 return .secret(SignInSecret(copying: "pw"))
             }
             #expect(file("answer") == "pw")
@@ -82,7 +83,7 @@
         @Test func theCeilingEndsALongQuestion() async throws {
             let asked = Mutex(false)
             await #expect(throws: TransportError.exited(status: 255, failure: .signInTimedOut)) {
-                try await self.open("STUB_ASK=\"\(Self.password)\"", ceiling: .seconds(3)) { _ in
+                try await self.open("STUB_ASK=\"\(Self.password)\"", ceiling: .seconds(20)) { _ in
                     asked.withLock { $0 = true }
                     try? await Task.sleep(for: .seconds(30))
                     return .cancel
@@ -110,7 +111,7 @@
                     questions: Asker { _ in .cancel }, helper: Self.helper, executable: executable,
                     ssh: "/bin/bash")
             }
-            #expect(await eventually { self.writtenMasterPID() != nil })
+            #expect(await eventually(within: .seconds(30)) { self.writtenMasterPID() != nil })
             opening.cancel()
             await #expect(throws: TransportError.cancelled) { try await opening.value }
             try await Task.sleep(for: .milliseconds(300))
@@ -316,10 +317,10 @@
 
         @Test func aSignInThatNeverFinishesTimesOut() async throws {
             let command = try SSHMasterCommand(target: SSHTarget("omarchy"), socket: socket)
-            let executable = try stub("STUB_DELAY=5")
+            let executable = try stub("STUB_DELAY=30")
             await #expect(throws: TransportError.exited(status: 255, failure: .signInTimedOut)) {
                 try await SystemSSHConnection.open(
-                    command: command, executable: executable, limit: .milliseconds(500))
+                    command: command, executable: executable, limit: .seconds(5))
             }
             #expect(kill(try masterPID(), 0) != 0)
         }
@@ -338,12 +339,12 @@
         }
 
         @Test func cancelledWhileOpeningEndsTheMaster() async throws {
-            let executable = try stub("STUB_DELAY=5")
+            let executable = try stub("STUB_DELAY=30")
             let command = try SSHMasterCommand(target: SSHTarget("omarchy"), socket: socket)
             let opening = Task {
                 try await SystemSSHConnection.open(command: command, executable: executable)
             }
-            #expect(await eventually { self.writtenMasterPID() != nil })
+            #expect(await eventually(within: .seconds(30)) { self.writtenMasterPID() != nil })
             opening.cancel()
             let cancelled = ContinuousClock.now
             await #expect(throws: TransportError.cancelled) { try await opening.value }
