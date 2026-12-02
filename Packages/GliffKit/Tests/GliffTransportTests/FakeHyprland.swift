@@ -1,6 +1,7 @@
 #if os(macOS)
     import Darwin
     import Foundation
+    import GliffTestSupport
     import Testing
 
     /// A temporary home for a fake Hyprland host: `bin/hyprctl` answers `-j monitors` for the
@@ -67,21 +68,14 @@
 
         /// Runs `script` with `/bin/sh -c` on this host: its exit status and its stdout and
         /// stderr together.
-        func run(_ script: String, signature: String? = nil, runtimeDirectory: Bool = true) throws
-            -> (status: Int32, output: String)
+        func run(_ script: String, signature: String? = nil, runtimeDirectory: Bool = true) async throws
+            -> ProcessResult
         {
-            let process = Process()
-            process.executableURL = URL(filePath: "/usr/bin/env")
-            process.arguments =
+            let arguments =
                 environment(signature: signature, runtimeDirectory: runtimeDirectory) + [
                     "/bin/sh", "-c", script,
                 ]
-            let pipe = Pipe()
-            (process.standardOutput, process.standardError) = (pipe, pipe)
-            try process.run()
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            return (process.terminationStatus, String(decoding: data, as: UTF8.self))
+            return try await runProcess("/usr/bin/env", arguments, stderr: .merged)
         }
 
         deinit {

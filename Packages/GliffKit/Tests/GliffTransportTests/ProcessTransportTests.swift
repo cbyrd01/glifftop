@@ -63,7 +63,10 @@
         /// Writing and reading at the same time never deadlocks on a full pipe.
         @Test func eightMegabytesBothWays() async throws {
             let connection = try await connect("/bin/cat")
-            let sent = (0..<(8 << 20)).map { UInt8(truncatingIfNeeded: $0 &* 7) }
+            // A 256-byte block, repeated: made a byte at a time, 8 MiB takes a debug build half a
+            // second on the cooperative pool.
+            let block = (0..<256).map { UInt8(truncatingIfNeeded: $0 &* 7) }
+            let sent = (0..<((8 << 20) / block.count)).flatMap { _ in block }
             let writer = Task {
                 var start = 0
                 while start < sent.count {
@@ -79,7 +82,8 @@
                 if received.count >= sent.count { break }
             }
             try await writer.value
-            #expect(received == sent)
+            // As memory: a debug build compares two arrays a byte at a time.
+            #expect(Data(received) == Data(sent))
             await connection.close()
         }
 

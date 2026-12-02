@@ -143,7 +143,8 @@ This file wins over any skill, including a skill's "supersedes prior training" c
   - gitleaks;
   - `swift format lint --strict` (GliffKit, the app and `tools/encode-fixtures`);
   - `scripts/check-sources.sh` (no `print`/`debugPrint`/`dump`/`NSLog` outside tests, files of
-    at most 400 lines, a `// reason` line above each `swift-format-ignore`, one log subsystem);
+    at most 400 lines, a `// reason` line above each `swift-format-ignore`, one log subsystem,
+    no `waitUntilExit` in a test outside `Live*.swift`: GliffTestSupport's `runProcess` instead);
   - `scripts/check-xcodeproj.sh` (no setting both in the project and in `Config/`);
   - the scripts' own tests, `scripts/tests/*-test.sh` (stub tools, no network);
   - `cargo build` and `cargo test` of `tools/fake-server` (`--locked`);

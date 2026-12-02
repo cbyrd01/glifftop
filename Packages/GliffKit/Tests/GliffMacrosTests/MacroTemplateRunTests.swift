@@ -1,4 +1,5 @@
 import Foundation
+import GliffTestSupport
 import Testing
 
 @testable import GliffMacros
@@ -84,20 +85,15 @@ struct MacroTemplateRunTests {
     }
 
     /// The template's exit status, run with `GLIFF_OUTPUT` and `GLIFF_HEADLESS=1`.
-    func run(on bin: URL) throws -> Int32 {
-        let process = Process()
-        process.executableURL = URL(filePath: "/bin/sh")
-        process.arguments = ["-c", MacroTemplates.omarchyLayout.script]
+    func run(on bin: URL) async throws -> Int32 {
         let jqFolder = URL(filePath: try #require(jqPath)).deletingLastPathComponent().path
-        process.environment = [
+        let environment = [
             "PATH": "\(bin.path):\(jqFolder):/usr/bin:/bin", "GLIFF_OUTPUT": Self.output,
             "GLIFF_HEADLESS": "1",
         ]
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        process.waitUntilExit()
-        return process.terminationStatus
+        let script = MacroTemplates.omarchyLayout.script
+        return try await runProcess("/bin/sh", ["-c", script], environment: environment, stderr: .discarded)
+            .status
     }
 
     /// The workspace of each window, in the order they opened.
@@ -107,15 +103,15 @@ struct MacroTemplateRunTests {
         }
     }
 
-    @Test func itLaysOutThreeWindowsOnItsWorkspace() throws {
-        #expect(try run(on: bin(browser: Self.workspace, terminal: Self.workspace)) == 0)
+    @Test func itLaysOutThreeWindowsOnItsWorkspace() async throws {
+        #expect(try await run(on: bin(browser: Self.workspace, terminal: Self.workspace)) == 0)
         #expect(try workspaces() == [Self.workspace, Self.workspace, Self.workspace])
     }
 
     /// Focus went to a real monitor: each terminal opened there, and is moved to the screen's
     /// workspace without following it.
-    @Test func aWindowOpenedElsewhereIsMovedToItsWorkspace() throws {
-        #expect(try run(on: bin(browser: Self.workspace, terminal: Self.elsewhere)) == 0)
+    @Test func aWindowOpenedElsewhereIsMovedToItsWorkspace() async throws {
+        #expect(try await run(on: bin(browser: Self.workspace, terminal: Self.elsewhere)) == 0)
         #expect(try workspaces() == [Self.workspace, Self.workspace, Self.workspace])
         let moves = try String(contentsOf: dispatched, encoding: .utf8).split(separator: "\n").filter {
             $0.hasPrefix("hl.dsp.window.move")
@@ -127,11 +123,11 @@ struct MacroTemplateRunTests {
                 })
     }
 
-    @Test func aSecondRunDoesNothing() throws {
+    @Test func aSecondRunDoesNothing() async throws {
         let bin = try bin(browser: Self.workspace, terminal: Self.elsewhere)
-        #expect(try run(on: bin) == 0)
+        #expect(try await run(on: bin) == 0)
         let before = try String(contentsOf: dispatched, encoding: .utf8)
-        #expect(try run(on: bin) == 0)
+        #expect(try await run(on: bin) == 0)
         #expect(try workspaces().count == 3)
         #expect(try String(contentsOf: dispatched, encoding: .utf8) == before)
     }

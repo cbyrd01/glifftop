@@ -16,6 +16,11 @@ part of the `GliffKit` product.
   its hash.
 - `onThread`: runs blocking work (a socket's `accept` or `read`) on a thread of its own, never
   on the cooperative pool, where blocked calls can take every thread and hang the test run.
+- `runProcess` (macOS): runs a program to its end through `onThread`, with an optional stdin
+  and its stderr logged, merged into the output or discarded, and gives its exit status and
+  output. The tests run their programs through it rather than
+  waiting on the cooperative pool; `scripts/check-sources.sh` refuses `waitUntilExit` in a test
+  file other than a live check's (`Live*.swift`).
 - `value(within:_:)` and `within(_:_:)` poll for a value or a condition until a limit passes;
   `isGone(_:)` says a process has exited and been reaped.
 - `LoopbackSSHD` (macOS): the system's sshd run as this user on a free 127.0.0.1 port, in a
