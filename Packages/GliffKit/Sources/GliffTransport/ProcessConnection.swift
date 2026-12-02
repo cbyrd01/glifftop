@@ -15,8 +15,12 @@
     ///   process has been reaped (an error is logged if even SIGKILL doesn't end it in 5 s).
     ///   Waits are timers, not polling, and ignore task cancellation: closing from a cancelled
     ///   task still gives the process its time.
-    /// - If whoever iterates `incoming` stops (cancelled), the connection closes itself, so a
-    ///   forgotten `close()` can't leave ssh running.
+    /// - If whoever iterates `incoming` is cancelled while asking for its next chunk, the
+    ///   connection closes itself, so a forgotten `close()` can't leave ssh running.
+    /// - stdout waits for that reader in an `UnreadBytes`: a reader that falls its limit behind
+    ///   ends the process, and `incoming` with `UnreadBytes.fellBehind` after what was held.
+    /// - The connection lives until its output has ended and the process has exited, so a
+    ///   reader that keeps only `incoming` sees its end.
     /// - A process killed by a signal reports the signal as a negative status.
     final class ProcessConnection: ByteConnection {
         let incoming: AsyncThrowingStream<[UInt8], any Error>
@@ -54,7 +58,7 @@
         }
 
         private let process: Process
-        private let continuation: AsyncThrowingStream<[UInt8], any Error>.Continuation
+        private let unread = UnreadBytes()
         private let classify: @Sendable (Int32, String) -> ConnectFailure
         private let logsStderr: Bool
         private let queue = DispatchQueue(label: "io.github.cbyrd01.Glifftop.process")
@@ -104,7 +108,7 @@
             self.process = process
             self.classify = classify
             self.logsStderr = logsStderr
-            (incoming, continuation) = AsyncThrowingStream.makeStream()
+            incoming = unread.stream()
             stdin = Self.channel(stdinPipe.fileHandleForWriting, queue: queue)
             stdout = Self.channel(stdoutPipe.fileHandleForReading, queue: queue)
             stderr = Self.channel(stderrPipe.fileHandleForReading, queue: queue)
@@ -114,13 +118,13 @@
                 let status = process.terminationStatus
                 self?.processExited(status: process.terminationReason == .uncaughtSignal ? -status : status)
             }
-            continuation.onTermination = { [weak self] termination in
-                guard case .cancelled = termination, let self else { return }
+            unread.whenReaderGone { [weak self] in
+                guard let self else { return }
                 Task { await self.close() }
             }
             read(
                 stdout, marking: { $0.stdoutRead = true },
-                chunk: { [continuation] bytes in continuation.yield(bytes) },
+                chunk: { [self] bytes in if !unread.append(bytes) { fellBehind() } },
                 ended: { $0.stdoutDone = true })
             read(
                 stderr, marking: { $0.stderrRead = true },
@@ -140,7 +144,7 @@
         private func discardUnstarted() {
             state.withLock { $0.finished = true }
             for io in [stdin, stdout, stderr] { io.close(flags: .stop) }
-            continuation.finish()
+            unread.finish()
         }
 
         /// The pid, once launched.
@@ -169,7 +173,19 @@
                 io.close()
                 state.withLock { ended(&$0) }
                 finishIfDone()
+                // The exit's handler holds the connection weakly: wait for it here, so `incoming`
+                // still ends for a reader that kept only it.
+                if state.withLock({ $0.exitStatus == nil && !$0.finished }) {
+                    Task { _ = await self.waitForExit(within: nil) }
+                }
             }
+        }
+
+        /// The reader of `incoming` fell `UnreadBytes.limit` behind: it gets what is held, then
+        /// the failure, and the process is ended, by SIGKILL if SIGTERM doesn't.
+        private func fellBehind() {
+            unread.finish(throwing: UnreadBytes.fellBehind)
+            Task { await self.end() }
         }
 
         /// The stderr kept so far.
@@ -262,9 +278,9 @@
             }
         }
 
-        /// Whether the process has exited (and been reaped) within `limit`. A timer, not the
-        /// task's sleep: it works the same from a cancelled task.
-        func waitForExit(within limit: Duration) async -> Bool {
+        /// Whether the process has exited (and been reaped) within `limit`, or at all when nil. A
+        /// timer, not the task's sleep: it works the same from a cancelled task.
+        func waitForExit(within limit: Duration?) async -> Bool {
             await withCheckedContinuation { continuation in
                 let waiter = ExitWaiter(continuation)
                 let exited = state.withLock { state in
@@ -272,6 +288,7 @@
                     return state.exitStatus != nil
                 }
                 if exited { return waiter.resume(exited: true) }
+                guard let limit else { return }
                 let (seconds, attoseconds) = limit.components
                 let nanoseconds = Int(seconds) * 1_000_000_000 + Int(attoseconds / 1_000_000_000)
                 queue.asyncAfter(deadline: .now() + .nanoseconds(nanoseconds)) {
@@ -338,9 +355,9 @@
                 let error = TransportError.end(
                     status: outcome.status, closedFirst: outcome.closing,
                     classify: { classify(outcome.status, outcome.stderr) })
-            else { return continuation.finish() }
+            else { return unread.finish() }
             if logsStderr { Self.log.debug("stderr tail: \(outcome.stderr, privacy: .private)") }
-            continuation.finish(throwing: error)
+            unread.finish(throwing: error)
         }
     }
 #endif

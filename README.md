@@ -6,7 +6,10 @@ remote desktop for Hyprland and Omarchy. Not affiliated with the Gliff project.
 Glifftop connects over ssh to a machine running the stock `gliff-server` and shows its
 desktop in a native macOS window.
 
-![Glifftop showing an Omarchy virtual screen: omarchy.org, LazyVim and btop side by side](docs/media/virtual-screen.png)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/virtual-screen.png">
+  <img src="docs/media/demo.gif" alt="A quick tour of Glifftop connected to omarchy">
+</picture>
 
 The name combines *gliff*, the Scots word for a glimpse, with *desktop* and *clifftop*.
 

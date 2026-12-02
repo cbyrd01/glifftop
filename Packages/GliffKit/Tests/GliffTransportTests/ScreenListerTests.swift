@@ -60,7 +60,8 @@
             let error = await failure(
                 "echo $$ > '\(pidFile.path)'; exec sleep 30", timeout: .milliseconds(500))
             #expect(error == .timedOut)
-            #expect(ContinuousClock.now - start < .seconds(5))
+            // Far short of the sleep's 30 s, with room for a busy machine's slow start.
+            #expect(ContinuousClock.now - start < .seconds(12))
             let pid = try #require(
                 Int32(
                     String(decoding: try Data(contentsOf: pidFile), as: UTF8.self).trimmingCharacters(
@@ -78,11 +79,12 @@
             #expect(await failure("head -c 2000000 /dev/zero") == .tooLarge)
         }
 
-        /// Output that never ends is stopped at once, not after close()'s grace periods.
-        @Test func endlessOutputStopsQuickly() async {
-            let start = ContinuousClock.now
-            #expect(await failure("exec cat /dev/zero") == .tooLarge)
-            #expect(ContinuousClock.now - start < .seconds(1.5))
+        /// Output that never ends is stopped at once, not after close()'s grace periods. Timed
+        /// from the shell's start (`ShellStamp`).
+        @Test func endlessOutputStopsQuickly() async throws {
+            let started = ShellStamp()
+            #expect(await failure("\(started.command); exec cat /dev/zero") == .tooLarge)
+            #expect(try started.secondsSince() < 1.5)
         }
 
         /// Whoever asked went away (the host was edited): cancelled, not a timeout.

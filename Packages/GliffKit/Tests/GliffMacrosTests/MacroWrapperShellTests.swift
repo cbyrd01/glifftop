@@ -13,8 +13,10 @@
     /// the teardown's kill.
     @Suite(.timeLimit(.minutes(1))) final class MacroWrapperShellTests: Sendable {
         static let loginShells = ["/bin/sh", "/bin/bash", "/bin/zsh", "/bin/dash", "/bin/csh", "/bin/tcsh"]
-        /// Added to each time the wrapper's own `sleep`s set, for a machine busy with other tests.
-        static let slack = Duration.seconds(2)
+        /// Added to each wait for the wrapper's steps (its `sleep`s, a trailer, the end), for a
+        /// machine busy with other tests: the wrapper starts a process for each step (`sleep`,
+        /// `kill`), and a busy runner can take seconds over each start.
+        static let slack = Duration.seconds(10)
         /// A script's first words when it ignores TERM and HUP, and so its children do too.
         static let trapsTerm = "trap \"\" HUP TERM; "
 
@@ -93,12 +95,12 @@
             async throws
         {
             let run = try await run(script)
-            #expect(await run.trailer(within: .seconds(3)) == "exit 0")
+            #expect(await run.trailer(within: .seconds(3) + Self.slack) == "exit 0")
         }
 
         @Test func aBackgroundChildHoldingStdoutDoesntHoldTheRun() async throws {
             let run = try await run(sleeper(waits: false))
-            #expect(await run.trailer(within: .seconds(3)) == "exit 0")
+            #expect(await run.trailer(within: .seconds(3) + Self.slack) == "exit 0")
             let pid = try #require(await writtenPid(pidFile))
             #expect(await within(.seconds(1) + Self.slack) { isGone(pid) })
         }
@@ -107,17 +109,17 @@
         /// with no close from the Mac.
         @Test func aRunEndsItsGroupWithoutTheMac() async throws {
             let run = try await run(sleeper(Self.trapsTerm, waits: false))
-            #expect(await run.trailer(within: .seconds(3)) == "exit 0")
+            #expect(await run.trailer(within: .seconds(3) + Self.slack) == "exit 0")
             let pid = try #require(await writtenPid(pidFile))
             #expect(await within(.seconds(3) + Self.slack) { isGone(pid) && isGone(run.channel.pid) })
-            #expect(await run.end(within: .seconds(1)) != nil)
+            #expect(await run.end(within: .seconds(1) + Self.slack) != nil)
         }
 
         /// A program a script starts detached as its last line outlives the run's end, whether or
         /// not the Mac closes the channel at the trailer: the group's end waits for it to leave.
         @Test(arguments: [false, true]) func aDetachedProgramStartedLastSurvives(closes: Bool) async throws {
             let run = try await run("\(detachedSleep) echo $! >| \(SSHCommand.shellQuoted(pidFile.path))")
-            #expect(await run.trailer(within: .seconds(3)) == "exit 0")
+            #expect(await run.trailer(within: .seconds(3) + Self.slack) == "exit 0")
             if closes { await run.channel.close() }
             let pid = try #require(await writtenPid(pidFile))
             defer { kill(pid, SIGKILL) }
@@ -131,7 +133,7 @@
             let run = try await run(sleeper(trapsTerm ? Self.trapsTerm : ""), limit: 2)
             let pid = try #require(await writtenPid(pidFile))
             #expect(await within(.seconds(trapsTerm ? 5 : 3) + Self.slack) { isGone(pid) })
-            #expect(await run.trailer(within: .seconds(1)) == "timeout")
+            #expect(await run.trailer(within: .seconds(1) + Self.slack) == "timeout")
         }
 
         /// Closing stdin ends a running script; one that ignores TERM, 2 s later, by KILL.

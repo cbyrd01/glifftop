@@ -47,6 +47,28 @@ import Testing
         #expect(await eventually { opener.made.first?.closeCount == 1 })
     }
 
+    /// A reader that falls past the limit behind gets what was held, then the failure, and the
+    /// channel is closed.
+    @Test func aReaderFarBehindFails() async throws {
+        let connection = try await transport().connect()
+        let channel = try #require(channels.first)
+        let chunk = [UInt8](repeating: 0, count: 64 << 10)
+        for _ in 0..<(UnreadBytes.limit / chunk.count + 4) { channel.send(chunk) }
+        #expect(await eventually { channel.isClosed })
+        let reading = Task {
+            var count = 0
+            do {
+                for try await bytes in connection.incoming { count += bytes.count }
+                return (count, nil as TransportError?)
+            } catch {
+                return (count, error as? TransportError)
+            }
+        }
+        let (count, thrown) = try await reading.valueWithin()
+        #expect(count <= UnreadBytes.limit)
+        #expect(thrown == UnreadBytes.fellBehind)
+    }
+
     @Test func aChannelRefusedBeforeItsFirstByteIsReplayed() async throws {
         let connection = try await transport().connect()
         try await connection.write([1, 2, 3])
