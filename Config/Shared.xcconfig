@@ -27,6 +27,8 @@ ENABLE_APP_SANDBOX = NO
 // The ssh the app spawns counts as the app's own traffic, so a host on the local network
 // needs the person's consent: this is the text of macOS's alert.
 INFOPLIST_KEY_NSLocalNetworkUsageDescription = Glifftop connects over ssh to the machines you choose, which may be on your local network.
+// A download from the Files window goes to Downloads: this is the text of macOS's alert.
+INFOPLIST_KEY_NSDownloadsFolderUsageDescription = Glifftop saves the files you download from a host to your Downloads folder.
 
 // Ad-hoc signing for local builds.
 CODE_SIGN_IDENTITY = -
