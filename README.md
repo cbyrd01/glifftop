@@ -50,8 +50,9 @@ The name combines *gliff*, the Scots word for a glimpse, with *desktop* and *cli
   config's forwards only `LocalForward` lines apply, not `RemoteForward` or `DynamicForward`.
 - Signed releases: for now, build it yourself.
 
-**Known, upstream:** the host's pointer, a freeze after a Hyprland config reload, and black at
-each resize on Omarchy 4.5.0; see [docs/known-issues.md](docs/known-issues.md).
+**Known, upstream:** the host's pointer, a freeze after a Hyprland config reload, black at each
+resize on Omarchy 4.5.0, and a virtual screen that never resizes on Hyprland 0.57 (Omarchy
+4.6.0); see [docs/known-issues.md](docs/known-issues.md).
 
 ## Requirements
 
