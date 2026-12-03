@@ -1,0 +1,36 @@
+# Input
+
+While the window is in front, the keyboard and pointer go to the host. With the pointer over
+the toolbar, tab bar or menu bar, ⌘ shortcuts are the Mac's (⌘T, ⌘W, ⌘Q); everything else
+still goes to the host, the menus' other ⌘ shortcuts included. **Input ▸ Capture** keeps the
+pointer in the picture too. **Input ▸ Release Input** (⇧Esc) gives everything back to the Mac,
+as does the Ports popover while it is open. ⇧⌘[ and ⇧⌘] switch tabs even while input is
+captured ([Tabs and monitors](tabs-and-monitors.md)). While a session is live, ⌘Q quits only
+when held for a second, or pressed again while "Hold ⌘Q to Quit" shows.
+
+**View ▸ Actual Size** (⌘0) shows a monitor 1:1, turning Scale to Fit off (a virtual screen
+follows the window's size already); **View ▸ Scale to
+Fit** (⌥⌘0) scales a smaller screen up.
+
+## System shortcuts
+
+⌘Tab and ⌘Space stay the Mac's unless you turn on **Send ⌘Tab and ⌘Space to the host** in
+Settings (off by default). It needs the Accessibility permission: with the setting on,
+**Allow…** in Settings has macOS ask, and you turn Glifftop on in System Settings ▸ Privacy &
+Security ▸ Accessibility. Glifftop then sends them, with ⇧, ⌃ or ⌥ too, to the host while
+input is captured: anywhere under Capture, only over the picture under Integrated.
+
+While secure input is on with Glifftop in front (a password field, such as Glifftop's own
+sign-in sheet, or another app that keeps secure input on in the background), the Mac keeps
+them, and Settings says so.
+
+Known limits:
+
+- A chord pressed just as input leaves the host (within about a twentieth of a second) can
+  reach neither the host nor the Mac, so press it again.
+- While a launcher's panel that leaves Glifftop in front, such as Raycast's or Alfred's, has
+  the keyboard, ⌘Tab and ⌘Space still go to the host.
+- The event tap behind the setting exists only while Glifftop is in front with input captured.
+  Revoking an app's Accessibility while its tap exists can stop the Mac's keyboard until you
+  log out (a macOS bug), so turn the setting off, or switch to another app, before revoking
+  Glifftop's by script.

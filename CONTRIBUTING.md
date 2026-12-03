@@ -8,23 +8,56 @@ Thank you for your interest in Glifftop.
 
 ## Building and testing
 
-Building the app needs only Xcode 27.2 and its Metal Toolchain (see the README). The full
-checks need more, once per clone:
+Building the app needs only Xcode 27.2 and its Metal Toolchain (`xcodebuild
+-downloadComponent MetalToolchain`). The full checks need more, once per clone, which
+`make setup` does:
+
+- `mise install`: gitleaks, Rust 1.100 and sfw, pinned in `mise.toml`;
+- `scripts/install-hooks.sh`: the git hooks in `scripts/git-hooks`;
+- `scripts/cargo-net.sh fetch --locked`: the test tooling's Rust crates, through sfw;
+- `scripts/check-apple-skills.sh --install`: Apple's Xcode agent skills, for Claude Code.
+
+Then `make test` runs every check: the secret scan, `swift format lint`, the source and project
+checks, the scripts' tests, the fake server's build and tests, the fixture drift check, the
+encode-fixtures tool's tests, GliffKit's tests, the app build and an iOS compile check of
+GliffKit. `make` alone lists the other targets.
+
+`mise install` doesn't put its tools on your shell's `PATH`, so `make` runs the scripts that
+need them through `mise exec --`. To run `scripts/test.sh` or `scripts/cargo-net.sh` yourself,
+add `mise activate` to your shell, or prefix them with
+`MISE_EXEC_AUTO_INSTALL=false mise exec --` as the `Makefile` does (without the variable,
+`mise exec` installs a missing tool without asking).
+
+`make kit` runs GliffKit's tests alone, and `make kit FILTER=CBORTests` one suite. The suites
+that talk to the fake server are skipped unless `GLIFFTOP_FAKE_SERVER` names its binary, which
+`make test` sets. To run them without the whole gate:
 
 ```sh
-mise install                              # gitleaks, Rust 1.100 and sfw, pinned in mise.toml
-scripts/install-hooks.sh                  # the git hooks in scripts/git-hooks
-scripts/cargo-net.sh fetch --locked       # the test tooling's Rust crates, through sfw
-scripts/check-apple-skills.sh --install   # Apple's Xcode agent skills, for Claude Code
+MISE_EXEC_AUTO_INSTALL=false mise exec -- cargo build --locked --manifest-path tools/fake-server/Cargo.toml --target-dir tools/fake-server/target
+GLIFFTOP_FAKE_SERVER="$PWD/tools/fake-server/target/debug/glifftop-fake-server" make kit
 ```
 
-Then `scripts/test.sh` runs every check: the secret scan, `swift format lint`, the source and
-project checks, the scripts' tests, the fake server's build and tests, the fixture drift
-check, GliffKit's tests, the app build and an iOS compile check of GliffKit.
-`cd Packages/GliffKit && swift test` runs GliffKit's tests alone.
+## Updating upstream
 
-The `Makefile` gives these short names: `make setup` (the four lines above), `make test`,
-`make kit`, `make build` and `make run`. `make` alone lists them all.
+The protocol module is checked against golden fixtures that upstream's own Rust
+(`gliff-proto`, pinned by commit in `tools/fake-server/Cargo.toml`) generates.
+
+- `scripts/check-upstream.sh` says whether gliff has released a newer version.
+- To adopt one: change the `rev` in `tools/fake-server/Cargo.toml` to that release's commit,
+  run `scripts/cargo-net.sh update -p gliff-proto` and `scripts/cargo-net.sh fetch --locked`,
+  then `make test` (with mise's tools on `PATH`, as above, for these and the commands below).
+  The fixture drift check fails on every encoding or video plane that changed: review that
+  diff, regenerate them, and update the Swift side until the gate passes. To regenerate them:
+
+  ```sh
+  cargo run --quiet --locked --manifest-path tools/fake-server/Cargo.toml -- \
+    fixtures Packages/GliffKit/Tests/GliffProtocolTests/Fixtures
+  cargo run --quiet --locked --manifest-path tools/fake-server/Cargo.toml -- \
+    planes Packages/GliffKit/Tests/GliffVideoTests/Fixtures/synthetic/planes
+  ```
+
+  Changed planes also mean new H.264 test streams, encoded by hand with
+  `tools/encode-fixtures` ([its README](tools/encode-fixtures/README.md)).
 
 ## The app icon
 

@@ -43,15 +43,12 @@ desktop for Hyprland/Omarchy, written in Swift. Not affiliated with Gliff.
     a ledger.
 - **Not yet:**
   - signed releases.
-- **Known, upstream:** Hyprland 0.56.2 shares every cursor image fully transparent, so over a
-  monitor the Mac arrow shows; a virtual screen's picture carries the host's own pointer, as
-  does a `HEADLESS-N` monitor's (Hyprland's headless backend, such as a container's). A
-  Hyprland config reload on the host (Omarchy's theme switch or update, or by default saving the
-  config) resets a virtual screen's mode, and gliff-server 0.4.3 stops sending pictures until
-  the window is left at a clearly different size (omacom/gliff#91; the open omacom/gliff#92
-  fixes it). On Omarchy 4.5.0 a virtual screen shows black for up to about a second at each
-  resize, as Omarchy's shell hides and reloads its wallpaper (omacom/omarchy#17229 stops the
-  hiding in 4.6.0; the open omacom/omarchy#14084 keeps the old wallpaper while loading).
+- **Known, upstream** (described in `docs/known-issues.md`): Hyprland 0.56.2's transparent
+  cursor images and the host's pointer drawn into a virtual screen; a Hyprland config reload
+  freezing a virtual screen under gliff-server 0.4.3 (omacom/gliff#91); and black at each
+  virtual screen resize on Omarchy 4.5.0.
+- **Docs:** README.md is the overview; `docs/` is the user's guide, one page per topic;
+  CONTRIBUTING.md has the checks and updating upstream.
 
 ## Engineering rules
 
@@ -118,7 +115,9 @@ This file wins over any skill, including a skill's "supersedes prior training" c
 - Building the app needs only Xcode 27.2 and its Metal Toolchain (`xcodebuild
   -downloadComponent MetalToolchain`, or Xcode ▸ Settings ▸ Components).
 - **The gate needs more, once per clone:** `mise install` (gitleaks, Rust 1.100, sfw; pinned
-  in `mise.toml`, checksums in `mise.lock`), then `scripts/cargo-net.sh fetch --locked`.
+  in `mise.toml`, checksums in `mise.lock`), then `scripts/cargo-net.sh fetch --locked`. The
+  gate's scripts need mise's tools on `PATH` (`mise activate`, or
+  `MISE_EXEC_AUTO_INSTALL=false mise exec --` as `make` does).
 - **Committing and Claude Code need, once per clone:** `scripts/install-hooks.sh` (sets
   `core.hooksPath` to `scripts/git-hooks`) and `scripts/check-apple-skills.sh --install`.
 - **Crate downloads go through Socket Firewall Free (`sfw`), never plain cargo.**
@@ -347,7 +346,7 @@ This file wins over any skill, including a skill's "supersedes prior training" c
   - Synthetic fixtures and `Glifftop/Assets.xcassets/` are exempt.
 - **Watching upstream:** `scripts/check-upstream.sh` (one read-only `gh release list`) says
   whether gliff has released a version newer than the pinned one. Adopting one is the
-  maintainer's call; the steps are in README.md, "Updating upstream".
+  maintainer's call; the steps are in CONTRIBUTING.md, "Updating upstream".
 
 ## Architecture
 
