@@ -7,7 +7,8 @@ extension Session {
     /// window left nor the one reached.
     public static let activationPause = Duration.milliseconds(50)
 
-    /// Queues an activation's motions (`InputController.activate(at:)`) as `send` does; input
+    /// Queues an activation's motions (`InputController.activate(at:)`, or `chordNudge(at:)`
+    /// before a menu chord from a released window) as `send` does; input
     /// sent after them waits `activationPause` from when they go.
     public nonisolated func activate(_ motions: [InputMessage]) {
         guard !motions.isEmpty else { return }

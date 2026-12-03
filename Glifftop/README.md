@@ -114,7 +114,7 @@ The SwiftUI side of the app.
     lost.
 - **The Input menu** (`InputMenuContent`, in the menu bar for the key window's session and in
   the toolbar for its window's): Send to the Host (`HostChord.menu`, each sent by
-  `CaptureController.send` after an activation's nudge, captured or not; disabled without a
+  `CaptureController.send`, captured or not, after an activation's nudge once released; disabled without a
   picture or while the link is interrupted), the mode, Integrated or Capture, as radio items,
   then Release Input (⇧⎋, bound in the menu bar's copy only).
 - **Settings** (`SettingsView`, in `UserDefaults` through `AppSettings`):

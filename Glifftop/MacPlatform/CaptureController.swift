@@ -182,12 +182,14 @@ import Observation
     /// Input ▸ Release Input.
     func release() { apply(.release) }
 
-    /// Input ▸ Send to the Host: an activation's nudge, then `chord`'s keys, captured or not. A
-    /// released window had no activation, so the host's focus may be on another screen; the
-    /// chord waits for it to follow (`Session.activate`).
+    /// Input ▸ Send to the Host: `chord`'s keys, captured or not. Released, an activation's nudge
+    /// goes first (`InputController.chordNudge`), as the host's focus may be on another screen,
+    /// and the chord waits for it to follow (`Session.activate`). The nudge goes where the host's
+    /// pointer last was (else the centre), not under the Mac pointer: that is on the chosen menu
+    /// item, and a host whose focus follows the pointer would give the window there the chord.
     func send(_ chord: HostChord) {
-        guard controller?.hasLivePicture == true, let target = target(videoView?.macPointerOverPicture()),
-            let nudge = controller?.nudge(at: target), let result = controller?.send(chord)
+        guard controller?.hasLivePicture == true, let target = target(nil),
+            let nudge = controller?.chordNudge(at: target), let result = controller?.send(chord)
         else { return }
         activateSession?(nudge)
         handle(result)

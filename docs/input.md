@@ -18,7 +18,7 @@ The toolbar's keyboard menu, and **Input ▸ Send to the Host** in the menu bar,
 the host with a click, with no permission needed: Super+Tab, Shift+Super+Tab, Super+Space,
 Print Screen and Insert. The items name the keys the host receives (⌘ is Super there), with the
 Mac chord beside them where there is one, since each host binds them its own way. A chord goes
-to the window's own screen, even while its input is released: Glifftop moves the host's
+to the window's own screen, even while its input is released: Glifftop then moves the host's
 pointer onto that screen first, as it does when the window comes to the front. The toolbar's
 menu also holds the input mode and **Release Input**.
 

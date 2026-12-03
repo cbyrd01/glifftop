@@ -109,7 +109,8 @@ the remote holds, and when input is captured. Values in, values out: no I/O beyo
   position, hidden or not (capture-buffer pixels, converted and clamped), else the centre;
   none before there is a picture.
   `InputController.activate(at:)` sends it while captured as two motions a pixel apart, so the
-  host's focus follows.
+  host's focus follows; `chordNudge(at:)` sends the same before a menu chord from a released
+  window.
 - **`MonitorHandover`, `HandoverFacts`, `HandoverPointer`:** when the pointer resting on another
   window's picture brings that window in front. Each window's facts are gathered the same way:
   the key window must be a mirror captured in Integrated, its picture live, not released

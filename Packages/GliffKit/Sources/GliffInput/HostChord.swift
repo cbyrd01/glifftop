@@ -31,6 +31,14 @@ public struct HostChord: Sendable, Equatable, Identifiable {
 }
 
 extension InputController {
+    /// What goes before a chord: an activation's nudge to `target` once input is released, as
+    /// the host's focus may then be on another screen. Captured, or held off only by the menu
+    /// the chord is chosen from, none: this window's activation gave its screen the focus, and a
+    /// nudge could move it to the window under the host's pointer.
+    public mutating func chordNudge(at target: (x: Double, y: Double)) -> [InputMessage] {
+        isReleasable ? [] : nudge(at: target)
+    }
+
     /// `chord`'s keys, exactly: whatever the host holds is let go first (a modifier held while
     /// clicking the menu is no part of the chord), then the modifiers and the key are pressed and
     /// released in reverse. Sent with a live picture (`hasLivePicture`), whether or not input is

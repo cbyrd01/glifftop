@@ -241,9 +241,8 @@ public struct InputController: Sendable {
         return InputResult(messages: nudge(at: target))
     }
 
-    /// The activation's two motions, captured or not: for a chord from the Input menu, which a
-    /// released window sends too.
-    public mutating func nudge(at target: (x: Double, y: Double)) -> [InputMessage] {
+    /// The activation's two motions, captured or not (`chordNudge` sends them released).
+    mutating func nudge(at target: (x: Double, y: Double)) -> [InputMessage] {
         let nudge = target.x < 1 ? target.x + 1 : target.x - 1
         remoteAt = nil
         return move(nudge, target.y) + move(target.x, target.y)

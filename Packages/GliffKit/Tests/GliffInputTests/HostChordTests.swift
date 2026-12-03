@@ -23,6 +23,19 @@ import Testing
             ])
     }
 
+    @Test func superSpaceIsSuperThenSpace() {
+        var controller = capturedController()
+        #expect(
+            controller.send(HostChord.menu[2]).messages == [
+                key(125, true), key(57, true), key(57, false), key(125, false),
+            ])
+    }
+
+    @Test func insertIsOneKey() {
+        var controller = capturedController()
+        #expect(controller.send(HostChord.menu[4]).messages == [key(110, true), key(110, false)])
+    }
+
     @Test func printScreenIsOneKey() {
         var controller = capturedController()
         #expect(controller.send(HostChord.menu[3]).messages == [key(99, true), key(99, false)])
@@ -69,9 +82,18 @@ import Testing
         _ = controller.capture(.release)
         #expect(controller.activate(at: (x: 100, y: 50)).messages.isEmpty)
         #expect(
-            controller.nudge(at: (x: 100, y: 50)) == [
+            controller.chordNudge(at: (x: 100, y: 50)) == [
                 .pointerMotion(x: 99, y: 50), .pointerMotion(x: 100, y: 50),
             ])
+    }
+
+    /// Captured, or held off only by the menu the chord is chosen from: the window's activation
+    /// already gave its screen the host's focus, and a nudge could move it to another window.
+    @Test func aCapturedControllerDoesntNudge() {
+        var controller = capturedController()
+        #expect(controller.chordNudge(at: (x: 100, y: 50)).isEmpty)
+        _ = controller.capture(.menuOpen(true))
+        #expect(controller.chordNudge(at: (x: 100, y: 50)).isEmpty)
     }
 
     /// Super+Tab can warp the host's pointer: the next motion goes even to the same place.

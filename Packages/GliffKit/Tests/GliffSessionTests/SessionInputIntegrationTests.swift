@@ -64,7 +64,7 @@
             var controller = Self.captured()
             _ = controller.capture(.release)
             let messages =
-                controller.nudge(at: (x: 100, y: 50))
+                controller.chordNudge(at: (x: 100, y: 50))
                 + HostChord.menu.flatMap { controller.send($0).messages }
             let outcome = try await input(["--expect-nudge", "--expect-keys", "18"], messages)
             #expect(outcome.serverFailure == nil)
