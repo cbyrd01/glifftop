@@ -2,12 +2,16 @@ import Foundation
 import GliffAskpass
 import Synchronization
 
-/// A Unix socket listener in a private temporary directory, for playing the app's side.
+/// A Unix socket listener in a private temporary directory, for playing the app's side. Its
+/// descriptor is closed only when the listener goes, so never while an accept holding it can
+/// still run: closed earlier, a parallel test's new listener could take the number, and a late
+/// accept would take that test's connection.
 final class TestListener: Sendable {
     let path: String
+    /// The listening socket, open as long as the listener exists.
+    let descriptor: Int32
     private let directory: String
-    private let socket: Int32
-    private let closed = Mutex(false)
+    private let stopped = Mutex(false)
 
     struct Failed: Error {}
 
@@ -16,27 +20,31 @@ final class TestListener: Sendable {
         try FileManager.default.createDirectory(
             atPath: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         path = directory + "/b"
-        guard let socket = AskpassSocket.listening(at: path) else { throw Failed() }
-        self.socket = socket
+        guard let socket = AskpassSocket.listening(at: path) else {
+            try? FileManager.default.removeItem(atPath: directory)
+            throw Failed()
+        }
+        descriptor = socket
     }
 
-    func accept() -> Int32? {
-        let client = Darwin.accept(socket, nil, nil)
-        return client >= 0 ? client : nil
-    }
-
-    /// Stops listening (a blocked `accept` returns) and removes the directory.
-    func close() {
-        guard
-            !closed.withLock({
-                defer { $0 = true }
-                return $0
-            })
-        else { return }
-        shutdown(socket, SHUT_RDWR)
-        Darwin.close(socket)
+    deinit {
+        Darwin.close(descriptor)
         try? FileManager.default.removeItem(atPath: directory)
     }
+
+    /// The next connection, or nil once `stop` is called (checked every 20 ms).
+    func accept() -> Int32? {
+        while !stopped.withLock({ $0 }) {
+            var waiting = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)
+            guard poll(&waiting, 1, 20) > 0 else { continue }
+            let client = Darwin.accept(descriptor, nil, nil)
+            return client >= 0 ? client : nil
+        }
+        return nil
+    }
+
+    /// An accept waiting, or still to come, returns nil.
+    func stop() { stopped.withLock { $0 = true } }
 
     static func read(_ socket: Int32, count: Int) -> [UInt8]? {
         var bytes = [UInt8](repeating: 0, count: count)
