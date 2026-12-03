@@ -19,8 +19,8 @@ import Testing
         var follower = HostPointerFollower(slot)
         let start = follower.start()
         #expect(start.latest == RemotePointerSlot.Position(x: 5, y: 6, visible: false))
-        #expect(start.hiddenAt?.bufferX == 5)
-        #expect(start.hiddenAt?.bufferY == 6)
+        #expect(start.hiddenAt?.x == 5)
+        #expect(start.hiddenAt?.y == 6)
         #expect(!start.newPicture)
     }
 
@@ -51,8 +51,8 @@ import Testing
         slot.publish(nil)
         let reports = follower.reports()
         #expect(reports.count == 2)
-        #expect(reports.first??.bufferX == 3)
-        #expect(reports.first??.bufferY == 4)
+        #expect(reports.first??.x == 3)
+        #expect(reports.first??.y == 4)
         #expect(reports.first??.visible == false)
         #expect(reports.last! == nil)
     }

@@ -24,11 +24,11 @@ import Testing
 
     /// `hostPointer`, callable inside `#expect`.
     private func host(
-        _ controller: inout InputController, bufferX: Double, bufferY: Double, visible: Bool,
+        _ controller: inout InputController, x: Double, y: Double, visible: Bool,
         geometry: PictureGeometry, at time: Duration
     ) -> Bool {
         controller.hostPointer(
-            bufferX: bufferX, bufferY: bufferY, visible: visible, geometry: geometry, at: time)
+            x: x, y: y, visible: visible, geometry: geometry, at: time)
     }
 
     @Test func aDeltaSendsTheVirtualPosition() {
@@ -48,7 +48,7 @@ import Testing
     @Test func aHostWarpIsFollowed() {
         var controller = confined()
         #expect(
-            host(&controller, bufferX: 500, bufferY: 300, visible: true, geometry: geometry, at: .zero))
+            host(&controller, x: 500, y: 300, visible: true, geometry: geometry, at: .zero))
         #expect(
             controller.pointerMoved(dx: 10, dy: 0, at: .milliseconds(10)).messages == [
                 .pointerMotion(x: 510, y: 300)
@@ -62,7 +62,7 @@ import Testing
         #expect(
             !host(
                 &controller,
-                bufferX: 110, bufferY: 100, visible: true, geometry: geometry, at: .milliseconds(20)))
+                x: 110, y: 100, visible: true, geometry: geometry, at: .milliseconds(20)))
         #expect(controller.confinedPointer?.x == 120)
     }
 
@@ -72,7 +72,7 @@ import Testing
         #expect(!result.consumed)
         #expect(result.messages.isEmpty)
         #expect(controller.confinedPointer == nil)
-        #expect(!host(&controller, bufferX: 1, bufferY: 1, visible: true, geometry: geometry, at: .zero))
+        #expect(!host(&controller, x: 1, y: 1, visible: true, geometry: geometry, at: .zero))
     }
 
     /// Confinement waits for the pointer's entry: confine before it does nothing.
@@ -118,10 +118,11 @@ import Testing
         #expect(controller.confinedPointer?.x == 1023)
     }
 
-    /// A mirror fitted into a new stream size shows the same output: the virtual pointer
-    /// stays on the same host point.
-    @Test func aMirrorsNewStreamSizeKeepsTheHostPoint() {
-        let mirror = PictureGeometry(
+    /// A new stream size with the view and scale unchanged (which upstream never sends: it
+    /// folds a shrink into the scale): host points are logical, so the virtual pointer keeps its
+    /// logical point, clamped to the new size.
+    @Test func aNewStreamSizeKeepsTheLogicalPoint() {
+        let picture = PictureGeometry(
             streamWidth: 1280, streamHeight: 720, viewWidth: 2560, viewHeight: 1440, scaleMilli: 1000)
         var controller = InputController(mode: .confined, keymap: "k1")
         for event: CaptureEvent in [
@@ -129,12 +130,31 @@ import Testing
         ] {
             _ = controller.capture(event)
         }
-        controller.confine(x: 600, y: 300, geometry: mirror, at: .zero)
-        var refit = mirror
+        controller.confine(x: 600, y: 300, geometry: picture, at: .zero)
+        var refit = picture
         (refit.streamWidth, refit.streamHeight) = (640, 360)
         controller.resizeConfined(refit)
-        #expect(controller.confinedPointer?.x == 300)
-        #expect(controller.confinedPointer?.y == 150)
+        #expect(controller.confinedPointer?.x == 600)
+        #expect(controller.confinedPointer?.y == 300)
+    }
+
+    /// A mirror fitted into a new stream size, as upstream sends it (the scale carries the
+    /// shrink): the same logical size, so the same host point.
+    @Test func aMirrorsNewStreamSizeKeepsTheHostPoint() {
+        let mirror = PictureGeometry(
+            streamWidth: 1280, streamHeight: 720, viewWidth: 1280, viewHeight: 720, scaleMilli: 500)
+        var controller = InputController(mode: .confined, keymap: "k1")
+        for event: CaptureEvent in [
+            .windowKey(true), .appActive(true), .picture(true), .pointerOnPicture(true),
+        ] {
+            _ = controller.capture(event)
+        }
+        controller.confine(x: 2000, y: 1000, geometry: mirror, at: .zero)
+        let refit = PictureGeometry(
+            streamWidth: 640, streamHeight: 360, viewWidth: 640, viewHeight: 360, scaleMilli: 250)
+        controller.resizeConfined(refit)
+        #expect(controller.confinedPointer?.x == 2000)
+        #expect(controller.confinedPointer?.y == 1000)
     }
 
     /// Capture mode after ⇧Esc: the click that takes input back confines at its point, and,
@@ -203,8 +223,8 @@ import Testing
         _ = controller.capture(.pointerOnPicture(true))
         controller.confine(x: 0, y: 300, geometry: geometry, at: .seconds(5))
         let late = Duration.seconds(5) + .milliseconds(30)
-        #expect(!host(&controller, bufferX: 0, bufferY: 280, visible: true, geometry: geometry, at: late))
-        #expect(!host(&controller, bufferX: 0, bufferY: 290, visible: true, geometry: geometry, at: late))
+        #expect(!host(&controller, x: 0, y: 280, visible: true, geometry: geometry, at: late))
+        #expect(!host(&controller, x: 0, y: 290, visible: true, geometry: geometry, at: late))
         #expect(controller.confinedPointer?.y == 300)
     }
 
@@ -217,7 +237,7 @@ import Testing
         _ = controller.activate(at: (x: 640, y: 360))
         _ = controller.capture(.pointerOnPicture(true))
         controller.confine(x: 0, y: 300, geometry: geometry, at: .zero)
-        #expect(!host(&controller, bufferX: 639, bufferY: 360, visible: true, geometry: geometry, at: .zero))
+        #expect(!host(&controller, x: 639, y: 360, visible: true, geometry: geometry, at: .zero))
         #expect(controller.confinedPointer?.x == 0)
     }
 
@@ -231,7 +251,7 @@ import Testing
         _ = controller.key(down(0x00))
         _ = controller.capture(.pointerOnPicture(true))
         controller.confine(x: 0, y: 300, geometry: geometry, at: .zero)
-        #expect(host(&controller, bufferX: 639, bufferY: 360, visible: true, geometry: geometry, at: .zero))
+        #expect(host(&controller, x: 639, y: 360, visible: true, geometry: geometry, at: .zero))
     }
 
     /// Leaving the picture forgets them too.
@@ -256,7 +276,7 @@ import Testing
     /// The host shows its pointer or not, as its CursorPos says.
     @Test func theHostsVisibilityShowsThrough() {
         var controller = confined()
-        _ = controller.hostPointer(bufferX: 100, bufferY: 100, visible: false, geometry: geometry, at: .zero)
+        _ = controller.hostPointer(x: 100, y: 100, visible: false, geometry: geometry, at: .zero)
         #expect(controller.confinedPointer?.visible == false)
     }
 

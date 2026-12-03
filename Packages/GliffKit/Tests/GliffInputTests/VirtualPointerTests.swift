@@ -140,14 +140,15 @@ import Testing
         #expect(virtual.y == 300)
     }
 
-    /// The same output in a new stream size: the place and the echoes scale with it.
-    @Test func aRescaleKeepsThePlaceAndItsEchoes() {
+    /// Host points are logical, whatever the stream's size: a resize keeps the place inside the
+    /// new size, and an echo of a motion sent before it is still no warp.
+    @Test func aResizeKeepsTheLogicalPlaceAndItsEchoes() {
         var virtual = pointer(x: 600, y: 300)
         _ = virtual.move(dx: 10, dy: 0, at: .zero)
-        virtual.resize(width: 640, height: 360, keepingPlace: true)
-        #expect(virtual.x == 305)
-        #expect(virtual.y == 150)
-        #expect(!report(&virtual, x: 305, y: 150, visible: true, at: Self.ms(20)))
+        virtual.resize(width: 640, height: 360)
+        #expect(virtual.x == 610)
+        #expect(virtual.y == 300)
+        #expect(!report(&virtual, x: 610, y: 300, visible: true, at: Self.ms(20)))
     }
 
     /// The host's pointer comes back onto the output: its first report is where it left

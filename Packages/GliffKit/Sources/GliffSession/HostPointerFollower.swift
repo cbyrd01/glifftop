@@ -12,17 +12,17 @@ public struct HostPointerFollower: Sendable {
     /// where it hid its pointer if that report did, and whether that report announced a new
     /// picture (nil after reports began).
     public mutating func start() -> (
-        latest: RemotePointerSlot.Position?, hiddenAt: (bufferX: Double, bufferY: Double)?, newPicture: Bool
+        latest: RemotePointerSlot.Position?, hiddenAt: (x: Double, y: Double)?, newPicture: Bool
     ) {
         let (latest, generation) = slot.read()
         seen = generation
-        let hiddenAt = latest.flatMap { $0.visible ? nil : (bufferX: $0.x, bufferY: $0.y) }
+        let hiddenAt = latest.flatMap { $0.visible ? nil : (x: $0.x, y: $0.y) }
         return (latest, hiddenAt, generation > 0 && latest == nil)
     }
 
-    /// The reports since the last look, oldest first, in capture-buffer pixels; nil: a new
+    /// The reports since the last look, oldest first, in logical coordinates; nil: a new
     /// picture (or the session's end).
-    public mutating func reports() -> [(bufferX: Double, bufferY: Double, visible: Bool)?] {
+    public mutating func reports() -> [(x: Double, y: Double, visible: Bool)?] {
         let reports = slot.reports(after: seen)
         seen = reports.generation
         return reports.positions.map { $0.map { ($0.x, $0.y, $0.visible) } }

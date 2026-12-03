@@ -9,10 +9,10 @@
     import Testing
 
     /// Several monitors against a real Hyprland host (`LiveHost`): positions, every monitor
-    /// mirrored at once, the activation nudge across two mirrors, the clipboard handed over
-    /// between two virtual screens, and a mirrored output that goes away. The mirrors of the
-    /// host's real monitors (checks 2 and 3) are held under a minute together and send motion
-    /// only; each check that can move the host's pointer or focus puts both back with a nudge at
+    /// mirrored at once, the activation nudge across two mirrors, the host's pointer on a shrunk
+    /// mirror, the clipboard handed over between two virtual screens, and a mirrored output that
+    /// goes away. The mirrors of the host's real monitors (checks 2 to 4) are each held under a
+    /// minute and send motion only; each check that can move the host's pointer or focus puts both back with a nudge at
     /// the recorded `cursorpos`. Only numbers are reported, as `live-monitors-*.txt`.
     @Suite(
         .serialized, .timeLimit(.minutes(5)),
@@ -111,6 +111,40 @@
                 landed.joined(separator: "\n") + "\npointer put back \(pointer == true ? 1 : 0)",
                 named: "live-monitors-nudge.txt")
             #expect(landed == ["B within 1 px 1, focused 1", "A within 1 px 1, focused 1"])
+            #expect(pointer == true)
+        }
+
+        /// A monitor mirrored at half its size, so the stream's pixels and the monitor's logical
+        /// points differ: the host's report, taken as logical, is where `hyprctl` puts the
+        /// pointer. Motion only; the pointer and focus are put back.
+        @Test func aShrunkMirrorsCursorMatchesHyprland() async throws {
+            let all = MonitorPlanning.hostOrder(try await listed())
+            let screen = try #require(all.first)
+            let monitor = try #require(try LiveHyprland.monitors().first { $0.name == screen.name })
+            let start = try PutBack.record()
+            let shrunk = LiveFocusScreen(
+                connections: connections, target: target, screen: .named(screen.name),
+                largest: (UInt32(screen.width / 2), UInt32(screen.height / 2)))
+            var report = ""
+            var near = false
+            let run: Result<Void, any Error> = await caught {
+                _ = try await shrunk.streaming()
+                let geometry = try #require(shrunk.geometry)
+                try #require(geometry.streamWidth < screen.width, "the mirror should be shrunk")
+                try shrunk.activate(macPointer: (x: 200, y: 150))
+                try await nap(0.8)
+                let (dx, dy, _) = try shrunk.cursorOffset(on: monitor)
+                shrunk.capture(.windowKey(false))
+                near = dx <= 1 && dy <= 1
+                report = "stream \(geometry.streamWidth)x\(geometry.streamHeight), dx \(dx) dy \(dy)"
+            }
+            let pointer = try? await start.restore(through: [shrunk], screens: all) { mirror(of: $0) }
+            await shrunk.end()
+            await connections.closeAll()
+            try run.get()
+            Attachment.record(
+                report + "\npointer put back \(pointer == true ? 1 : 0)", named: "live-monitors-shrunk.txt")
+            #expect(near)
             #expect(pointer == true)
         }
 

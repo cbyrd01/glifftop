@@ -9,19 +9,19 @@ extension InputController {
     /// Starts the virtual pointer at (x, y) logical, where the Mac pointer entered, at `time`
     /// (the clock `pointerMoved` and `hostPointer` use). The absolute motions sent just before
     /// count as its own, so their late echoes are no warps. `hostHiddenAt`: the host's last
-    /// report hid its pointer there (capture-buffer pixels), so it starts hidden, and that place
+    /// report hid its pointer there (logical), so it starts hidden, and that place
     /// re-sent on showing is no warp. `newPicture`: the host's last report announced a new
     /// picture, so its next reports wait for it (`hostPictureChanged`). Only while confined, and
     /// only once: an entry reported again keeps it where it is.
     public mutating func confine(
-        x: Double, y: Double, hostHiddenAt hidden: (bufferX: Double, bufferY: Double)? = nil,
+        x: Double, y: Double, hostHiddenAt hidden: (x: Double, y: Double)? = nil,
         newPicture: Bool = false, geometry: PictureGeometry, at time: Duration
     ) {
         guard isConfined, virtual == nil, x.isFinite, y.isFinite, let size = geometry.logicalSize else {
             return
         }
         let hiddenAt = hidden.map {
-            FocusTarget.logical(bufferX: $0.bufferX, bufferY: $0.bufferY, geometry: geometry) ?? (x, y)
+            FocusTarget.clamped(x: $0.x, y: $0.y, geometry: geometry) ?? (x, y)
         }
         virtual = VirtualPointer(
             x: x, y: y, hiddenAt: hiddenAt, width: size.width, height: size.height, sent: recentMotions,
@@ -60,17 +60,17 @@ extension InputController {
     }
 
     /// The host announced a new picture (a StreamConfig with a new size or codec): its reports
-    /// are in its stream's pixels, so they wait until it is drawn.
+    /// are of that picture, and clamped to its size, so they wait until it is drawn.
     mutating func hostPictureChanged(at time: Duration) {
         guard virtual != nil, let virtualGeometry else { return }
         pendingPicture = (virtualGeometry, time, nil)
     }
 
-    /// One tick of the host's reports (capture-buffer pixels; nil: a new picture), in order,
+    /// One tick of the host's reports (logical; nil: a new picture), in order,
     /// then the picture drawn now (`pictureDrawn`). Returns whether the virtual pointer followed
     /// a warp.
     public mutating func followHost(
-        _ reports: [(bufferX: Double, bufferY: Double, visible: Bool)?], drawn geometry: PictureGeometry,
+        _ reports: [(x: Double, y: Double, visible: Bool)?], drawn geometry: PictureGeometry,
         at time: Duration
     ) -> Bool {
         var warped = false
@@ -80,7 +80,7 @@ extension InputController {
                 continue
             }
             let followed = hostPointer(
-                bufferX: report.bufferX, bufferY: report.bufferY, visible: report.visible, geometry: geometry,
+                x: report.x, y: report.y, visible: report.visible, geometry: geometry,
                 at: time)
             warped = warped || followed
         }
@@ -101,21 +101,21 @@ extension InputController {
         resizeConfined(geometry)
         guard let skipped = pending.skipped else { return false }
         return hostPointer(
-            bufferX: skipped.x, bufferY: skipped.y, visible: skipped.visible, geometry: geometry, at: time)
+            x: skipped.x, y: skipped.y, visible: skipped.visible, geometry: geometry, at: time)
     }
 
-    /// The host's pointer from a CursorPos (capture-buffer pixels of the picture the virtual
-    /// pointer follows; `geometry` is the picture drawn). After `hostPictureChanged`, a report
-    /// is skipped (the last one kept for `pictureDrawn`) until the picture drawn changes, or
-    /// for `newPictureLimit`, and then the virtual pointer follows the new picture. Returns whether the virtual pointer followed
-    /// it (a warp); the host is already there, so nothing is sent.
+    /// The host's pointer from a CursorPos (logical, clamped to the picture the virtual pointer
+    /// follows; `geometry` is the picture drawn). After `hostPictureChanged`, a report is
+    /// skipped (the last one kept for `pictureDrawn`) until the picture drawn changes, or for
+    /// `newPictureLimit`, and then the virtual pointer follows the new picture. Returns whether
+    /// the virtual pointer followed it (a warp); the host is already there, so nothing is sent.
     mutating func hostPointer(
-        bufferX: Double, bufferY: Double, visible: Bool, geometry: PictureGeometry, at time: Duration
+        x: Double, y: Double, visible: Bool, geometry: PictureGeometry, at time: Duration
     ) -> Bool {
         guard virtual != nil, var stream = virtualGeometry else { return false }
         if let pending = pendingPicture {
             guard geometry != pending.geometry || time - pending.at >= Self.newPictureLimit else {
-                pendingPicture?.skipped = (bufferX, bufferY, visible)
+                pendingPicture?.skipped = (x, y, visible)
                 return false
             }
             pendingPicture = nil
@@ -123,7 +123,7 @@ extension InputController {
             stream = geometry
         }
         guard var pointer = virtual,
-            let at = FocusTarget.logical(bufferX: bufferX, bufferY: bufferY, geometry: stream)
+            let at = FocusTarget.clamped(x: x, y: y, geometry: stream)
         else { return false }
         let adopted = pointer.hostReported(x: at.x, y: at.y, visible: visible, at: time)
         virtual = pointer
@@ -131,17 +131,12 @@ extension InputController {
         return adopted
     }
 
-    /// A new picture (the same one again changes nothing): the virtual pointer stays inside it.
-    /// The same output in a new stream size (a mirror fitted anew: the view box and scale
-    /// unchanged) keeps it on the same host point.
+    /// A new picture (the same one again changes nothing): the virtual pointer keeps its
+    /// logical point, inside it. A mirror fitted into a new stream size keeps its logical size
+    /// (the scale carries the shrink), so the pointer stays on the same host point.
     public mutating func resizeConfined(_ geometry: PictureGeometry) {
         guard virtual != nil, geometry != virtualGeometry, let size = geometry.logicalSize else { return }
-        let sameOutput =
-            virtualGeometry.map {
-                ($0.viewWidth, $0.viewHeight, $0.scaleMilli)
-                    == (geometry.viewWidth, geometry.viewHeight, geometry.scaleMilli)
-            } ?? false
-        virtual?.resize(width: size.width, height: size.height, keepingPlace: sameOutput)
+        virtual?.resize(width: size.width, height: size.height)
         virtualGeometry = geometry
     }
 }

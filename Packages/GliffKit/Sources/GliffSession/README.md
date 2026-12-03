@@ -109,8 +109,9 @@ the feature seam.
   published to the `CursorSlot` the session was made with (latest wins, a generation per
   publish, like `PictureSlot`: a shape can be 4 MB). One that can't be shown is published as
   nil, so the arrow replaces the old shape (upstream `set_remote_cursor`), and logged once per
-  session. A CursorPos is published to the session's `RemotePointerSlot` (capture-buffer
-  pixels, which can exceed a shrunk stream's, and whether the host shows a pointer; one that
+  session. A CursorPos is published to the session's `RemotePointerSlot` (output-local
+  logical coordinates, `hyprctl cursorpos` less the monitor's position, whatever the scale or
+  the stream's size, and whether the host shows a pointer; one that
   isn't a number is dropped), cleared by a StreamConfig that brings a new picture and by the
   session's end. Each publish moves its generation (`read()`), so a poller sees a report at
   the same place, and the last `recentLimit` reports are kept (`reports(after:)`), so a poller

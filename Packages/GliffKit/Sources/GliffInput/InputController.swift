@@ -65,7 +65,7 @@ public struct InputController: Sendable {
     /// The picture the virtual pointer's coordinates belong to.
     var virtualGeometry: PictureGeometry?
     /// A new picture the host announced while confined, not yet drawn: the picture drawn then,
-    /// when (`hostPictureChanged`), and the last report skipped meanwhile (buffer pixels).
+    /// when (`hostPictureChanged`), and the last report skipped meanwhile (logical).
     var pendingPicture:
         (geometry: PictureGeometry, at: Duration, skipped: (x: Double, y: Double, visible: Bool)?)?
     /// Where the virtual pointer was when confinement last ended, for the app to put the Mac

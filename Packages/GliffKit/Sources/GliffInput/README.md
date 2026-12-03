@@ -76,8 +76,8 @@ the remote holds, and when input is captured. Values in, values out: no I/O beyo
   (`hostPointer`) moves it when it is a warp, not an echo. It starts hidden where the host's
   last report hid its pointer (`confine(hostHiddenAt:)`), and after `hostPictureChanged` (or
   `confine(newPicture:)`, the last report a new picture's announcement) a
-  report waits until the new picture is drawn (at most `newPictureLimit`), as it is in that
-  picture's pixels; `pictureDrawn` ends the wait and follows the last report skipped.
+  report waits until the new picture is drawn (at most `newPictureLimit`), as it is clamped
+  to that picture's logical size; `pictureDrawn` ends the wait and follows the last report skipped.
   `followHost` is one tick: the reports since the last (nil: a new picture), then the picture
   drawn. Confinement ends whenever
   `isConfined` falls, leaving its place in `unconfinedAt` for the app to put the Mac cursor
@@ -93,8 +93,9 @@ the remote holds, and when input is captured. Values in, values out: no I/O beyo
   current one is an echo, any other a warp it adopts. A hidden report only hides it, and the
   first shown one at the place it hid is no warp (upstream's Enter re-sends it). It starts
   with the absolute motions sent just before (the entry's, the activation's nudge) as its own.
-  A new size clamps it (a virtual screen resized keeps its coordinates); the same output
-  fitted into a new stream size scales it and them.
+  A new logical size clamps it (a virtual screen resized keeps its coordinates, as the host's
+  reports do); a mirror fitted into a new stream size keeps its logical size (the scale carries
+  the shrink), so it keeps its place.
 - **`XKBLayout`, `XKBKeymap`:** an xkeyboard-config layout and variant, and the include-only
   keymap text a Keymap carries (`pc+<symbols>+inet(evdev)`, with `numpad(mac)` types so the
   keypad types digits with no NumLock), compiled by the server. The app sends Hello with no
@@ -106,7 +107,8 @@ the remote holds, and when input is captured. Values in, values out: no I/O beyo
   same way, without the clamp; `local` is the inverse, a logical point to backing pixels.
 - **`FocusTarget`:** where a window's activation puts the remote pointer, in logical
   coordinates: the Mac pointer over the uncovered picture, else the remote cursor's last
-  position, hidden or not (capture-buffer pixels, converted and clamped), else the centre;
+  position, hidden or not (output-local logical: `hyprctl cursorpos` less the monitor's
+  position; clamped), else the centre;
   none before there is a picture.
   `InputController.activate(at:)` sends it while captured as two motions a pixel apart, so the
   host's focus follows; `chordNudge(at:)` sends the same before a menu chord from a released

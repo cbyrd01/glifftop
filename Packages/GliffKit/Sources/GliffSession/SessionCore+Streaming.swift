@@ -93,7 +93,7 @@ extension SessionCore {
         case .cursorShape(let shape):
             return [.cursor(shape)]
         case .cursorPosition(let x, let y, _, let visible):
-            // In capture-buffer pixels, as sent; a position that isn't a number is dropped.
+            // The output's logical coordinates, as sent; a position that isn't a number is dropped.
             guard x.isFinite, y.isFinite else { return [] }
             return [.cursorPosition(x: x, y: y, visible: visible)]
         default:
