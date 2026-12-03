@@ -104,6 +104,10 @@ public struct InputCapture: Sendable {
     /// The window, the app, the picture and the link: the conditions an overlay doesn't touch.
     private var conditionsBesideOverlay: Bool { windowKey && appActive && picture && !interrupted }
 
+    /// The picture shows and the link is live: what a chord from the Input menu needs, captured
+    /// or not.
+    public var hasLivePicture: Bool { picture && !interrupted }
+
     /// Captured but for an overlay.
     private var capturedBesideOverlay: Bool { conditionsBesideOverlay && !released }
 

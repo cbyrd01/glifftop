@@ -33,10 +33,13 @@ public struct HostChord: Sendable, Equatable, Identifiable {
 extension InputController {
     /// `chord`'s keys, exactly: whatever the host holds is let go first (a modifier held while
     /// clicking the menu is no part of the chord), then the modifiers and the key are pressed and
-    /// released in reverse. Sent whether or not input is captured, as the menu is reachable only
-    /// when the pointer is the Mac's. Pointer buttons stay held. As after a typed key, where the
-    /// remote pointer is goes unknown: a binding such as Super+Tab can warp it.
+    /// released in reverse. Sent with a live picture (`hasLivePicture`), whether or not input is
+    /// captured, as the menu is reachable only when the pointer is the Mac's. Pointer buttons
+    /// stay held. As after a typed key, where the remote pointer is goes unknown: a binding such
+    /// as Super+Tab can warp it.
     public mutating func send(_ chord: HostChord) -> InputResult {
+        // A stalled link would deliver it late, and without a picture there's no screen for it.
+        guard hasLivePicture else { return InputResult() }
         remoteAt = nil
         recentMotions = []
         let pressed = chord.modifiers + [chord.key]

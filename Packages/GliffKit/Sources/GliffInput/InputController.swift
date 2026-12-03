@@ -87,6 +87,7 @@ public struct InputController: Sendable {
     public var isReleasable: Bool { capture.isReleasable }
     public var isReleased: Bool { capture.isReleased }
     public var isConfined: Bool { capture.isConfined }
+    public var hasLivePicture: Bool { capture.hasLivePicture }
 
     /// A key event, with the pointer on the picture.
     public mutating func key(_ event: MacKeyEvent) -> InputResult {

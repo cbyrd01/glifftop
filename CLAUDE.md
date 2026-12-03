@@ -21,6 +21,9 @@ desktop for Hyprland/Omarchy, written in Swift. Not affiliated with Gliff.
   - ⌘Q held to quit while a session is live;
   - ⌘Tab and ⌘Space (with ⇧, ⌃, ⌥) sent to the host while captured (under Integrated, over
     the picture), under an optional setting and the Accessibility permission (an event tap);
+  - the toolbar's Input menu (also the menu bar's): Send to the Host (Super+Tab,
+    Shift+Super+Tab, Super+Space, Print Screen, Insert, each after an activation's nudge),
+    the input mode and Release Input;
   - choosing the screen (a monitor, the focused one, or a virtual screen that follows the
     window);
   - the shared clipboard: text, HTML and images, both ways, off until turned on;

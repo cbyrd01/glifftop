@@ -26,6 +26,8 @@ The name combines *gliff*, the Scots word for a glimpse, with *desktop* and *cli
 - ⌘Q held to quit while a session is live.
 - ⌘Tab and ⌘Space sent to the host while input is captured, under a setting that needs
   Accessibility.
+- An Input menu in the toolbar that sends Super+Tab, Shift+Super+Tab, Super+Space, Print
+  Screen and Insert to the host with a click, no permission needed.
 - Choosing the screen: one of the host's monitors, the focused one, or a virtual screen that
   follows the window's size.
 - A shared clipboard (text, HTML and images, both ways), off until you turn it on.
@@ -76,7 +78,8 @@ encode).
 ## Documentation
 
 - [Connecting](docs/connecting.md): screens, signing in, saved machines and reconnecting.
-- [Input](docs/input.md): Integrated and Capture, sending ⌘Tab and ⌘Space, and the view's size.
+- [Input](docs/input.md): Integrated and Capture, sending ⌘Tab, ⌘Space and other keys, and the
+  view's size.
 - [Clipboard](docs/clipboard.md): sharing the clipboard, with or without passwords.
 - [Tabs and monitors](docs/tabs-and-monitors.md): tabs, windows, Show All Monitors and the
   host's focus.

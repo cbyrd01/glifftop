@@ -81,4 +81,22 @@ import Testing
         _ = controller.send(HostChord.menu[0])
         #expect(controller.pointer(.moved(x: 400, y: 300)).messages == [.pointerMotion(x: 400, y: 300)])
     }
+
+    /// A stalled link would deliver the chord late: nothing goes until it is live again.
+    @Test func aChordWaitsForALiveLink() {
+        var controller = capturedController()
+        _ = controller.capture(.interrupted(true))
+        #expect(!controller.hasLivePicture)
+        #expect(controller.send(HostChord.menu[0]).messages.isEmpty)
+        _ = controller.capture(.interrupted(false))
+        #expect(controller.hasLivePicture)
+    }
+
+    /// No picture (connecting, reconnecting, switching screens): no chord.
+    @Test func aChordNeedsAPicture() {
+        var controller = capturedController()
+        _ = controller.capture(.picture(false))
+        #expect(!controller.hasLivePicture)
+        #expect(controller.send(HostChord.menu[0]).messages.isEmpty)
+    }
 }

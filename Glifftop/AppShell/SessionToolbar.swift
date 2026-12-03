@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The session's controls in the window's toolbar, in three groups: the screen (and a virtual
-/// screen's text size), the shared clipboard, the ports and the files, and Connection Info and Disconnect. Hidden while
-/// no session is shown; each is in the menu bar too.
+/// screen's text size); the Input menu, the shared clipboard, the ports and the files; and
+/// Connection Info and Disconnect. Hidden while no session is shown; each is in the menu bar
+/// too.
 struct SessionToolbar: ToolbarContent {
     @Bindable var model: SessionModel
 
@@ -14,6 +15,15 @@ struct SessionToolbar: ToolbarContent {
             .hidden(!model.isActive || !model.isVirtual)
         ToolbarSpacer(.fixed)
             .hidden(!model.isActive)
+        ToolbarItem {
+            Menu {
+                InputMenuContent(model: model, bindsShortcut: false)
+            } label: {
+                Label("Input", systemImage: "keyboard")
+            }
+            .help("Input")
+        }
+        .hidden(!model.isActive)
         ToolbarItem { ClipboardToolbarItem(model: model) }
             .hidden(!model.isActive)
         ToolbarItem { PortsToolbarItem(model: model) }
