@@ -237,9 +237,15 @@ public struct InputController: Sendable {
     /// Released, nothing (motion isn't sent while released).
     public mutating func activate(at target: (x: Double, y: Double)) -> InputResult {
         guard capture.isCaptured else { return InputResult() }
+        return InputResult(messages: nudge(at: target))
+    }
+
+    /// The activation's two motions, captured or not: for a chord from the Input menu, which a
+    /// released window sends too.
+    public mutating func nudge(at target: (x: Double, y: Double)) -> [InputMessage] {
         let nudge = target.x < 1 ? target.x + 1 : target.x - 1
         remoteAt = nil
-        return InputResult(messages: move(nudge, target.y) + move(target.x, target.y))
+        return move(nudge, target.y) + move(target.x, target.y)
     }
 
     /// A motion to (x, y), unless the remote pointer is there already.

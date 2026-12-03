@@ -15,6 +15,9 @@ the remote holds, and when input is captured. Values in, values out: no I/O beyo
   `releaseAll()` lets go of everything (buttons, then keys, each last pressed first) and runs
   on every way input can leave; `releaseAllKeys()` and `releaseAllButtons()` let go of the
   keys alone or the buttons alone.
+- **`HostChord`:** the Input menu's Send to the Host chords (Super+Tab, Shift+Super+Tab,
+  Super+Space, Print Screen, Insert), labelled by the host's keys. `InputController.send(_:)`
+  lets go of the keys the host holds, then presses and releases the chord's, captured or not.
 - **`MacKeyEvent`, `MacModifierFlags`, `MacKeyTranslator`:** a Mac key event as values, and
   what it means (`KeyAction`): press, release, a Caps Lock toggle, Shift+Esc (release the
   keyboard; Esc is never sent), or nothing (repeats, Fn, unknown keys). A modifier's state
