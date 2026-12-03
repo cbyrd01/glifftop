@@ -68,8 +68,8 @@ encode).
 
 1. Type the ssh destination, as you would after `ssh` (for example `omarchy`, a `Host` in
    your `~/.ssh/config`).
-2. Pick the screen under **Options**: one of the host's monitors, the focused one, or a
-   virtual screen.
+2. Pick the screen under **Options**: the focused monitor, a virtual screen, or one of the
+   host's monitors once **Get Screens** has listed them.
 3. Connect. While the window is in front, the keyboard and pointer go to the host; ⇧Esc
    (**Input ▸ Release Input**) gives them back to the Mac.
 
@@ -105,4 +105,6 @@ See [SECURITY.md](SECURITY.md) for what Glifftop trusts and how to report a vuln
 
 ## License
 
-MIT; see [LICENSE](LICENSE). Gliff's protocol is © its authors, MIT; see [NOTICE](NOTICE).
+MIT; see [LICENSE](LICENSE). Glifftop ports parts of Gliff and uses
+[gliff-win](https://github.com/wynandt/gliff-win)'s XKB keymap, both MIT; [NOTICE](NOTICE)
+lists each and carries their licences.

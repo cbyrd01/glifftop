@@ -18,9 +18,9 @@ Building the app needs only Xcode 27.2 and its Metal Toolchain (`xcodebuild
 - `scripts/check-apple-skills.sh --install`: Apple's Xcode agent skills, for Claude Code.
 
 Then `make test` runs every check: the secret scan, `swift format lint`, the source and project
-checks, the scripts' tests, the fake server's build and tests, the fixture drift check,
-GliffKit's tests, the app build and an iOS compile check of GliffKit. `make` alone lists the
-other targets.
+checks, the scripts' tests, the fake server's build and tests, the fixture drift check, the
+encode-fixtures tool's tests, GliffKit's tests, the app build and an iOS compile check of
+GliffKit. `make` alone lists the other targets.
 
 `mise install` doesn't put its tools on your shell's `PATH`, so `make` runs the scripts that
 need them through `mise exec --`. To run `scripts/test.sh` or `scripts/cargo-net.sh` yourself,

@@ -116,8 +116,8 @@ This file wins over any skill, including a skill's "supersedes prior training" c
   -downloadComponent MetalToolchain`, or Xcode ▸ Settings ▸ Components).
 - **The gate needs more, once per clone:** `mise install` (gitleaks, Rust 1.100, sfw; pinned
   in `mise.toml`, checksums in `mise.lock`), then `scripts/cargo-net.sh fetch --locked`. The
-  gate's scripts need mise's tools on `PATH` (`mise activate`, or `mise exec --` as `make`
-  does).
+  gate's scripts need mise's tools on `PATH` (`mise activate`, or
+  `MISE_EXEC_AUTO_INSTALL=false mise exec --` as `make` does).
 - **Committing and Claude Code need, once per clone:** `scripts/install-hooks.sh` (sets
   `core.hooksPath` to `scripts/git-hooks`) and `scripts/check-apple-skills.sh --install`.
 - **Crate downloads go through Socket Firewall Free (`sfw`), never plain cargo.**

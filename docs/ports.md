@@ -19,7 +19,9 @@ A port that starts listening while a window to the host is open also brings a no
 asking, though never a database or cache port, and stops each once it has been gone 10 s. A
 machine's **Ports forwarded when connected**, in its sheet
 ([Saved machines](connecting.md#saved-machines)), are forwarded each time it connects. Your ssh
-config's `LocalForward` lines are forwarded too; `RemoteForward` and `DynamicForward` aren't.
+config's `LocalForward` lines are forwarded too, except one on a Mac port under 1024 or a unix
+socket; `RemoteForward` and `DynamicForward` aren't. The popover lists each line it doesn't
+apply.
 
 ## A separate connection
 
