@@ -59,9 +59,14 @@ The sftp client: a session over any byte stream.
   what was recorded before this launch (a running batch's are its own); a host's are all its
   entries outside a running try, as its batches run one at a time. A local one whose folder is
   missing, on a volume not mounted now, is kept for a later launch; `removeLocal` removes one
-  now and forgets it only once gone. A name that can't be recorded isn't made. `FileLedgerStore` keeps it as a JSON file written atomically before a
-  name is made (it survives a quit or crash, not a power loss), skipping an entry it can't
-  read.
+  now and forgets it only once gone. A name that can't be recorded isn't made.
+  `FileLedgerStore` keeps it as a JSON file written before a name is made, a new 0600 file
+  renamed over the old (it survives a quit or crash, not a power loss), skipping an entry it
+  can't read. It holds hosts and paths, so a save makes its folder 0700 when absent. A load,
+  in a folder of this person's that isn't a link, narrows the folder and file when others may
+  use them (never through a link); in any folder, through a link too, it removes a save's
+  temporary of this person's that a crash left, once over a minute old, as another copy of the
+  app may be saving.
 - `TransferPlan` (`UploadPlan`, `DownloadPlan`): what a batch copies, found before any byte
   moves, through `lstat` or LSTAT and listings: regular files and folders only, each folder
   before what it holds, sizes summed saturating. Links inside a folder, devices, FIFOs,

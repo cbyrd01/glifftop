@@ -2,6 +2,8 @@
 
 Two modules, as folders of this synchronized group, and the app's resources. The app icon,
 `AppIcon.icon`, is described in [CONTRIBUTING.md](../CONTRIBUTING.md#the-app-icon).
+`Credits.rtf` is the About panel's text: Glifftop's copyright, then Gliff's and gliff-win's
+credits and MIT licences, which must travel with what NOTICE lists as taken from them.
 
 ## The askpass helper
 

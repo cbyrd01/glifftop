@@ -21,9 +21,11 @@ public enum LocalFailure: Equatable, Sendable {
     }
 
     /// A Foundation error, by the POSIX code it carries (itself or underneath), else by its
-    /// Cocoa code.
+    /// Cocoa code; a `FilesError.local` as it is.
     init(error: any Error) {
-        if let error = error as? POSIXError {
+        if case .local(let failure) = error as? FilesError {
+            self = failure
+        } else if let error = error as? POSIXError {
             self.init(errno: error.code.rawValue)
         } else if let error = error as? CocoaError, let posix = error.underlying as? POSIXError {
             self.init(errno: posix.code.rawValue)
