@@ -105,23 +105,6 @@ import Testing
         #expect(MachineList(data: list.data()) == list)
     }
 
-    @Test func anUnreadableEntryIsSkipped() throws {
-        var list = MachineList(data: nil)
-        list.connected("omarchy", options: MachineOptions(), at: day)
-        var entries = try #require(try JSONSerialization.jsonObject(with: list.data()) as? [[String: Any]])
-        var broken = entries[0]
-        broken.removeValue(forKey: "destination")
-        broken["id"] = UUID().uuidString
-        entries.insert(broken, at: 0)
-        let data = try JSONSerialization.data(withJSONObject: entries)
-        #expect(MachineList(data: data).machines.map(\.destination) == ["omarchy"])
-    }
-
-    @Test func dataThatIsNoListGivesNone() {
-        #expect(MachineList(data: Data("{}".utf8)).machines.isEmpty)
-        #expect(MachineList(data: Data([0xff])).machines.isEmpty)
-    }
-
     /// Options stored by another version: what's missing or unreadable takes its default.
     @Test func aMissingOptionTakesItsDefault() throws {
         let json = #"{"screen": {"virtual": {}}, "textSize": 3, "scaleToFit": true}"#

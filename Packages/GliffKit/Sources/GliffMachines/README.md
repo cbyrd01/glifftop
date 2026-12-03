@@ -8,8 +8,20 @@ it forwards when connected), and `MachineList`, which keeps each destination onc
 the list shows (favourites, then the most recent, then by name) and reads and writes them as
 JSON.
 
-- An entry that can't be read, or a second with the same destination, is skipped and the rest
-  kept; the next store drops it for good. An option missing or unreadable takes its default.
+- The stored list's format has a version (`MachineList.version`). Version 1, this build's, is
+  a bare list of machines, which builds from before the version read too; a later version is
+  an object with its `version` and the machines. A later version's list, or bytes that aren't
+  a list, read as no machines and are handed back as `unreadable`, for the app to keep
+  (`Unreadable.kept`: the latest 8 copies) before it stores over them.
+- An object entry that can't be read as a machine isn't shown, and its JSON value is stored
+  again after the machines (its keys' order, a number's spelling, and an integer past 64 bits
+  may change). Any other entry, and one no JSON value holds, is dropped. A second entry with
+  the same destination is skipped, and the next store drops it, so a later build that reads a
+  kept entry keeps this build's machine for a destination they share. An option missing or
+  unreadable takes its default. An entry that reads keeps only what this build knows: a field
+  it doesn't know, a value it can't read, and a macro or forward it can't read are gone at the
+  next store. So a change an older build must not store over (one it would read as another
+  machine, or a field that must survive it) raises the version.
   Saving a machine with another's destination replaces that one, and its macros, unapproved,
   follow the saved machine's (`macrosAfterSave`, which the sheet validates). A stored monitor
   name must be one Get Screens would offer and not a session's virtual screen
