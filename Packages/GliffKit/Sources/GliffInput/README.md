@@ -93,8 +93,9 @@ the remote holds, and when input is captured. Values in, values out: no I/O beyo
   current one is an echo, any other a warp it adopts. A hidden report only hides it, and the
   first shown one at the place it hid is no warp (upstream's Enter re-sends it). It starts
   with the absolute motions sent just before (the entry's, the activation's nudge) as its own.
-  A new size clamps it (a virtual screen resized keeps its coordinates); the same output
-  fitted into a new stream size scales it and them.
+  A new logical size clamps it (a virtual screen resized keeps its coordinates, as the host's
+  reports do); a mirror fitted into a new stream size keeps its logical size (the scale carries
+  the shrink), so it keeps its place.
 - **`XKBLayout`, `XKBKeymap`:** an xkeyboard-config layout and variant, and the include-only
   keymap text a Keymap carries (`pc+<symbols>+inet(evdev)`, with `numpad(mac)` types so the
   keypad types digits with no NumLock), compiled by the server. The app sends Hello with no
