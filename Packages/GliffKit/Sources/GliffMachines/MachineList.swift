@@ -2,27 +2,63 @@ public import Foundation
 internal import GliffMacros
 
 /// The saved machines, in the order the list shows them: favourites, then the most recently
-/// connected, then by name. Each destination once (trimmed). Stored as JSON by the app; an
-/// entry it can't read, or a destination stored twice, is skipped and the rest kept, so the
-/// next store drops it for good.
+/// connected, then by name. Each destination once (trimmed). Stored as JSON by the app: version
+/// 1, this build's, is a bare list of machines, which builds from before the version read too;
+/// a later version is an object with its `version` and the machines. An object entry it can't
+/// read is kept in the list it stores, unshown; another value is dropped, and a destination
+/// stored twice is skipped, so the next store drops it.
 public struct MachineList: Equatable, Sendable {
-    public private(set) var machines: [Machine] = []
+    /// The format's version this build reads and stores.
+    public static let version = 1
 
-    /// The list stored as `data`; none if nil or unreadable.
+    /// Stored bytes this list doesn't hold: a later version's list, or bytes that aren't a
+    /// list. The app keeps them before it stores over them.
+    public struct Unreadable: Equatable, Sendable {
+        /// How many copies of such bytes the app keeps.
+        public static let copiesKept = 8
+        public let data: Data
+        /// The version the bytes say they are, if they say one.
+        public let version: Int?
+
+        /// The app's `copies` with these bytes added last unless already kept, the latest
+        /// `copiesKept` of them.
+        public func kept(in copies: [Data]) -> [Data] {
+            copies.contains(data) ? copies : (copies + [data]).suffix(Self.copiesKept)
+        }
+    }
+
+    public private(set) var machines: [Machine] = []
+    /// Set when the stored bytes weren't read; the list is then empty.
+    public private(set) var unreadable: Unreadable?
+    /// The stored object entries that aren't machines this build reads, stored again.
+    private var unread: [JSONValue] = []
+
+    /// The list stored as `data`: none if nil, and none (`unreadable`) if it can't be read.
     public init(data: Data?) {
-        guard let data, let entries = try? JSONDecoder().decode([Lossy<Machine>].self, from: data) else {
+        guard let data else { return }
+        let decoder = JSONDecoder()
+        guard let entries = try? decoder.decode([StoredEntry].self, from: data) else {
+            unreadable = Unreadable(
+                data: data, version: try? decoder.decode(StoredVersion.self, from: data).version)
             return
         }
-        for case let machine? in entries.map(\.value) where self.machine(for: machine.destination) == nil {
-            machines.append(Self.trimming(machine))
+        for entry in entries {
+            switch entry {
+            case .machine(let machine) where self.machine(for: machine.destination) == nil:
+                machines.append(Self.trimming(machine))
+            case .machine, .dropped: break
+            case .unread(let value): unread.append(value)
+            }
         }
         sort()
     }
 
-    /// The list to store.
+    /// The list to store: version 1's bare list, the machines and then the object entries this
+    /// build didn't read.
     public func data() -> Data {
+        let entries = machines.map(StoredEntry.machine) + unread.map(StoredEntry.unread)
         // Encoding plain values can't fail.
-        (try? JSONEncoder().encode(machines)) ?? Data("[]".utf8)
+        return (try? JSONEncoder().encode(entries)) ?? Data("[]".utf8)
     }
 
     /// The machine with this destination, ignoring surrounding white space.

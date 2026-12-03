@@ -2,13 +2,19 @@ import Foundation
 import GliffMachines
 import GliffMacros
 import Observation
+import os
 
 /// The saved machines, kept in `UserDefaults` (key `machines`) as GliffMachines' JSON and
-/// written back after each change. Nothing about them is logged.
+/// written back after each change. Stored bytes the list can't read are added, when they're
+/// loaded, to the copies under `machines.unreadable` (`MachineList.Unreadable.kept`), so a
+/// change can't store over the only copy.
+/// Nothing about the machines is logged; keeping such bytes logs the version they say they are.
 @Observable final class MachineStore {
     static let key = "machines"
+    static let unreadableKey = "machines.unreadable"
     /// The app's machines, which every window shows and keeps.
     static let shared = MachineStore()
+    private static let logger = Logger(subsystem: "io.github.cbyrd01.Glifftop", category: "machines")
 
     private(set) var list: MachineList
     @ObservationIgnored private let defaults: UserDefaults
@@ -16,6 +22,12 @@ import Observation
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         list = MachineList(data: defaults.data(forKey: Self.key))
+        if let unreadable = list.unreadable {
+            let copies = defaults.array(forKey: Self.unreadableKey) as? [Data] ?? []
+            defaults.set(unreadable.kept(in: copies), forKey: Self.unreadableKey)
+            let version = unreadable.version.map(String.init) ?? "none"
+            Self.logger.notice("Kept an unreadable machine list aside, version \(version, privacy: .public)")
+        }
     }
 
     /// A session to `destination` streamed with `options`: its machine, added or updated.
