@@ -95,12 +95,13 @@ public enum LocalFiles {
         return "." + cut + suffix
     }
 
-    /// Whether `name` is a temporary `temporaryName(stem:)` makes for a short `stem`.
+    /// Whether `name` is a temporary `temporaryName(stem:)` makes for `stem`, which must be one
+    /// `temporaryURL` keeps as it is: short ASCII with no `/` or NUL, such as the ledger's name.
     static func isTemporaryName(_ name: String, stem: String) -> Bool {
         let prefix = ".\(stem).glifftop-"
         guard name.hasPrefix(prefix) else { return false }
         let hex = name.dropFirst(prefix.count)
-        return hex.count == 8 && hex.allSatisfy(\.isHexDigit)
+        return hex.count == 8 && hex.allSatisfy { "0123456789abcdef".contains($0) }
     }
 
     /// Creates a new file at `url`, mode 0600, never replacing or following anything.

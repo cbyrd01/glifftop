@@ -14,8 +14,8 @@ public struct XKBLayout: Sendable, Equatable {
     }
 }
 
-/// The keymap text Hello and Keymap carry: gliff-win's include-only keymap, which
-/// the server compiles against its own xkeyboard-config. Key codes stay positions; only the
+/// The keymap text Hello and Keymap carry: gliff-win's include-only keymap (MIT; see NOTICE),
+/// which the server compiles against its own xkeyboard-config. Key codes stay positions; only the
 /// symbols name the layout. `numpad(mac)` types: the keypad types digits with no NumLock, as
 /// a Mac's does (a Mac has no NumLock key, and the remote's virtual keyboard starts with none).
 public enum XKBKeymap {

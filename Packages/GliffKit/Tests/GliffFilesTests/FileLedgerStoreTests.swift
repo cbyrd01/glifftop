@@ -13,6 +13,13 @@ import Testing
         try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: url.path)
     }
 
+    /// `url`, last changed an hour ago.
+    static func old(_ url: URL) throws -> URL {
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSinceNow: -3600)], ofItemAtPath: url.path)
+        return url
+    }
+
     /// A save makes the folder it needs, whether or not the ledger was loaded first.
     @Test func aNewLedgerIsTheOwnersOnly() throws {
         let folder = try TemporaryFolder()
@@ -68,7 +75,8 @@ import Testing
         #expect(Self.mode(target) == 0o644)
     }
 
-    /// A link at the folder's name is never followed to narrow the folder it names.
+    /// A link at the folder's name is never followed to narrow the folder it names; a save's
+    /// leftover in it still goes.
     @Test func aLinkedFolderIsNotFollowed() throws {
         let folder = try TemporaryFolder()
         defer { folder.remove() }
@@ -80,23 +88,30 @@ import Testing
 
         let inside = try folder.file("elsewhere/transfers.json", "[]")
         try Self.setMode(inside, 0o644)
+        let leftover = try Self.old(folder.file("elsewhere/.transfers.json.glifftop-0000abcd", "[]"))
 
         _ = FileLedgerStore(url: own.appending(path: "transfers.json")).load()
         #expect(Self.mode(target) == 0o755)
         #expect(Self.mode(inside) == 0o644)
+        #expect(!FileManager.default.fileExists(atPath: leftover.path(percentEncoded: false)))
     }
 
-    /// A save's temporary that a crash left is removed as the ledger loads; a look-alike stays.
+    /// A save's temporary that a crash left is removed as the ledger loads. A look-alike stays,
+    /// and so does one made in the last minute, which another copy of the app may be saving.
     @Test func aSavesLeftoverIsRemoved() throws {
         let folder = try TemporaryFolder()
         defer { folder.remove() }
         let file = folder.url.appending(path: "transfers.json")
-        let leftover = try folder.file(".transfers.json.glifftop-0000abcd", "[]")
-        let lookAlike = try folder.file(".notes.glifftop-0000abcd", "keep")
+        let leftover = try Self.old(folder.file(".transfers.json.glifftop-0000abcd", "[]"))
+        let kept = try [
+            Self.old(folder.file(".notes.glifftop-0000abcd", "keep")),
+            Self.old(folder.file(".transfers.json.glifftop-0000CAFE", "keep")),
+            folder.file(".transfers.json.glifftop-0000beef", "[]"),
+        ]
 
         _ = FileLedgerStore(url: file).load()
         #expect(!FileManager.default.fileExists(atPath: leftover.path(percentEncoded: false)))
-        #expect(FileManager.default.fileExists(atPath: lookAlike.path(percentEncoded: false)))
+        for url in kept { #expect(FileManager.default.fileExists(atPath: url.path(percentEncoded: false))) }
     }
 
     /// A ledger that can't be saved says why, as a failure on this Mac.

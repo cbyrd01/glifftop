@@ -102,18 +102,12 @@ public struct FileLedgerStore: LedgerStore {
     public init(url: URL) { self.url = url }
 
     /// The entries saved. First, in a folder of this person's that isn't a link, narrows the
-    /// folder and file to 0700 and 0600 when others may use them (never through a link), and
-    /// removes a save's temporary that a crash left.
+    /// folder and file to 0700 and 0600 when others may use them (never through a link); then
+    /// removes a save's temporary that a crash left (`removeLeftovers`).
     public func load() -> [LedgerEntry] {
-        let (folder, name) = (url.deletingLastPathComponent(), url.lastPathComponent)
-        if Self.narrow(folder, to: 0o700, kind: S_IFDIR) {
-            Self.narrow(url, to: 0o600, kind: S_IFREG)
-            let names =
-                (try? FileManager.default.contentsOfDirectory(atPath: LocalFiles.linkPath(folder))) ?? []
-            for leftover in names where LocalFiles.isTemporaryName(leftover, stem: name) {
-                unlink(LocalFiles.linkPath(folder.appending(path: leftover)))
-            }
-        }
+        let folder = url.deletingLastPathComponent()
+        if Self.narrow(folder, to: 0o700, kind: S_IFDIR) { Self.narrow(url, to: 0o600, kind: S_IFREG) }
+        removeLeftovers(in: folder)
         let entries = try? JSONDecoder().decode([Readable].self, from: Data(contentsOf: url))
         return entries?.compactMap(\.entry) ?? []
     }
@@ -132,12 +126,29 @@ public struct FileLedgerStore: LedgerStore {
         try FileManager.default.createDirectory(
             at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let temporary = LocalFiles.temporaryURL(in: folder, stem: name)
+        // Made outside the `do`, so its `catch` never removes a name another save holds.
+        let file = try LocalFiles.createTemporaryFile(at: temporary)
         do {
-            try LocalFiles.createTemporaryFile(at: temporary).write(Array(bytes), at: 0)
+            try file.write(Array(bytes), at: 0)
             try LocalFiles.moveIn(temporary, as: name, replacing: true)
         } catch {
-            try? FileManager.default.removeItem(at: temporary)
+            unlink(LocalFiles.linkPath(temporary))
             throw error
+        }
+    }
+
+    /// Removes each of a save's temporaries in `folder` (through a link too) that is this
+    /// person's and last changed over a minute ago: a save takes far less, and a newer one may
+    /// be another copy of the app's.
+    private func removeLeftovers(in folder: URL) {
+        let (names, stem) = ((try? LocalFiles.names(in: folder)) ?? [], url.lastPathComponent)
+        let cutoff = time(nil) - 60
+        for leftover in names where LocalFiles.isTemporaryName(leftover, stem: stem) {
+            let item = folder.appending(path: leftover)
+            guard let status = try? LocalFiles.status(item), status.st_mode & S_IFMT == S_IFREG,
+                status.st_uid == geteuid(), status.st_mtimespec.tv_sec < cutoff
+            else { continue }
+            unlink(LocalFiles.linkPath(item))
         }
     }
 
