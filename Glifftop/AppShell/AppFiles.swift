@@ -58,14 +58,10 @@ import os
     @ObservationIgnored private var spareFolder: URL?
     @ObservationIgnored private var started = false
 
+    /// The ledger's store makes its folder, 0700, as it saves.
     private init() {
         let folder = URL.applicationSupportDirectory.appending(
             path: Bundle.main.bundleIdentifier ?? "Glifftop", directoryHint: .isDirectory)
-        do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        } catch {
-            Self.logger.error("no Application Support folder for the transfers ledger")
-        }
         ledger = TemporaryLedger(store: FileLedgerStore(url: folder.appending(path: "transfers.json")))
         registry = FilesRegistry(route: AppConnections.route, ledger: ledger)
     }

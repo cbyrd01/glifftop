@@ -92,15 +92,22 @@ public actor TemporaryLedger {
     }
 }
 
-/// The ledger as a JSON file (the app's, in Application Support), written atomically before a
-/// name is made, which `UserDefaults` doesn't promise; it survives the app's quit or crash, not
-/// a power loss (the write isn't synced). An entry that can't be read is skipped, the rest kept.
+/// The ledger as a JSON file (the app's, in Application Support), written before a name is
+/// made, which `UserDefaults` doesn't promise: a new 0600 file renamed over the old, so it
+/// survives the app's quit or crash, not a power loss (the write isn't synced). It holds hosts
+/// and paths, so its folder is 0700. An entry that can't be read is skipped, the rest kept.
 public struct FileLedgerStore: LedgerStore {
     let url: URL
 
     public init(url: URL) { self.url = url }
 
+    /// The entries saved. First, in a folder of this person's that isn't a link, narrows the
+    /// folder and file to 0700 and 0600 when others may use them (never through a link); then
+    /// removes a save's temporary that a crash left (`removeLeftovers`).
     public func load() -> [LedgerEntry] {
+        let folder = url.deletingLastPathComponent()
+        if Self.narrow(folder, to: 0o700, kind: S_IFDIR) { Self.narrow(url, to: 0o600, kind: S_IFREG) }
+        removeLeftovers(in: folder)
         let entries = try? JSONDecoder().decode([Readable].self, from: Data(contentsOf: url))
         return entries?.compactMap(\.entry) ?? []
     }
@@ -112,7 +119,49 @@ public struct FileLedgerStore: LedgerStore {
         init(from decoder: any Decoder) { entry = try? LedgerEntry(from: decoder) }
     }
 
+    /// Writes `entries`, making the folder (0700) when absent.
     public func save(_ entries: [LedgerEntry]) throws {
-        try JSONEncoder().encode(entries).write(to: url, options: .atomic)
+        let bytes = try JSONEncoder().encode(entries)
+        let (folder, name) = (url.deletingLastPathComponent(), url.lastPathComponent)
+        try FileManager.default.createDirectory(
+            at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let temporary = LocalFiles.temporaryURL(in: folder, stem: name)
+        // Made outside the `do`, so its `catch` never removes a name another save holds.
+        let file = try LocalFiles.createTemporaryFile(at: temporary)
+        do {
+            try file.write(Array(bytes), at: 0)
+            try LocalFiles.moveIn(temporary, as: name, replacing: true)
+        } catch {
+            unlink(LocalFiles.linkPath(temporary))
+            throw error
+        }
+    }
+
+    /// Removes each of a save's temporaries in `folder` (through a link too) that is this
+    /// person's and last changed over a minute ago: a save takes far less, and a newer one may
+    /// be another copy of the app's.
+    private func removeLeftovers(in folder: URL) {
+        let (names, stem) = ((try? LocalFiles.names(in: folder)) ?? [], url.lastPathComponent)
+        let cutoff = time(nil) - 60
+        for leftover in names where LocalFiles.isTemporaryName(leftover, stem: stem) {
+            let item = folder.appending(path: leftover)
+            guard let status = try? LocalFiles.status(item), status.st_mode & S_IFMT == S_IFREG,
+                status.st_uid == geteuid(), status.st_mtimespec.tv_sec < cutoff
+            else { continue }
+            unlink(LocalFiles.linkPath(item))
+        }
+    }
+
+    /// Sets `item`'s mode to `mode` when it is this person's `kind` (`S_IFDIR`, `S_IFREG`) and
+    /// others may use it; a link is left alone. Whether `item` is this person's `kind`.
+    @discardableResult
+    private static func narrow(_ item: URL, to mode: mode_t, kind: mode_t) -> Bool {
+        guard let status = try? LocalFiles.status(item), status.st_mode & S_IFMT == kind,
+            status.st_uid == geteuid()
+        else { return false }
+        if status.st_mode & 0o077 != 0 {
+            _ = fchmodat(AT_FDCWD, LocalFiles.linkPath(item), mode, AT_SYMLINK_NOFOLLOW)
+        }
+        return true
     }
 }

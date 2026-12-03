@@ -95,7 +95,8 @@ the remote holds, and when input is captured. Values in, values out: no I/O beyo
 - **`XKBLayout`, `XKBKeymap`:** an xkeyboard-config layout and variant, and the include-only
   keymap text a Keymap carries (`pc+<symbols>+inet(evdev)`, with `numpad(mac)` types so the
   keypad types digits with no NumLock), compiled by the server. The app sends Hello with no
-  keymap: one the server can't compile would fail its setup, a failed Keymap is ignored.
+  keymap: one the server can't compile would fail its setup, a failed Keymap is ignored. The
+  include-only keymap is gliff-win's, from `crates/gliff-windows/src/xkb.rs` (MIT; see NOTICE).
 - **`PointerMapper`, `PictureRect`, `PictureGeometry`:** a point over the drawn picture to the
   remote's logical coordinates (upstream `to_remote`): undo the fit, stretch the view box to
   the stream, clamp to its edges, divide by the remote scale. `remoteDelta` scales a delta the

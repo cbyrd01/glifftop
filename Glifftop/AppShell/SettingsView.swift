@@ -74,9 +74,9 @@ enum AppSettings {
     }
 }
 
-/// Settings ▸ General: the options each new host or machine starts from, the clipboard, and
-/// the input mode, sending ⌘Tab and ⌘Space to the host (`SystemShortcutsSection`), forwarding
-/// new ports, where Show as Windows puts its windows, and macros.
+/// Settings, one page of sections: the options each new host or machine starts from, the
+/// clipboard, the input mode, sending ⌘Tab and ⌘Space to the host (`SystemShortcutsSection`),
+/// forwarding new ports, where Show as Windows puts its windows, macros, and the connection.
 struct SettingsView: View {
     @AppStorage(AppSettings.connectScreenKey) private var connectScreen = "focused"
     @AppStorage(AppSettings.virtualTextSizeKey) private var virtualTextSize = TextSize.mac.factor
