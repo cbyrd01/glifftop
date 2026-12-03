@@ -7,10 +7,10 @@ import Testing
 @Suite struct FocusTargetTests {
     private let retina = PictureGeometry(
         streamWidth: 2560, streamHeight: 1440, viewWidth: 2560, viewHeight: 1440, scaleMilli: 2000)
-    /// A 2560×1440 output streamed at 1280×720, at scale 1.
+    /// A 2560×1440 output at scale 1 streamed at 1280×720: upstream's scale carries the shrink.
     private let downscaled = PictureGeometry(
-        streamWidth: 1280, streamHeight: 720, viewWidth: 2560, viewHeight: 1440, scaleMilli: 1000)
-    /// odyssey's measured screens: the host reports its pointer in output-local logical
+        streamWidth: 1280, streamHeight: 720, viewWidth: 2560, viewHeight: 1440, scaleMilli: 500)
+    /// Measured screens: the host reports its pointer in output-local logical
     /// coordinates (`hyprctl cursorpos` less the monitor's position).
     private let scale2 = PictureGeometry(
         streamWidth: 3024, streamHeight: 1690, viewWidth: 3024, viewHeight: 1690, scaleMilli: 2000)
@@ -59,7 +59,7 @@ import Testing
 
     @Test func noCursorGivesTheCentre() {
         #expect(at(FocusTarget.target(macPointer: nil, cursor: nil, geometry: retina), 640, 360))
-        #expect(at(FocusTarget.target(macPointer: nil, cursor: nil, geometry: downscaled), 640, 360))
+        #expect(at(FocusTarget.target(macPointer: nil, cursor: nil, geometry: downscaled), 1280, 720))
     }
 
     @Test func aCursorPastTheEdgeIsClamped() {

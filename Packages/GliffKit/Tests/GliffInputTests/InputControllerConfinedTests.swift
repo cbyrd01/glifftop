@@ -118,10 +118,11 @@ import Testing
         #expect(controller.confinedPointer?.x == 1023)
     }
 
-    /// A new stream size with the scale unchanged: host points are logical, so the virtual
-    /// pointer keeps its logical point, clamped to the new size.
+    /// A new stream size with the view and scale unchanged (which upstream never sends: it
+    /// folds a shrink into the scale): host points are logical, so the virtual pointer keeps its
+    /// logical point, clamped to the new size.
     @Test func aNewStreamSizeKeepsTheLogicalPoint() {
-        let mirror = PictureGeometry(
+        let picture = PictureGeometry(
             streamWidth: 1280, streamHeight: 720, viewWidth: 2560, viewHeight: 1440, scaleMilli: 1000)
         var controller = InputController(mode: .confined, keymap: "k1")
         for event: CaptureEvent in [
@@ -129,8 +130,8 @@ import Testing
         ] {
             _ = controller.capture(event)
         }
-        controller.confine(x: 600, y: 300, geometry: mirror, at: .zero)
-        var refit = mirror
+        controller.confine(x: 600, y: 300, geometry: picture, at: .zero)
+        var refit = picture
         (refit.streamWidth, refit.streamHeight) = (640, 360)
         controller.resizeConfined(refit)
         #expect(controller.confinedPointer?.x == 600)

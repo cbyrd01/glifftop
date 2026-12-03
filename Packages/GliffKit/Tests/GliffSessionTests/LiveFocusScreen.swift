@@ -97,6 +97,17 @@
 
         var geometry: PictureGeometry? { info.withLock { $0 }?.pointerGeometry }
 
+        /// How far the host's last report, taken as logical, is from where `hyprctl` puts the
+        /// pointer on `monitor`, the output this screen shows, and whether that report showed it.
+        func cursorOffset(on monitor: LiveHyprland.Monitor) throws -> (dx: Double, dy: Double, visible: Bool)
+        {
+            let latest = try #require(pointer.latest)
+            let geometry = try #require(geometry)
+            let logical = try #require(FocusTarget.clamped(x: latest.x, y: latest.y, geometry: geometry))
+            let host = try LiveHyprland.cursor(on: monitor)
+            return (abs(logical.x - host.x), abs(logical.y - host.y), latest.visible)
+        }
+
         /// The window's capture changes; what the rules say goes to the host.
         func capture(_ event: CaptureEvent) { send(input.withLock { $0.capture(event) }) }
 

@@ -55,23 +55,39 @@
             try await withTwoScreens { pair in
                 try pair.a.activate()
                 try await LiveScreens.nap(1)
-                let latest = try #require(pair.a.pointer.latest)
-                let geometry = try #require(pair.a.geometry)
-                let logical = try #require(
-                    FocusTarget.clamped(x: latest.x, y: latest.y, geometry: geometry))
-                let host = try LiveHyprland.cursor(on: pair.monitorA)
-                let dx = abs(logical.x - host.x)
-                let dy = abs(logical.y - host.y)
+                let (dx, dy, visible) = try pair.a.cursorOffset(on: pair.monitorA)
                 pair.a.capture(.windowKey(false))
                 try pair.b.activate()
                 try await LiveScreens.nap(1)
                 let hidden = pair.a.pointer.latest?.visible == false
                 pair.b.capture(.windowKey(false))
                 Attachment.record(
-                    "cursor dx \(dx) dy \(dy) visible \(latest.visible); A hidden after B \(hidden)",
+                    "cursor dx \(dx) dy \(dy) visible \(visible); A hidden after B \(hidden)",
                     named: "live-focus-cursor.txt")
                 #expect(dx <= 1 && dy <= 1)
                 #expect(hidden)
+            }
+        }
+
+        /// On a virtual screen at 2×, where buffer pixels and logical points differ: the host's
+        /// report, taken as logical, is where `hyprctl` puts the pointer.
+        @Test func cursorPositionMatchesHyprlandAtScale2() async throws {
+            try await LiveScreens.with(1, terminals: false, largest: (3840, 2160)) { screens in
+                let (screen, monitor) = (screens[0].screen, screens[0].monitor)
+                screen.session.setViewTarget(
+                    ViewTarget(width: 3024, height: 1690, backingScale: 2, textFactor: 1))
+                try await LiveScreens.nap(3)
+                let geometry = try #require(screen.geometry)
+                try #require(geometry.scaleMilli == 2000, "the screen should be at 2×")
+                let size = try #require(geometry.logicalSize)
+                try screen.activate(macPointer: ((size.width / 4).rounded(), (size.height / 4).rounded()))
+                try await LiveScreens.nap(0.8)
+                // The resize may have placed the output anew.
+                let placed = try #require(try LiveHyprland.monitors().first { $0.isSame(as: monitor) })
+                let (dx, dy, _) = try screen.cursorOffset(on: placed)
+                screen.capture(.windowKey(false))
+                Attachment.record("cursor at 2x dx \(dx) dy \(dy)", named: "live-focus-cursor-scaled.txt")
+                #expect(dx <= 1 && dy <= 1)
             }
         }
 
