@@ -58,7 +58,7 @@
                 let latest = try #require(pair.a.pointer.latest)
                 let geometry = try #require(pair.a.geometry)
                 let logical = try #require(
-                    FocusTarget.logical(bufferX: latest.x, bufferY: latest.y, geometry: geometry))
+                    FocusTarget.clamped(x: latest.x, y: latest.y, geometry: geometry))
                 let host = try LiveHyprland.cursor(on: pair.monitorA)
                 let dx = abs(logical.x - host.x)
                 let dy = abs(logical.y - host.y)

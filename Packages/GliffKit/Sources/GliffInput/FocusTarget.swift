@@ -10,22 +10,17 @@ public enum FocusTarget {
         geometry: PictureGeometry
     ) -> (x: Double, y: Double)? {
         if let macPointer { return macPointer }
-        if let cursor {
-            return logical(bufferX: cursor.x, bufferY: cursor.y, geometry: geometry)
-        }
-        return logical(
-            bufferX: Double(geometry.viewWidth) / 2, bufferY: Double(geometry.viewHeight) / 2,
-            geometry: geometry)
+        if let cursor { return clamped(x: cursor.x, y: cursor.y, geometry: geometry) }
+        guard let size = geometry.logicalSize else { return nil }
+        return (size.width / 2, size.height / 2)
     }
 
-    /// Capture-buffer pixels (a CursorPos) to logical: `PointerMapper` over the view box
-    /// itself, so stretched to the stream, clamped to it and divided by the remote scale. nil
-    /// for a picture with no size.
-    public static func logical(bufferX: Double, bufferY: Double, geometry: PictureGeometry) -> (
-        x: Double, y: Double
-    )? {
-        let viewBox = PictureRect(
-            x: 0, y: 0, width: Double(geometry.viewWidth), height: Double(geometry.viewHeight))
-        return PointerMapper.remote(x: bufferX, y: bufferY, in: viewBox, geometry: geometry)
+    /// The host's pointer (a CursorPos: output-local logical coordinates, `hyprctl cursorpos`
+    /// less the monitor's position, on a virtual screen and a mirror alike, whatever the scale
+    /// or the stream's size) clamped to the picture's logical size. nil for a picture
+    /// with no size, or a point that isn't a number.
+    public static func clamped(x: Double, y: Double, geometry: PictureGeometry) -> (x: Double, y: Double)? {
+        guard x.isFinite, y.isFinite, let size = geometry.logicalSize else { return nil }
+        return (min(max(x, 0), size.width), min(max(y, 0), size.height))
     }
 }

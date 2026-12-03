@@ -76,8 +76,8 @@ the remote holds, and when input is captured. Values in, values out: no I/O beyo
   (`hostPointer`) moves it when it is a warp, not an echo. It starts hidden where the host's
   last report hid its pointer (`confine(hostHiddenAt:)`), and after `hostPictureChanged` (or
   `confine(newPicture:)`, the last report a new picture's announcement) a
-  report waits until the new picture is drawn (at most `newPictureLimit`), as it is in that
-  picture's pixels; `pictureDrawn` ends the wait and follows the last report skipped.
+  report waits until the new picture is drawn (at most `newPictureLimit`), as it is clamped
+  to that picture's logical size; `pictureDrawn` ends the wait and follows the last report skipped.
   `followHost` is one tick: the reports since the last (nil: a new picture), then the picture
   drawn. Confinement ends whenever
   `isConfined` falls, leaving its place in `unconfinedAt` for the app to put the Mac cursor
@@ -106,7 +106,8 @@ the remote holds, and when input is captured. Values in, values out: no I/O beyo
   same way, without the clamp; `local` is the inverse, a logical point to backing pixels.
 - **`FocusTarget`:** where a window's activation puts the remote pointer, in logical
   coordinates: the Mac pointer over the uncovered picture, else the remote cursor's last
-  position, hidden or not (capture-buffer pixels, converted and clamped), else the centre;
+  position, hidden or not (output-local logical: `hyprctl cursorpos` less the monitor's
+  position; clamped), else the centre;
   none before there is a picture.
   `InputController.activate(at:)` sends it while captured as two motions a pixel apart, so the
   host's focus follows; `chordNudge(at:)` sends the same before a menu chord from a released

@@ -171,7 +171,7 @@
         }
 
         /// The host's reports since the last call (this one's or `followHost`'s), as they came.
-        func reports() -> [(bufferX: Double, bufferY: Double, visible: Bool)?] {
+        func reports() -> [(x: Double, y: Double, visible: Bool)?] {
             follower.withLock { $0.reports() }
         }
 

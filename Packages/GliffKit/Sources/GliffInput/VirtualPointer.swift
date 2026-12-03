@@ -74,16 +74,9 @@ public struct VirtualPointer: Sendable {
         return true
     }
 
-    /// A new output size (a virtual screen resized: its coordinates hold): the position clamped
-    /// to it. `keepingPlace`, the same output in a new stream size (a mirror fitted anew): the
-    /// position and the sent ones scale with it first.
-    public mutating func resize(width: Double, height: Double, keepingPlace: Bool = false) {
-        if keepingPlace, self.width > 0, self.height > 0 {
-            let (sx, sy) = (width / self.width, height / self.height)
-            (x, y) = (x * sx, y * sy)
-            history = history.map { ($0.x * sx, $0.y * sy, $0.at) }
-            hiddenAt = hiddenAt.map { ($0.x * sx, $0.y * sy) }
-        }
+    /// A new logical size (a virtual screen resized: its coordinates hold, as the host's do):
+    /// the position clamped to it.
+    public mutating func resize(width: Double, height: Double) {
         (self.width, self.height) = (width, height)
         (x, y) = (Self.clamp(x, width), Self.clamp(y, height))
     }

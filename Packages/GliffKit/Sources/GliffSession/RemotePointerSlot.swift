@@ -2,7 +2,9 @@ import Synchronization
 
 /// Where the host's pointer is, from its CursorPos messages: the session writes, the app reads.
 public final class RemotePointerSlot: Sendable {
-    /// A pointer position in capture-buffer pixels, and whether the host shows a pointer.
+    /// A pointer position in output-local logical coordinates (`hyprctl cursorpos` less the
+    /// monitor's position, whatever the scale or the stream's size), and whether the host shows
+    /// a pointer.
     public struct Position: Equatable, Sendable {
         public var x, y: Double
         public var visible: Bool

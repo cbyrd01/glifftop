@@ -181,8 +181,8 @@ import Testing
         #expect(!core.isFinished)
     }
 
-    /// In capture-buffer pixels, which may be more than the stream's (a picture shrunk to the
-    /// Mac's display): the server's own `visible` says whether it is on the screen.
+    /// In the output's logical coordinates, which may be more than the stream's (a picture
+    /// shrunk to the Mac's display): the server's own `visible` says whether it is on the screen.
     @Test func aCursorPositionPastTheStreamsSizeIsPassedOnAsSent() {
         var core = streaming()
         let width = Double(Self.config.width)

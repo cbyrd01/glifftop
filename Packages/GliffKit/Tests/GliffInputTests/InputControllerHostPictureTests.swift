@@ -8,13 +8,17 @@ import Testing
     /// 1280×720 logical, one buffer pixel per logical pixel.
     private let geometry = PictureGeometry(
         streamWidth: 1280, streamHeight: 720, viewWidth: 1280, viewHeight: 720, scaleMilli: 1000)
-    /// The same output at 2×: 2560×1440 buffer pixels, 1280×720 logical.
+    /// The same output at 2×: a 2560×1440 stream, 1280×720 logical.
     private let doubled = PictureGeometry(
         streamWidth: 2560, streamHeight: 1440, viewWidth: 2560, viewHeight: 1440, scaleMilli: 2000)
+    /// A larger picture (a virtual screen resized), 1920×1080 logical: a report past the old
+    /// picture's edge is clamped there unless it waits for this one.
+    private let wider = PictureGeometry(
+        streamWidth: 1920, streamHeight: 1080, viewWidth: 1920, viewHeight: 1080, scaleMilli: 1000)
 
-    /// Capture mode, captured and confined at (100, 100), hidden at `hiddenAt` (buffer pixels),
-    /// with a new picture announced and not yet drawn with `newPicture`.
-    private func confined(hiddenAt: (bufferX: Double, bufferY: Double)? = nil, newPicture: Bool = false)
+    /// Capture mode, captured and confined at (100, 100), hidden at `hiddenAt` (logical), with a
+    /// new picture announced and not yet drawn with `newPicture`.
+    private func confined(hiddenAt: (x: Double, y: Double)? = nil, newPicture: Bool = false)
         -> InputController
     {
         var controller = InputController(mode: .confined, keymap: "k1")
@@ -33,7 +37,7 @@ import Testing
         _ controller: inout InputController, _ x: Double, _ y: Double, visible: Bool = true,
         geometry: PictureGeometry, at time: Duration
     ) -> Bool {
-        controller.hostPointer(bufferX: x, bufferY: y, visible: visible, geometry: geometry, at: time)
+        controller.hostPointer(x: x, y: y, visible: visible, geometry: geometry, at: time)
     }
 
     @Test func confiningWhileTheHostHidesItsPointerStartsHidden() {
@@ -59,7 +63,7 @@ import Testing
     @Test func aReportBeforeTheNewPictureIsDrawnWaits() {
         var controller = confined()
         controller.hostPictureChanged(at: .zero)
-        // In the new stream's pixels, the old picture still drawn: skipped.
+        // A report of the new picture, the old one still drawn: skipped.
         #expect(!host(&controller, 2000, 1000, geometry: geometry, at: .milliseconds(10)))
         #expect(controller.confinedPointer?.x == 100)
     }
@@ -68,8 +72,8 @@ import Testing
         var controller = confined()
         controller.hostPictureChanged(at: .zero)
         #expect(host(&controller, 1000, 600, geometry: doubled, at: .milliseconds(20)))
-        #expect(controller.confinedPointer?.x == 500)
-        #expect(controller.confinedPointer?.y == 300)
+        #expect(controller.confinedPointer?.x == 1000)
+        #expect(controller.confinedPointer?.y == 600)
     }
 
     @Test func aNewPictureOfTheSameGeometryWaitsOnlyItsLimit() {
@@ -82,7 +86,7 @@ import Testing
 
     @Test func aReportOfTheOldPictureUsesItEvenOnceTheNewOneIsDrawn() {
         var controller = confined()
-        // No new picture announced yet: the report is in the old stream's pixels.
+        // No new picture announced yet: the report is clamped to the old picture.
         #expect(host(&controller, 500, 300, geometry: doubled, at: .zero))
         #expect(controller.confinedPointer?.x == 500)
     }
@@ -99,11 +103,11 @@ import Testing
     @Test func aSkippedWarpIsFollowedOnceThePictureIsDrawn() {
         var controller = confined()
         controller.hostPictureChanged(at: .zero)
-        #expect(!host(&controller, 1000, 600, geometry: geometry, at: .milliseconds(10)))
+        #expect(!host(&controller, 1800, 1000, geometry: geometry, at: .milliseconds(10)))
         #expect(!drawn(&controller, geometry, at: .milliseconds(20)))
-        #expect(drawn(&controller, doubled, at: .milliseconds(30)))
-        #expect(controller.confinedPointer?.x == 500)
-        #expect(controller.confinedPointer?.y == 300)
+        #expect(drawn(&controller, wider, at: .milliseconds(30)))
+        #expect(controller.confinedPointer?.x == 1800)
+        #expect(controller.confinedPointer?.y == 1000)
     }
 
     /// The picture never changes size: at the limit, the skipped warp is followed in it.
@@ -125,7 +129,7 @@ import Testing
 
     /// `followHost`, callable inside `#expect`.
     private func tick(
-        _ controller: inout InputController, _ reports: [(bufferX: Double, bufferY: Double, visible: Bool)?],
+        _ controller: inout InputController, _ reports: [(x: Double, y: Double, visible: Bool)?],
         _ geometry: PictureGeometry, at time: Duration
     ) -> Bool {
         controller.followHost(reports, drawn: geometry, at: time)
@@ -142,9 +146,9 @@ import Testing
     /// tick with the new picture drawn follows it.
     @Test func aTickWaitsForANewPicture() {
         var controller = confined()
-        #expect(!tick(&controller, [nil, (2000, 1000, true)], geometry, at: .milliseconds(10)))
+        #expect(!tick(&controller, [nil, (1800, 1000, true)], geometry, at: .milliseconds(10)))
         #expect(controller.confinedPointer?.x == 100)
-        #expect(tick(&controller, [], doubled, at: .milliseconds(30)))
-        #expect(controller.confinedPointer?.x == 1000)
+        #expect(tick(&controller, [], wider, at: .milliseconds(30)))
+        #expect(controller.confinedPointer?.x == 1800)
     }
 }
