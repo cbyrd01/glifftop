@@ -80,7 +80,8 @@ the feature seam.
   - A release held up longer than the limit (a stalled link) isn't covered. A release the gate
     drops is still answered.
 - **Activation:** `Session.activate(_:)` queues an activation's motions
-  (`InputController.activate(at:)`), then a pause (`Queued.pause`): input sent after
+  (`InputController.activate(at:)`, or `chordNudge(at:)` before a menu chord from a released
+  window), then a pause (`Queued.pause`): input sent after
   them waits `Session.activationPause` (50 ms) from when they go, behind any barrier wait. The
   host's focus takes a moment to follow the motions, and a key that lands at once after them
   reaches neither the window left nor the one reached.

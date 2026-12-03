@@ -56,8 +56,8 @@ The SwiftUI side of the app.
 - **The title** (`SessionModel+Chrome.swift`): the machine's name, else the host, numbered from
   a machine's second tab in the window ("omarchy 2"); the subtitle "Virtual Screen · Connected".
 - **The toolbar** (`SessionToolbar`, while a session is shown; on hover in full screen): Screen
-  and, on a virtual screen, Text Size; the clipboard; Ports; Files; Connection Info, a popover of
-  `StatsView`'s numbers and "The host draws W × H"; and Disconnect.
+  and, on a virtual screen, Text Size; the Input menu; the clipboard; Ports; Files; Connection
+  Info, a popover of `StatsView`'s numbers and "The host draws W × H"; and Disconnect.
   - `ClipboardToolbarItem`: one button stepping through Not shared, Shared and Shared including
     passwords, each step up asking first as Settings does, with the clipboard read beside it.
   - `PortsToolbarItem`: the `network` symbol, with a badge counting the forwards listening on
@@ -112,8 +112,11 @@ The SwiftUI side of the app.
     after the session ended. Everything the menu reads changes only with its value, never with
     the stats or a new StreamConfig (`hasPicture`, not `picture`), so Enter Full Screen isn't
     lost.
-- **The Input menu:** the key window's mode, Integrated or Capture, as radio items, then Release
-  Input (⇧⎋).
+- **The Input menu** (`InputMenuContent`, in the menu bar for the key window's session and in
+  the toolbar for its window's): Send to the Host (`HostChord.menu`, each sent by
+  `CaptureController.send`, captured or not, after an activation's nudge once released; disabled without a
+  picture or while the link is interrupted), the mode, Integrated or Capture, as radio items,
+  then Release Input (⇧⎋, bound in the menu bar's copy only).
 - **Settings** (`SettingsView`, in `UserDefaults` through `AppSettings`):
   - the options a new host or machine starts from (`AppSettings.defaultOptions`: the screen, a
     virtual screen's text size (`TextSize`) and resolution, Scale to Fit, Reconnect

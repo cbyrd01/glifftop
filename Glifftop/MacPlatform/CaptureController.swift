@@ -12,6 +12,8 @@ import Observation
     private(set) var isCaptured = false { didSet { SystemShortcuts.shared.refresh() } }
     /// Input ▸ Release Input has something to release (`InputController.isReleasable`).
     private(set) var isReleasable = false
+    /// Input ▸ Send to the Host can send: a picture and a live link (`InputController.hasLivePicture`).
+    private(set) var hasLivePicture = false
     /// The mode's input hint (`InputHintView`), for 3 s at a time.
     private(set) var showsHint = false
     /// The Mac pointer is held over the picture (Capture mode): its cursor is hidden. Follows
@@ -180,6 +182,19 @@ import Observation
     /// Input ▸ Release Input.
     func release() { apply(.release) }
 
+    /// Input ▸ Send to the Host: `chord`'s keys, captured or not. Released, an activation's nudge
+    /// goes first (`InputController.chordNudge`), as the host's focus may be on another screen,
+    /// and the chord waits for it to follow (`Session.activate`). The nudge goes where the host's
+    /// pointer last was (else the centre), not under the Mac pointer: that is on the chosen menu
+    /// item, and a host whose focus follows the pointer would give the window there the chord.
+    func send(_ chord: HostChord) {
+        guard controller?.hasLivePicture == true, let target = target(nil),
+            let nudge = controller?.chordNudge(at: target), let result = controller?.send(chord)
+        else { return }
+        activateSession?(nudge)
+        handle(result)
+    }
+
     func apply(_ event: CaptureEvent) {
         if case .pointerOnPicture = event {} else { hovering = nil }
         if case .appActive(let active) = event {
@@ -207,6 +222,8 @@ import Observation
         if captured != isCaptured { isCaptured = captured }
         let releasable = controller?.isReleasable ?? false
         if releasable != isReleasable { isReleasable = releasable }
+        let live = controller?.hasLivePicture ?? false
+        if live != hasLivePicture { hasLivePicture = live }
         // The hint says how to release input: gone once it is released.
         if !captured { hideHint() }
         updateConfinement()

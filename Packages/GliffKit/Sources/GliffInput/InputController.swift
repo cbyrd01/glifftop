@@ -87,6 +87,7 @@ public struct InputController: Sendable {
     public var isReleasable: Bool { capture.isReleasable }
     public var isReleased: Bool { capture.isReleased }
     public var isConfined: Bool { capture.isConfined }
+    public var hasLivePicture: Bool { capture.hasLivePicture }
 
     /// A key event, with the pointer on the picture.
     public mutating func key(_ event: MacKeyEvent) -> InputResult {
@@ -237,9 +238,14 @@ public struct InputController: Sendable {
     /// Released, nothing (motion isn't sent while released).
     public mutating func activate(at target: (x: Double, y: Double)) -> InputResult {
         guard capture.isCaptured else { return InputResult() }
+        return InputResult(messages: nudge(at: target))
+    }
+
+    /// The activation's two motions, captured or not (`chordNudge` sends them released).
+    mutating func nudge(at target: (x: Double, y: Double)) -> [InputMessage] {
         let nudge = target.x < 1 ? target.x + 1 : target.x - 1
         remoteAt = nil
-        return InputResult(messages: move(nudge, target.y) + move(target.x, target.y))
+        return move(nudge, target.y) + move(target.x, target.y)
     }
 
     /// A motion to (x, y), unless the remote pointer is there already.

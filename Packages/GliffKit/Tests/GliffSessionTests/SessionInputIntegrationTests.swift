@@ -50,6 +50,27 @@
             #expect(outcome.end == .disconnected)
         }
 
+        /// The Input menu's chords, one after another: no key pressed twice or left held.
+        @Test func everyHostChordArrivesBalanced() async throws {
+            var controller = Self.captured()
+            let messages = HostChord.menu.flatMap { controller.send($0).messages }
+            let outcome = try await input(["--expect-keys", "18"], messages)
+            #expect(outcome.serverFailure == nil)
+            #expect(outcome.end == .disconnected)
+        }
+
+        /// As the menu sends them with input released: the nudge first, then the chords.
+        @Test func hostChordsFromAReleasedWindowNudgeFirst() async throws {
+            var controller = Self.captured()
+            _ = controller.capture(.release)
+            let messages =
+                controller.chordNudge(at: (x: 100, y: 50))
+                + HostChord.menu.flatMap { controller.send($0).messages }
+            let outcome = try await input(["--expect-nudge", "--expect-keys", "18"], messages)
+            #expect(outcome.serverFailure == nil)
+            #expect(outcome.end == .disconnected)
+        }
+
         @Test func keysWithoutTheNudgeFailTheCheck() async throws {
             let outcome = try await input(["--expect-nudge"], [Self.press(30), Self.release(30)])
             #expect(outcome.serverFailure?.contains("nudge") == true)
