@@ -14,8 +14,15 @@ credit belongs to its authors. Ported from Gliff v0.4.3:
   of crates/gliff-vk/shaders/recombine.comp and common.glsl.
 - Packages/GliffKit/Sources/GliffClipboard/ClipboardTransfers.swift: a
   port of `Transfers` in crates/gliff-transport/src/clipboard/mod.rs.
+- Packages/GliffKit/Sources/GliffSession/SessionCore.swift: the
+  session's rules, ported from crates/gliff/src/net.rs.
 - Packages/GliffKit/Sources/GliffInput/ScrollTranslator.swift: after
   `scroll_delta` in crates/gliff/src/main.rs.
+- Packages/GliffKit/Sources/GliffInput/PointerMapper.swift: after
+  `to_remote` in crates/gliff/src/main.rs.
+- Packages/GliffKit/Sources/GliffInput/CursorImage.swift and
+  CursorLook.swift: after `remote_cursor`, `has_visible_shape` and
+  `set_remote_cursor` in crates/gliff/src/main.rs.
 - tools/fake-server/src/serve/resize.rs: a port of `clean_mode` in
   crates/hypr-ipc/src/lib.rs.
 
