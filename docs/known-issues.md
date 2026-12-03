@@ -27,3 +27,15 @@ loads it again. Omarchy 4.6.0 doesn't hide it (in its release candidates;
 [omacom/omarchy#17229](https://github.com/omacom/omarchy/pull/17229)), and the open
 [omacom/omarchy#14084](https://github.com/omacom/omarchy/pull/14084) keeps the old wallpaper
 while the new one loads.
+
+## A virtual screen doesn't resize on Hyprland 0.57
+
+On Hyprland 0.57 or later with a Lua config, as Omarchy 4.6.0's release candidates have, a
+virtual screen keeps the size and scale it started with. Resizing the window, changing Text
+Size or moving the window to a display of another scale changes nothing on the host: the
+picture keeps streaming, scaled into the window. gliff-server 0.4.3 asks Hyprland for the new
+mode with `hyprctl keyword monitor`, which 0.57 refuses as `unknown request` for a Lua config,
+and doesn't fall back to `eval hl.monitor(…)` on that answer. A mirror of a monitor isn't
+affected. The open [omacom/gliff#110](https://github.com/omacom/gliff/pull/110) and
+[omacom/gliff#132](https://github.com/omacom/gliff/pull/132) each fix it, for a host whose
+gliff release includes one of them.

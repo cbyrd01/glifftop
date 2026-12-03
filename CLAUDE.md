@@ -48,8 +48,9 @@ desktop for Hyprland/Omarchy, written in Swift. Not affiliated with Gliff.
   - signed releases.
 - **Known, upstream** (described in `docs/known-issues.md`): Hyprland 0.56.2's transparent
   cursor images and the host's pointer drawn into a virtual screen; a Hyprland config reload
-  freezing a virtual screen under gliff-server 0.4.3 (omacom/gliff#91); and black at each
-  virtual screen resize on Omarchy 4.5.0.
+  freezing a virtual screen under gliff-server 0.4.3 (omacom/gliff#91); black at each
+  virtual screen resize on Omarchy 4.5.0; and a virtual screen that never resizes on Hyprland
+  0.57 with a Lua config, as Omarchy 4.6.0's (omacom/gliff#110, #132).
 - **Docs:** README.md is the overview; `docs/` is the user's guide, one page per topic;
   CONTRIBUTING.md has the checks and updating upstream.
 
