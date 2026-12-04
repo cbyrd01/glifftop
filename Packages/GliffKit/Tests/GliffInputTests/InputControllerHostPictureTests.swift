@@ -16,11 +16,11 @@ import Testing
     private let wider = PictureGeometry(
         streamWidth: 1920, streamHeight: 1080, viewWidth: 1920, viewHeight: 1080, scaleMilli: 1000)
 
-    /// Capture mode, captured and confined at (100, 100), hidden at `hiddenAt` (logical), with a
-    /// new picture announced and not yet drawn with `newPicture`.
-    private func confined(hiddenAt: (x: Double, y: Double)? = nil, newPicture: Bool = false)
-        -> InputController
-    {
+    /// Capture mode, captured and confined at (100, 100) on `picture`, hidden at `hiddenAt`
+    /// (logical), with a new picture announced and not yet drawn with `newPicture`.
+    private func confined(
+        on picture: PictureGeometry? = nil, hiddenAt: (x: Double, y: Double)? = nil, newPicture: Bool = false
+    ) -> InputController {
         var controller = InputController(mode: .confined, keymap: "k1")
         for event: CaptureEvent in [
             .windowKey(true), .appActive(true), .picture(true), .pointerOnPicture(true),
@@ -28,7 +28,8 @@ import Testing
             _ = controller.capture(event)
         }
         controller.confine(
-            x: 100, y: 100, hostHiddenAt: hiddenAt, newPicture: newPicture, geometry: geometry, at: .zero)
+            x: 100, y: 100, hostHiddenAt: hiddenAt, newPicture: newPicture, geometry: picture ?? geometry,
+            at: .zero)
         return controller
     }
 
@@ -38,6 +39,15 @@ import Testing
         geometry: PictureGeometry, at time: Duration
     ) -> Bool {
         controller.hostPointer(x: x, y: y, visible: visible, geometry: geometry, at: time)
+    }
+
+    /// A warp on a 2× screen (a workspace change): the virtual pointer goes to the host's point,
+    /// not half of it.
+    @Test func aWarpOnADoubledScreenIsFollowedInPoints() {
+        var controller = confined(on: doubled)
+        #expect(host(&controller, 1000, 600, geometry: doubled, at: .seconds(1)))
+        #expect(controller.confinedPointer?.x == 1000)
+        #expect(controller.confinedPointer?.y == 600)
     }
 
     @Test func confiningWhileTheHostHidesItsPointerStartsHidden() {

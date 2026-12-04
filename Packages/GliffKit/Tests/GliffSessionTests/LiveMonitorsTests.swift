@@ -12,8 +12,9 @@
     /// mirrored at once, the activation nudge across two mirrors, the host's pointer on a shrunk
     /// mirror, the clipboard handed over between two virtual screens, and a mirrored output that
     /// goes away. The mirrors of the host's real monitors (checks 2 to 4) are each held under a
-    /// minute and send motion only; each check that can move the host's pointer or focus puts both back with a nudge at
-    /// the recorded `cursorpos`. Only numbers are reported, as `live-monitors-*.txt`.
+    /// minute and send motion only; each check that can move the host's pointer or focus puts
+    /// both back with a nudge at the recorded `cursorpos`. Only numbers are reported, as
+    /// `live-monitors-*.txt`.
     @Suite(
         .serialized, .timeLimit(.minutes(5)),
         .enabled(if: LiveHost.target != nil, "set GLIFFTOP_LIVE_HOST to run against a real server"))
