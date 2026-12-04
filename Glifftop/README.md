@@ -117,6 +117,10 @@ The SwiftUI side of the app.
   `CaptureController.send`, captured or not, after an activation's nudge once released; disabled without a
   picture or while the link is interrupted), the mode, Integrated or Capture, as radio items,
   then Release Input (⇧⎋, bound in the menu bar's copy only).
+- **The Help menu** (`HelpCommands`, in place of the system's item): Glifftop Help (the
+  guide's contents, `docs/README.md`), Known Issues, Report a Bug… and Request a Feature… (a new
+  issue from its template) and Glifftop on GitHub, each opened on GitHub (`HelpLink`); the
+  guide and the known issues are read at `main`.
 - **Settings** (`SettingsView`, in `UserDefaults` through `AppSettings`): a pane per
   `SettingsPane`, chosen in the toolbar and reopened on the one last shown
   (`AppSettings.settingsPaneKey`), each a grouped form with each setting's note as its section's

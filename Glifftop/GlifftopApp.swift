@@ -37,6 +37,7 @@ struct GlifftopApp: App {
             ConnectionCommands()
             ViewCommands()
             InputCommands()
+            HelpCommands()
             #if DEBUG
                 DebugCommands()
             #endif
