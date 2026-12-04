@@ -25,14 +25,14 @@ menu also holds the input mode and **Release Input**.
 ## System shortcuts
 
 ⌘Tab and ⌘Space stay the Mac's unless you turn on **Send ⌘Tab and ⌘Space to the host** in
-Settings (off by default). It needs the Accessibility permission: with the setting on,
-**Allow…** in Settings has macOS ask, and you turn Glifftop on in System Settings ▸ Privacy &
+Settings ▸ Input (off by default). It needs the Accessibility permission: with the setting on,
+**Allow…** there has macOS ask, and you turn Glifftop on in System Settings ▸ Privacy &
 Security ▸ Accessibility. Glifftop then sends them, with ⇧, ⌃ or ⌥ too, to the host while
 input is captured: anywhere under Capture, only over the picture under Integrated.
 
 While secure input is on with Glifftop in front (a password field, such as Glifftop's own
 sign-in sheet, or another app that keeps secure input on in the background), the Mac keeps
-them, and Settings says so.
+them, and Settings ▸ Input says so.
 
 Known limits:
 

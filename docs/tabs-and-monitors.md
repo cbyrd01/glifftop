@@ -25,7 +25,8 @@ Known limits:
 **Connection ▸ Show All Monitors**, while a window streams, opens the host's other monitors:
 **Show as Tabs** as tabs of that window, **Show as Windows** each in a window of its own,
 behind it. Neither moves the host's pointer or focus. With **Place Windows in the Host's
-Order** on (in the same menu, or **Place monitor windows in the host's order** in Settings),
+Order** on (in the same menu, or **Place monitor windows in the host's order** in Settings ▸
+General),
 Show as Windows puts the host's leftmost monitor on the Mac's leftmost display, and so on;
 extra windows go on the last display.
 

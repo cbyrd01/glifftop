@@ -1,7 +1,7 @@
 # Clipboard
 
-The **Clipboard** setting in Settings, or the clipboard button in the toolbar, shares the
-clipboard, after asking. While Glifftop is in front, what you copy on the Mac goes to the host,
+The **Clipboard** setting in Settings ▸ General, or the clipboard button in the toolbar, shares
+the clipboard, after asking. While Glifftop is in front, what you copy on the Mac goes to the host,
 and the host's copies come to the Mac. A password manager's copies go only at **Shared,
 including passwords**. The button steps through Not shared (grey), Shared (blue) and Shared,
 including passwords (orange, with a key).

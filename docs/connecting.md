@@ -20,15 +20,15 @@ where to allow it: System Settings ▸ Privacy & Security ▸ Local Network.
 
 ## Saved machines
 
-Each host you connect to is kept under **Machines**. Settings holds the options a new host or
-machine starts from, and a machine's sheet holds its own: its options (a **Clipboard** option
-there overrides Settings' for that machine), its **Ports forwarded when connected**
-([Ports](ports.md)) and its start macros ([Macros](macros.md)). To open the sheet, choose
-**Edit…** from the machine's context menu under **Machines**, or, during a session with that
+Each host you connect to is kept under **Machines**. Settings ▸ General holds the options a new
+host or machine starts from (Settings ▸ Connection, whether it reconnects), and a machine's sheet
+holds its own: its options (a **Clipboard** option there overrides Settings' for that machine),
+its **Ports forwarded when connected** ([Ports](ports.md)) and its start macros
+([Macros](macros.md)). To open the sheet, choose **Edit…** from the machine's context menu under **Machines**, or, during a session with that
 machine, **Connection ▸ Edit Machine…** (⌘E, under the rule for ⌘ shortcuts in
 [Input](input.md)).
 
-With **Reconnect automatically** on (in Settings, or the machine's options), a window
+With **Reconnect automatically** on (Settings ▸ Connection, or the machine's options), a window
 reconnects by itself after a lost link.
 
 ## The host's connection
