@@ -156,7 +156,7 @@ import Testing
     @Test func comingBackWhereItLeftIsNoWarp() {
         var virtual = pointer()
         _ = report(&virtual, x: 500, y: 300, visible: false, at: .zero)
-        // Within the tolerance: converted with a geometry that may have scaled since.
+        // Within the tolerance: the host's own rounding of the place it re-sends.
         #expect(!report(&virtual, x: 500.4, y: 300, visible: true, at: .seconds(2)))
         #expect(virtual.visible)
         #expect(virtual.x == 100)

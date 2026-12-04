@@ -4,7 +4,9 @@ import Synchronization
 public final class RemotePointerSlot: Sendable {
     /// A pointer position in output-local logical coordinates (`hyprctl cursorpos` less the
     /// monitor's position, whatever the scale or the stream's size), and whether the host shows
-    /// a pointer.
+    /// a pointer. Hyprland sends logical points, though ext-image-copy-capture specifies buffer
+    /// coordinates; only the live checks at 2× and on a shrunk mirror would see a Hyprland that
+    /// changed to match, so run them after a Hyprland update.
     public struct Position: Equatable, Sendable {
         public var x, y: Double
         public var visible: Bool
