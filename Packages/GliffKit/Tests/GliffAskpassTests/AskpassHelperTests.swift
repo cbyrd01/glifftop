@@ -16,19 +16,19 @@ struct AskpassHelperTests {
         closedOutput: Bool = false, serve: @escaping @Sendable (Int32) -> T
     ) async throws -> (status: Int32, output: [UInt8], served: T?, took: Duration, endedSSH: Bool) {
         let listener = try TestListener()
-        defer { listener.close() }
         var environment = [AskpassWire.tokenVariable: tokenHex]
         if withSocket { environment[AskpassWire.socketVariable] = listener.path }
         environment.merge(extra) { $1 }
         let output = Pipe()
         let writer = output.fileHandleForWriting.fileDescriptor
-        // Before `served` starts: a throw after would wait on its `accept` with the listener open.
         if closedOutput { try output.fileHandleForReading.close() }
         async let served = onThread { () -> T? in
             guard let client = listener.accept() else { return nil }
             defer { Darwin.close(client) }
             return serve(client)
         }
+        // After `served`, so a throw stops its accept before waiting for it.
+        defer { listener.stop() }
         let start = ContinuousClock.now
         let ended = Mutex(false)
         let status = await onThread { [environment] in
@@ -37,8 +37,8 @@ struct AskpassHelperTests {
                 endSSH: { ended.withLock { $0 = true } })
         }
         let took = ContinuousClock.now - start
-        // A helper that never connected leaves `accept` waiting: stop listening.
-        listener.close()
+        // A helper that never connected leaves `accept` waiting: stop it.
+        listener.stop()
         try output.fileHandleForWriting.close()
         let bytes = closedOutput ? [] : [UInt8](output.fileHandleForReading.readDataToEndOfFile())
         return (status, bytes, await served, took, ended.withLock { $0 })
