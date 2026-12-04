@@ -53,9 +53,11 @@ struct GlifftopApp: App {
             SettingsView()
         }
         #if DEBUG
+            // Opened from Debug ▸ Protocol Inspector only, not listed in the Window menu too.
             Window("Protocol Inspector", id: "inspector") {
                 InspectorView()
             }
+            .commandsRemoved()
             .restorationBehavior(.disabled)
         #endif
     }
