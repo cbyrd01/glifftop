@@ -117,7 +117,13 @@ The SwiftUI side of the app.
   `CaptureController.send`, captured or not, after an activation's nudge once released; disabled without a
   picture or while the link is interrupted), the mode, Integrated or Capture, as radio items,
   then Release Input (⇧⎋, bound in the menu bar's copy only).
-- **Settings** (`SettingsView`, in `UserDefaults` through `AppSettings`):
+- **Settings** (`SettingsView`, in `UserDefaults` through `AppSettings`): a pane per
+  `SettingsPane`, chosen in the toolbar and reopened on the one last shown
+  (`AppSettings.settingsPaneKey`), each a grouped form with each setting's note as its section's
+  footer (`SettingsNote`): `GeneralSettingsPane` (the screen options, the clipboard, monitor
+  windows' order), `InputSettingsPane` (the input mode, `SystemShortcutsSection`),
+  `ConnectionSettingsPane` (Reconnect automatically, `ConnectionSettingsSection`,
+  `PortsSettingsSection`) and `MacrosSettingsPane`. They hold:
   - the options a new host or machine starts from (`AppSettings.defaultOptions`: the screen, a
     virtual screen's text size (`TextSize`) and resolution, Scale to Fit, Reconnect
     automatically);
@@ -128,7 +134,8 @@ The SwiftUI side of the app.
   - the Input mode each new window starts in (`AppSettings.inputMode`, stored and named through
     `CaptureMode+Labels`). A window keeps its own through reconnects, and the Input menu changes
     only that window's;
-  - `ConnectionSettingsSection`, last: "Use a separate connection for port forwards and files"
+  - `ConnectionSettingsSection`, in Connection: "Use a separate connection for port forwards and
+    files"
     (`AppSettings.usesSeparateConnection`, on unless turned off), which tells
     `AppConnections.route` at once.
 - **Macros** (GliffMacros' rules; their words in `MacroLabels.swift`):
@@ -156,7 +163,7 @@ The SwiftUI side of the app.
     runs; a `ready` or `manual` failure puts a dot on Connection Info's toolbar button
     (`UnseenDot`) until it shows. `MacroMenu`: Connection ▸ Run Macro, the machine's enabled
     macros, each enabled while `MacroSession.canRun` holds.
-  - Settings' `MacroSettingsSection`: "Run macros automatically" and Clear Macro Logs….
+  - Settings ▸ Macros (`MacrosSettingsPane`): "Run macros automatically" and Clear Macro Logs….
 - **The sign-in's questions** (`SignInPrompter`, one per window, its `SignInQueue` the asker for
   the window's sessions, reconnects and Get Screens, the machine sheet's included): one question
   at a time as a sheet, on the machine sheet while that shows. A sheet is shown while Glifftop
@@ -178,8 +185,8 @@ The SwiftUI side of the app.
   `ProtocolObserver`: types and sizes only, never a body), Record 5 Seconds, Test Cursor
   Shape (`TestCursor`'s crosshair in place of the session's shapes), and Block Main Thread for
   3 Seconds (the app hung, so the system shortcuts' tap must give the Mac its shortcuts back).
-- Settings' `SystemShortcutsSection`: "Send ⌘Tab and ⌘Space to the host" (off by default),
-  its callout, and with it on the tap's status: "Needs Accessibility" with "Allow…" (an alert
+- Settings ▸ Input's `SystemShortcutsSection`: "Send ⌘Tab and ⌘Space to the host" (off by
+  default), its note, and with it on the tap's status: "Needs Accessibility" with "Allow…" (an alert
   explains, then `SystemShortcuts.requestAccess` has macOS ask and opens Privacy & Security ▸
   Accessibility), "Active", or "Paused: another app has secure input on". Shown, it reads the
   permission and the facts again (`SystemShortcuts.recheck`).
@@ -227,8 +234,8 @@ The SwiftUI side of the app.
     each open window's host while its session is active, with its machine's "Forward when
     connected" ports, following `OpenSessions` and each model's session and machine. Each window
     has a `PortsModel`, the host's latest snapshot and the actions on it. "Forward new ports
-    automatically" is kept in `UserDefaults` and shown in Settings by `PortsSettingsSection` and
-    in the popover. The machine sheet's `MachinePortsSection` holds its saved ports; its typed
+    automatically" is kept in `UserDefaults` and shown in Settings ▸ Connection by
+    `PortsSettingsSection` and in the popover. The machine sheet's `MachinePortsSection` holds its saved ports; its typed
     port takes Return from the sheet's Save, which keeps it (`PendingEntryKey`).
   - `AppFiles`: the app's one `FilesRegistry` on the route, its `TemporaryLedger` in
     Application Support (this Mac's leftovers removed at launch), and every batch queued, by

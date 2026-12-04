@@ -13,4 +13,4 @@ the machine's host changes. A **Before the session** macro can end the connect w
 (**Stop the session if this fails**). Connection Info lists this connection's runs, with Stop,
 and **Show Log** opens the machine's log (`~/Library/Logs/Glifftop/Macros`, readable only by
 you): the result and output of its last 50 runs, kept up to 7 days. With **Run macros
-automatically** off (in Settings), only **Connection ▸ Run Macro** runs them.
+automatically** off (Settings ▸ Macros), only **Connection ▸ Run Macro** runs them.

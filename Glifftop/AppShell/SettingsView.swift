@@ -36,12 +36,14 @@ enum AppSettings {
     /// order (`MonitorPlacement`); off by default. An app setting: it depends on this Mac's
     /// displays.
     static let placeMonitorWindowsKey = "placeMonitorWindows"
-    /// Settings ▸ Run macros automatically: on unless turned off; off, only Connection ▸ Run
+    /// Settings ▸ Macros: Run macros automatically, on unless turned off; off, only Connection ▸ Run
     /// Macro runs them.
     static let runsMacrosAutomaticallyKey = "macrosRunAutomatically"
     /// Settings ▸ Connection: port forwards and files on a separate connection to each host; on
     /// unless turned off.
     static let separateConnectionKey = "separateConnection"
+    /// The Settings pane last shown (`SettingsPane`).
+    static let settingsPaneKey = "settingsPane"
 
     /// Settings' input mode, which each new window starts in.
     static var inputMode: CaptureMode {
@@ -74,77 +76,44 @@ enum AppSettings {
     }
 }
 
-/// Settings, one page of sections: the options each new host or machine starts from, the
-/// clipboard, the input mode, sending ⌘Tab and ⌘Space to the host (`SystemShortcutsSection`),
-/// forwarding new ports, where Show as Windows puts its windows, macros, and the connection.
+/// Settings, as the Mac's settings windows: a pane per `SettingsPane`, chosen in the toolbar,
+/// reopened on the one last shown.
 struct SettingsView: View {
-    @AppStorage(AppSettings.connectScreenKey) private var connectScreen = "focused"
-    @AppStorage(AppSettings.virtualTextSizeKey) private var virtualTextSize = TextSize.mac.factor
-    @AppStorage(AppSettings.scaleToFitKey) private var scaleToFit = false
-    @AppStorage(AppSettings.resolutionKey) private var resolution = VirtualResolution.automatic
-    @AppStorage(AppSettings.reconnectsKey) private var reconnects = true
-    @AppStorage(AppSettings.inputModeKey) private var inputMode = CaptureMode.integrated.stored
-    @AppStorage(AppSettings.placeMonitorWindowsKey) private var placeMonitorWindows = false
-    @StoredClipboardSharing private var clipboardSharing
-    @State private var askingClipboard: ClipboardQuestion?
+    // A stored name that's no pane shows General.
+    @AppStorage(AppSettings.settingsPaneKey) private var pane = SettingsPane.general
 
     var body: some View {
-        Form {
-            Picker("Screen", selection: $connectScreen) {
-                Text(ScreenChoice.focused.label).tag("focused")
-                Text(ScreenChoice.virtual.label).tag("virtual")
-            }
-            // Through TextSize: a stored factor that's no step shows as the one connections use.
-            Picker("Virtual screen text size", selection: textSize) {
-                ForEach(TextSize.allCases) { Text($0.label()).tag($0) }
-            }
-            Picker("Virtual screen resolution", selection: $resolution) {
-                ForEach(VirtualResolution.allCases, id: \.self) { Text($0.label).tag($0) }
-            }
-            Toggle("Scale smaller screens to fit", isOn: $scaleToFit)
-            Toggle("Reconnect automatically", isOn: $reconnects)
-            Picker("Clipboard", selection: .askingFirst($clipboardSharing, asking: $askingClipboard)) {
-                ForEach(ClipboardSharing.allCases, id: \.self) { Text($0.label).tag($0) }
-            }
-            Text("A machine with its own Clipboard setting keeps it.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            // Through `CaptureMode(stored:)`: a stored value that's neither shows as Integrated.
-            Picker("Input", selection: mode) {
-                ForEach(CaptureMode.allCases, id: \.self) { Text($0.label).tag($0) }
-            }
-            Text(
-                "Integrated: the pointer moves freely; over the toolbar ⌘ shortcuts are the Mac's. "
-                    + "Capture: the pointer stays in the picture until Shift+Esc."
-            )
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            SystemShortcutsSection()
-            PortsSettingsSection()
-            Toggle("Place monitor windows in the host's order", isOn: $placeMonitorWindows)
-            Text(
-                "Show All Monitors ▸ Show as Windows puts the host's leftmost monitor on the Mac's leftmost display, and so on. Extra windows go on the last display."
-            )
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            MacroSettingsSection()
-            ConnectionSettingsSection()
+        TabView(selection: $pane) {
+            Tab("General", systemImage: "gearshape", value: .general) { GeneralSettingsPane() }
+            Tab("Input", systemImage: "keyboard", value: .input) { InputSettingsPane() }
+            Tab("Connection", systemImage: "network", value: .connection) { ConnectionSettingsPane() }
+            Tab("Macros", systemImage: "play.rectangle", value: .macros) { MacrosSettingsPane() }
         }
-        .formStyle(.grouped)
-        .clipboardSharingConfirmation($askingClipboard) {
-            clipboardSharing = $0
-        }
-        .frame(width: 420)
-        .fixedSize()
     }
+}
 
-    private var mode: Binding<CaptureMode> {
-        Binding(get: { CaptureMode(stored: inputMode) }, set: { inputMode = $0.stored })
+/// Settings' panes, kept under `AppSettings.settingsPaneKey`.
+enum SettingsPane: String {
+    case general, input, connection, macros
+}
+
+extension View {
+    /// A settings pane's form: grouped, as wide as every pane, as tall as its content.
+    func settingsPaneStyle() -> some View {
+        formStyle(.grouped)
+            .frame(width: 420)
+            .fixedSize()
     }
+}
 
-    private var textSize: Binding<TextSize> {
-        Binding(
-            get: { TextSize(rawValue: virtualTextSize) ?? .mac },
-            set: { virtualTextSize = $0.factor })
+/// A setting's explanation, under its section.
+struct SettingsNote: View {
+    private let text: LocalizedStringKey
+
+    init(_ text: LocalizedStringKey) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

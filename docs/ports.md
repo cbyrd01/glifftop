@@ -15,8 +15,8 @@ A port that starts listening while a window to the host is open also brings a no
 - **View ▸ Show Status Bar** (⌘/) keeps the newest notice in the status bar until you answer
   it.
 
-**Forward new ports automatically** (in Settings and the popover) forwards new ports without
-asking, though never a database or cache port, and stops each once it has been gone 10 s. A
+**Forward new ports automatically** (Settings ▸ Connection, and the popover) forwards new ports
+without asking, though never a database or cache port, and stops each once it has been gone 10 s. A
 machine's **Ports forwarded when connected**, in its sheet
 ([Saved machines](connecting.md#saved-machines)), are forwarded each time it connects. Your ssh
 config's `LocalForward` lines are forwarded too, except one on a Mac port under 1024 or a unix
@@ -25,7 +25,7 @@ apply.
 
 ## A separate connection
 
-**Use a separate connection for port forwards and files** (in Settings, under Connection; on by
+**Use a separate connection for port forwards and files** (Settings ▸ Connection; on by
 default) gives forwards and file copies a second ssh connection to each host, so their traffic
 doesn't queue behind the picture's. It marks that traffic as bulk (`af11`; the picture's is
 `ef`), for networks such as Wi-Fi that queue by it. It signs in with your key or agent and shows no
