@@ -43,7 +43,9 @@ desktop for Hyprland/Omarchy, written in Swift. Not affiliated with Gliff.
   - files over sftp on the forwards' connection: drops on the picture to the host's
     Downloads, and a Files window per host to browse, upload, download, make and rename
     folders, with the transfers queued, resumable by item, and their temporaries cleaned up by
-    a ledger.
+    a ledger;
+  - the Help menu: the guide, its known issues, a new bug or feature issue, and the
+    repository, each opened on GitHub.
 - **Not yet:**
   - signed releases.
 - **Known, upstream** (described in `docs/known-issues.md`): Hyprland 0.56.2's transparent
@@ -51,7 +53,8 @@ desktop for Hyprland/Omarchy, written in Swift. Not affiliated with Gliff.
   freezing a virtual screen under gliff-server 0.4.3 (omacom/gliff#91); black at each
   virtual screen resize on Omarchy 4.5.0; and a virtual screen that never resizes on Hyprland
   0.57 with a Lua config, as Omarchy 4.6.0's (omacom/gliff#110, #132).
-- **Docs:** README.md is the overview; `docs/` is the user's guide, one page per topic;
+- **Docs:** README.md is the overview; `docs/` is the user's guide, one page per topic,
+  with `docs/README.md` its contents (Help ▸ Glifftop Help opens it, so keep its name);
   CONTRIBUTING.md has the checks and updating upstream.
 
 ## Engineering rules

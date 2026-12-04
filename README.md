@@ -78,6 +78,9 @@ encode).
 
 ## Documentation
 
+The same list is the guide's contents page, [docs/README.md](docs/README.md), which
+**Help ▸ Glifftop Help** opens.
+
 - [Connecting](docs/connecting.md): screens, signing in, saved machines and reconnecting.
 - [Input](docs/input.md): Integrated and Capture, sending ⌘Tab, ⌘Space and other keys, and the
   view's size.
