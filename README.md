@@ -68,7 +68,13 @@ encode).
 
 ## Install
 
-Releases are on [GitHub](https://github.com/cbyrd01/glifftop/releases), as a disk image:
+With [Homebrew](https://brew.sh):
+
+```sh
+brew install --cask cbyrd01/tap/glifftop
+```
+
+Or by hand: releases are on [GitHub](https://github.com/cbyrd01/glifftop/releases), as a disk image:
 open it and drag Glifftop to Applications. Each is signed with a Developer ID and notarized by
 Apple, and its `SHA256SUMS` holds the disk image's SHA-256. Early releases are marked
 pre-release. To build it yourself instead, see [Build](#build).

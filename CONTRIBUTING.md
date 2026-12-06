@@ -74,6 +74,9 @@ and a notarytool profile (`xcrun notarytool store-credentials`), both named in a
    and `SHA256SUMS`. It pushes nothing.
 4. Read the draft on GitHub and publish it; GitHub then makes the tag at that commit.
    Releases are immutable once published.
+5. `make cask TAG=v<version>[-suffix]` opens a pull request on the Homebrew tap,
+   [cbyrd01/homebrew-tap](https://github.com/cbyrd01/homebrew-tap), moving its cask to that
+   release's version and disk image SHA-256; merge it there.
 
 ## The app icon
 
