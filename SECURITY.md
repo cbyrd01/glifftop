@@ -78,5 +78,8 @@ the latest commit on `main` is supported.
   config and agent. The hardened runtime is on in release builds.
 - No third-party Swift packages. Rust appears only in `tools/`, as test tooling, and never
   ships in the app.
-- Releases aren't published yet. They will be signed with a Developer ID and notarized by
-  Apple; until then, build from source.
+- Releases are signed with the maintainer's Developer ID, the app and its askpass helper
+  with the hardened runtime and a secure timestamp, notarized by Apple and stapled, as is the
+  disk image that holds them. The maintainer builds and signs them on their own Mac
+  (`scripts/release.sh`); the signing key never leaves that Mac's keychain. Builds from source
+  are signed ad hoc.
