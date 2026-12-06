@@ -47,9 +47,11 @@ desktop for Hyprland/Omarchy, written in Swift. Not affiliated with Gliff.
   - the Help menu: the guide, its known issues, a new bug or feature issue, and the
     repository, each opened on GitHub;
   - releases: a DMG signed with the maintainer's Developer ID and notarized, drafted on GitHub
-    by `scripts/release.sh` (CONTRIBUTING.md, "Releasing").
+    by `scripts/release.sh`, and a Homebrew cask in the maintainer's tap
+    (`cbyrd01/homebrew-tap`), moved to each release by `scripts/update-cask.sh`
+    (CONTRIBUTING.md, "Releasing").
 - **Not yet:**
-  - a Homebrew cask.
+  - automatic updates.
 - **Known, upstream** (described in `docs/known-issues.md`): Hyprland 0.56.2's transparent
   cursor images and the host's pointer drawn into a virtual screen; a Hyprland config reload
   freezing a virtual screen under gliff-server 0.4.3 (omacom/gliff#91); black at each
@@ -145,7 +147,8 @@ This file wins over any skill, including a skill's "supersedes prior training" c
 - **Makefile:** short names for the commands below; `make` alone lists them. `make build`
   (the app, into `.build/xcode`), `make run`, `make test` (the full gate), `make kit`
   (GliffKit's tests; `FILTER=CBORTests` for one suite), `make ios`, `make release` (a
-  notarized DMG to try; `TAG=v…` drafts the GitHub release), `make setup` (the once-per-clone
+  notarized DMG to try; `TAG=v…` drafts the GitHub release), `make cask TAG=v…` (the tap's
+  pull request, after publishing), `make setup` (the once-per-clone
   steps) and `make clean`.
 - **Full gate:** `scripts/test.sh`. It prints one line per step, and on failure only that
   step's output. It runs, in order:
