@@ -4,6 +4,13 @@
 MACOSX_DEPLOYMENT_TARGET = 27.0
 PRODUCT_BUNDLE_IDENTIFIER = io.github.cbyrd01.Glifftop
 
+// The version a release ships (scripts/release.sh tags v<MARKETING_VERSION>, with an optional
+// suffix such as -alpha.1), and its build number, raised for each release of one version.
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+INFOPLIST_KEY_NSHumanReadableCopyright = © 2026 Christopher Byrd. MIT License.
+INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.utilities
+
 // Swift 6, strict concurrency, warnings are errors.
 SWIFT_VERSION = 6.0
 SWIFT_STRICT_CONCURRENCY = complete
@@ -30,5 +37,6 @@ INFOPLIST_KEY_NSLocalNetworkUsageDescription = Glifftop connects over ssh to the
 // A download from the Files window goes to Downloads: this is the text of macOS's alert.
 INFOPLIST_KEY_NSDownloadsFolderUsageDescription = Glifftop saves the files you download from a host to your Downloads folder.
 
-// Ad-hoc signing for local builds.
+// Ad-hoc signing for every build; scripts/release.sh's export signs a release with the
+// Developer ID.
 CODE_SIGN_IDENTITY = -

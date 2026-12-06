@@ -26,3 +26,6 @@ notes/
 
 # Screen captures and stream recordings: local unless the maintainer approves one (captures.sha256)
 .recordings/
+
+# Release signing: the Developer ID team and notarytool profile (scripts/release.sh)
+Config/release.local

@@ -1,5 +1,5 @@
 # Short names for the commands in scripts/. `make` alone lists them.
-.PHONY: help build run test kit ios setup clean
+.PHONY: help build run test kit ios release setup clean
 
 # The repository, for clean's paths wherever make is run from.
 root := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
@@ -26,6 +26,10 @@ kit: ## GliffKit's tests alone; FILTER=CBORTests runs one suite
 
 ios: ## check that GliffKit compiles for iOS
 	scripts/ios-check.sh
+
+# The gate inside it needs mise's tools, as test does.
+release: ## a signed, notarized DMG to try (TAG=v0.1.0-alpha.1: the gate, then a draft release)
+	MISE_EXEC_AUTO_INSTALL=false mise exec -- scripts/release.sh $(or $(TAG),--local)
 
 setup: ## once per clone: the gate's tools, the git hooks, the crates and Apple's skills
 	mise install

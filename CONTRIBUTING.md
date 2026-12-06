@@ -59,6 +59,22 @@ The protocol module is checked against golden fixtures that upstream's own Rust
   Changed planes also mean new H.264 test streams, encoded by hand with
   `tools/encode-fixtures` ([its README](tools/encode-fixtures/README.md)).
 
+## Releasing
+
+The maintainer releases from their own Mac, with the Developer ID certificate in the keychain
+and a notarytool profile (`xcrun notarytool store-credentials`), both named in a git-ignored
+`Config/release.local`; the top of `scripts/release.sh` gives its format.
+
+1. Set `MARKETING_VERSION` in `Config/Shared.xcconfig`, and raise `CURRENT_PROJECT_VERSION`,
+   in a pull request.
+2. `make release` builds, signs and notarizes a DMG into `.build/release/<version>/`, with no
+   gate and no release: try it first.
+3. From an up-to-date `main` with a clean tree, `make release TAG=v<version>[-suffix]` runs the
+   gate, builds again and drafts the GitHub release (a pre-release with a suffix), with the DMG
+   and `SHA256SUMS`. It pushes nothing.
+4. Read the draft on GitHub and publish it; GitHub then makes the tag at that commit.
+   Releases are immutable once published.
+
 ## The app icon
 
 `Glifftop/AppIcon.icon` is an Icon Composer document (the target's App Icon, `AppIcon`), from

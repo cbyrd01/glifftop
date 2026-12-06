@@ -48,7 +48,6 @@ The name combines *gliff*, the Scots word for a glimpse, with *desktop* and *cli
 
 - Forwards the other way (a port on the host reaching the Mac) or a SOCKS proxy: of your ssh
   config's forwards only `LocalForward` lines apply, not `RemoteForward` or `DynamicForward`.
-- Signed releases: for now, build it yourself.
 
 **Known, upstream:** the host's pointer, a freeze after a Hyprland config reload, black at each
 resize on Omarchy 4.5.0, and a virtual screen that never resizes on Hyprland 0.57 (Omarchy
@@ -66,6 +65,13 @@ resize on Omarchy 4.5.0, and a virtual screen that never resizes on Hyprland 0.5
 
 Tested with gliff-server 0.4.3 and Hyprland 0.56.2 on an NVIDIA RTX 3070 Ti (Vulkan Video
 encode).
+
+## Install
+
+Releases are on [GitHub](https://github.com/cbyrd01/glifftop/releases), as a disk image:
+open it and drag Glifftop to Applications. Each is signed with a Developer ID and notarized by
+Apple, and its `SHA256SUMS` holds the disk image's SHA-256. Early releases are marked
+pre-release. To build it yourself instead, see [Build](#build).
 
 ## Getting started
 
