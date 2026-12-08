@@ -216,6 +216,8 @@ import Observation
     /// An activation's nudge goes before anything else; confinement follows what it says.
     func handle(_ result: InputResult) {
         let captured = controller?.isCaptured ?? false
+        // The keyboard comes to the host: its lock state first (dropped without `lock-state`).
+        if result.rises || result.activates { send?(.locks(caps: KeyboardLocks.capsLock())) }
         if result.activates { activate() }
         for message in result.messages { send?(message) }
         if result.showHint { flashHint() }

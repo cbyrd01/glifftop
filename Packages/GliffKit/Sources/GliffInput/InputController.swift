@@ -15,14 +15,19 @@ public struct InputResult: Sendable, Equatable {
     /// Capture rose because the window or app came to the front, or input came back: the host's
     /// focus should follow (`activate(at:)`).
     public var activates: Bool
+    /// Capture rose, quiet or not: the keyboard goes to the host from now on (`CaptureChange`).
+    public var rises: Bool
 
     public init(
-        consumed: Bool = false, messages: [InputMessage] = [], showHint: Bool = false, activates: Bool = false
+        consumed: Bool = false, messages: [InputMessage] = [], showHint: Bool = false,
+        activates: Bool = false,
+        rises: Bool = false
     ) {
         self.consumed = consumed
         self.messages = messages
         self.showHint = showHint
         self.activates = activates
+        self.rises = rises
     }
 }
 
@@ -264,7 +269,7 @@ public struct InputController: Sendable {
         let wasConfined = virtual != nil
         if !capture.isConfined { unconfine() }
         if event == .pointerOnPicture(false) { recentMotions = [] }
-        var result = InputResult(showHint: change.showHint, activates: change.activates)
+        var result = InputResult(showHint: change.showHint, activates: change.activates, rises: change.rises)
         // A recapturing click cut short (its up gone elsewhere, or never coming after sleep or
         // a lock) is forgotten.
         guard !capture.isCaptured || event == .away else {

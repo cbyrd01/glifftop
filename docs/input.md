@@ -12,6 +12,10 @@ when held for a second, or pressed again while "Hold ⌘Q to Quit" shows.
 follows the window's size already); **View ▸ Scale to
 Fit** (⌥⌘0) scales a smaller screen up.
 
+With gliff-server 0.5 or later, the host's Caps Lock follows the Mac's each time the window
+takes the keyboard, and its Num Lock is on, as a Mac keypad always types digits. The keypad's
+Clear key is the host's Num Lock, until the window next takes the keyboard.
+
 ## Sending keys from the menu
 
 The toolbar's keyboard menu, and **Input ▸ Send to the Host** in the menu bar, send a chord to

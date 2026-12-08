@@ -5,7 +5,7 @@ use std::path::Path;
 
 pub const USAGE: &str = "glifftop-fake-server serve <scenario> [--chroma single|dual] [--frames N] \
      [--feature NAME]... [--expect-bye] [--mid-frame]\n  \
-     stream only: [--streams DIR] [--size WxH]\n  input only: [--keymap-first] [--expect-keys N] [--expect-pointer N] [--expect-nudge] [--pong-delay MS] [--coalesce-pongs MS]\n  \
+     stream only: [--streams DIR] [--size WxH]\n  input only: [--keymap-first] [--expect-keys N] [--expect-pointer N] [--expect-nudge] [--expect-locks N] [--pong-delay MS] [--coalesce-pongs MS]\n  \
      cursor only: [--valid-only]\n  resize only: [--headless] [--expect-resizes N]\n  \
      clipboard-offer only: [--hostile]\n  \
      scenarios: handshake ping-first stream config-change error <code> hello-version drop \
@@ -65,6 +65,9 @@ pub struct Options {
     /// `input`: two motions 1 apart on x, at the same y, must come before any key, button or
     /// scroll (`--expect-nudge`).
     pub expect_nudge: bool,
+    /// At least this many Locks before the first motion, key, button or scroll
+    /// (`--expect-locks`); any Locks fails unless `lock-state` is listed.
+    pub expect_locks: u64,
     /// `input`: each Pong waits this many milliseconds, and nothing is read meanwhile
     /// (`--pong-delay`): a server busy before it answers.
     pub pong_delay: u64,
@@ -162,6 +165,7 @@ pub fn parse(args: &[String]) -> Result<Options, String> {
         expect_keys: 0,
         expect_pointer: 0,
         expect_nudge: false,
+        expect_locks: 0,
         pong_delay: 0,
         coalesce_pongs: 0,
         valid_only: false,
@@ -212,6 +216,11 @@ pub fn parse(args: &[String]) -> Result<Options, String> {
                 options.expect_nudge = true;
                 input_flags = true;
             }
+            "--expect-locks" => {
+                input_flags = true;
+                let n = value()?;
+                options.expect_locks = n.parse().map_err(|_| format!("bad Locks count {n}"))?;
+            }
             "--pong-delay" => {
                 input_flags = true;
                 let ms = value()?;
@@ -237,7 +246,7 @@ pub fn parse(args: &[String]) -> Result<Options, String> {
     }
     if input_flags && options.scenario != Scenario::Input {
         return Err(
-            "--keymap-first, --expect-keys, --expect-pointer, --expect-nudge, --pong-delay and --coalesce-pongs work with the input scenario only"
+            "--keymap-first, --expect-keys, --expect-pointer, --expect-nudge, --expect-locks, --pong-delay and --coalesce-pongs work with the input scenario only"
                 .into()
         );
     }

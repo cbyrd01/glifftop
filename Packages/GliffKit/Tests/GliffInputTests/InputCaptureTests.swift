@@ -160,8 +160,17 @@ import Testing
         apply(&capture, allHold + [.popover(true), .menuOpen(true)])
         #expect(capture.apply(.menuOpen(false)) == CaptureChange())
         #expect(!capture.isCaptured)
-        #expect(capture.apply(.popover(false)).activates == false)
+        #expect(capture.apply(.popover(false)) == CaptureChange(rises: true))
         #expect(capture.isCaptured)
+    }
+
+    /// Every rise, quiet or not, says so: the keyboard goes to the host from then on.
+    @Test func aQuietRiseStillRises() {
+        var capture = InputCapture()
+        apply(&capture, allHold.filter { $0 != .windowKey(true) })
+        let quiet = capture.apply(.windowKey(true), quiet: true)
+        #expect(quiet.rises && !quiet.activates)
+        #expect(!capture.apply(.windowKey(false)).rises)
     }
 
     /// Release Input still has something to release under the popover, as under a menu.

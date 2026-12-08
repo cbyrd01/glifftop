@@ -242,6 +242,8 @@ import Testing
         _ = core.receive(Self.helloAck(), payloadLength: 0, now: 0)
         #expect(
             core.ended(by: TransportError.writeFailed("Broken pipe"), afterFrames: 1) == [.awaitLastNotice])
+        // Meanwhile only the notice matters: frames ahead of it aren't decoded (upstream's wait).
+        #expect(core.receive(.ping(t: 1), payloadLength: 0, now: 0) == [])
         #expect(core.lastNoticeMissed() == [.finish(.connectionLost)])
         var noticed = Self.core()
         _ = noticed.receive(Self.helloAck(), payloadLength: 0, now: 0)

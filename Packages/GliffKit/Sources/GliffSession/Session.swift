@@ -321,8 +321,11 @@ public actor Session {
         let taken = finishing ? inputs.takeAll() : inputs.take()
         guard writer != nil, !core.isFinished else { return answer(taken.fences) }
         let streaming = core.state == .streaming
+        let lockState = core.activeFeatures.contains(GliffProtocol.Feature.lockState)
         for input in taken.inputs
-        where inputGate.admits(input, streaming: streaming, interrupted: liveness.isInterrupted) {
+        where inputGate.admits(
+            input, streaming: streaming, interrupted: liveness.isInterrupted, lockState: lockState)
+        {
             enqueue(input.clientMessage)
         }
         fence(taken.fences)

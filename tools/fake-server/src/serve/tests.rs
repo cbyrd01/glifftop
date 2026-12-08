@@ -12,7 +12,7 @@ pub(super) fn options(args: &[&str]) -> Options {
     try_options(args).unwrap()
 }
 
-fn client(messages: &[ClientMsg]) -> Cursor<Vec<u8>> {
+pub(super) fn client(messages: &[ClientMsg]) -> Cursor<Vec<u8>> {
     let mut bytes = Vec::new();
     for message in messages {
         write_frame(&mut bytes, &body(message), &[]).unwrap();
@@ -205,17 +205,6 @@ fn feature_echoes_and_sends_unknown_variants() {
     assert_eq!(frames[1].body, [0x82, 0x18, 99, 0x81, 7]);
     assert_eq!(frames[1].payload, [1, 2, 3]);
     assert_eq!(frames[2].payload.len(), 2);
-}
-
-#[test]
-fn input_echoes_the_features_it_is_given() {
-    let input = client(&[hello(&["lock-state"]), ack(1), ack(2), ClientMsg::Bye]);
-    let mut out = Vec::new();
-    run(&options(&["input", "--feature", "lock-state"]), input, &mut out).unwrap();
-    let Some(ServerMsg::HelloAck { features, .. }) = decoded(&sent(out)).into_iter().next() else {
-        panic!("no HelloAck first");
-    };
-    assert_eq!(features, ["lock-state"]);
 }
 
 #[test]

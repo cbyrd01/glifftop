@@ -30,13 +30,13 @@
             return (server, session, ended)
         }
 
-        /// A notice read after a write failed, within the wait, still says why.
-        @Test func aNoticeAfterAFailedWriteEndsAsEndedByHost() async throws {
+        /// The notice sent as the pipe broke still says why, whichever end the reader reaches
+        /// first (`HandshakeTests` checks the wait itself).
+        @Test func aNoticeAsAWriteFailsEndsAsEndedByHost() async throws {
             let (server, session, ended) = try await streaming()
+            server.noticeOnFailure.withLock { $0 = "s09c_error_ended_by_host" }
             server.writesFail.withLock { $0 = true }
             session.send(.key(code: 30, pressed: true))
-            #expect(await eventually(within: .seconds(2)) { server.failedWrites.withLock { $0 } > 0 })
-            try server.send(fixture: "s09c_error_ended_by_host")
             #expect(await ended.value == .endedByHost)
         }
 

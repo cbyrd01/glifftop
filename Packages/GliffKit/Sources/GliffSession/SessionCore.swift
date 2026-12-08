@@ -25,6 +25,8 @@ struct SessionCore {
     var resize = ResizeRules()
     /// Whether a virtual screen's first picture waits for its size (`PictureHold`).
     var hold = PictureHold()
+    /// A write failed after HelloAck: only the server's Error, its reason for closing, matters.
+    private var awaitingNotice = false
 
     init(configuration: SessionConfiguration, features: [String: Set<Int64>]) {
         self.configuration = configuration
@@ -49,6 +51,9 @@ struct SessionCore {
     /// One server message. `payloadLength` is what its frame carried; `now` is wall-clock ms.
     mutating func receive(_ message: ServerMessage, payloadLength: Int, now: UInt64) -> [SessionAction] {
         guard !isFinished else { return [] }
+        if awaitingNotice {
+            guard case .error = message else { return [] }
+        }
         do {
             try message.checkPayload(carried: payloadLength)
         } catch {
@@ -130,6 +135,7 @@ struct SessionCore {
             // After it, the server may have sent its reason (gliff 0.5's Error 257) as it closed:
             // the reader gets a moment to read it (upstream's `LAST_NOTICE_WAIT`).
             case .writeFailed:
+                awaitingNotice = true
                 return [.awaitLastNotice]
             case .cancelled:
                 return finish(.disconnected)

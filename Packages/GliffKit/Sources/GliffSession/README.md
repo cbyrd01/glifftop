@@ -151,7 +151,9 @@ the feature seam.
   `ManualClock`.
 - **Features:** `SessionFeature` is an optional protocol feature as a plug-in unit: offered
   in Hello by name, active once HelloAck echoes it, then handed the unknown server variants
-  it claims. `FeatureContext` lets it send its own client messages.
+  it claims. `FeatureContext` lets it send its own client messages. `LockStateFeature`
+  (`lock-state`) sends the Mac's Caps Lock, Num Lock on, at HelloAck; `InputMessage.locks`
+  sent later goes only to a server that echoed it.
 - **Clipboard:** a session given a `ClipboardSetup` owns a `ClipboardBridge` (`clipboard`). Its
   messages go straight to the writer (`ClipboardWire`), `Data` chunks in a bulk lane that yields
   to other frames (but takes a turn after every 8) and is dropped at the drain. `offerClipboard`

@@ -6,6 +6,8 @@
 mod clipboard;
 #[cfg(test)]
 mod clipboard_tests;
+#[cfg(test)]
+mod feature_tests;
 mod cursor;
 mod input;
 mod messages;
@@ -237,8 +239,9 @@ impl<'a, R: Read, W: Write> Session<'a, R, W> {
         if caps.chroma != [ChromaMode::Dual420, ChromaMode::Single420] {
             return Err(format!("Hello chroma {:?}, expected [Dual420, Single420]", caps.chroma));
         }
-        if caps.features != self.options.features {
-            return Err(format!("Hello features {:?}, expected {:?}", caps.features, self.options.features));
+        // A server echoes only the features it has: the client may offer more.
+        if let Some(missing) = self.options.features.iter().find(|f| !caps.features.contains(f)) {
+            return Err(format!("Hello features {:?} lack {missing}", caps.features));
         }
         Ok(())
     }
