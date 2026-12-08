@@ -13,6 +13,7 @@ struct StreamingView: View {
     let stream: StreamInfo
     let renderer: PictureRenderer
     @AppStorage(AppSettings.showsStatusBarKey) private var showsStatusBar = false
+    @AppStorage(AppSettings.showMacPointerKey) private var showMacPointer = false
     /// A drag of files is over the picture.
     @State private var dropHovering = false
 
@@ -36,7 +37,8 @@ struct StreamingView: View {
             cursor: model.viewCursor,
             captured: model.capture.isCaptured,
             confined: model.capture.isConfined,
-            videoHasPointer: CursorLook.videoHasPointer(model.snapshot.session),
+            // The video's pointer hides the Mac's, unless Settings ▸ Input shows the Mac's too.
+            videoHasPointer: CursorLook.videoHasPointer(model.snapshot.session) && !showMacPointer,
             fileDrop: model.fileDrop { dropHovering = $0 }
         )
         // A new session's slot gets a new video view: the old one would keep drawing the old slot.

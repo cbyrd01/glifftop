@@ -213,7 +213,8 @@ import Observation
         handle(result)
     }
 
-    /// An activation's nudge goes before anything else; confinement follows what it says.
+    /// A rise sends the Mac's lock state first, then an activation's nudge, before anything
+    /// else; confinement follows what it says.
     func handle(_ result: InputResult) {
         let captured = controller?.isCaptured ?? false
         // The keyboard comes to the host: its lock state first (dropped without `lock-state`).

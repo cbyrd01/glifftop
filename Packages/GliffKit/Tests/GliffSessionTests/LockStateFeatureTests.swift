@@ -8,12 +8,15 @@ import Testing
 /// gliff 0.5's `lock-state`: the host's Caps Lock follows the Mac's, and Num Lock is on.
 @Suite struct LockStateFeatureTests {
     @Test func activationSendsTheLocks() async {
-        let sent = Mutex<[[UInt8]]>([])
+        let sent = Mutex<[([UInt8], String?)]>([])
         let feature = LockStateFeature(capsLock: { true })
         #expect(feature.name == GliffProtocol.Feature.lockState)
         #expect(feature.serverVariants.isEmpty)
-        await feature.activate(FeatureContext { body, _ in sent.withLock { $0.append(body) } })
-        #expect(sent.withLock { $0 } == [ClientMessage.locks(caps: true, num: true).encoded])
+        await feature.activate(FeatureContext { body, _, type in sent.withLock { $0.append((body, type)) } })
+        let frames = sent.withLock { $0 }
+        #expect(frames.map(\.0) == [ClientMessage.locks(caps: true, num: true).encoded])
+        // Counted under its message's name, as the Locks the app sends later are.
+        #expect(frames.map(\.1) == ["Locks"])
     }
 }
 

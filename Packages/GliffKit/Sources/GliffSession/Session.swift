@@ -271,8 +271,8 @@ public actor Session {
             case .activate(let names):
                 for name in names {
                     await features[name]?.activate(
-                        FeatureContext { [weak self] body, payload in
-                            await self?.send(body: body, payload: payload, type: name)
+                        FeatureContext { [weak self] body, payload, type in
+                            await self?.send(body: body, payload: payload, type: type ?? name)
                         })
                 }
             case .deliver(let name):

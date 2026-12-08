@@ -52,7 +52,7 @@
             #expect(try fetched[ClipboardMimes.png]?.get() == pattern(100))
         }
 
-        /// Our offers say which host offer they follow: 0 before the host's, its serial after
+        /// Our offers say which host offer they follow: nothing before the host's, its serial after
         /// (`SessionClipboardTests` checks the queue's order).
         @Test func offersSayWhichHostOfferTheyFollow() async throws {
             let offered = Flag()

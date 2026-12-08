@@ -9,7 +9,8 @@ the remote holds, and when input is captured. Values in, values out: no I/O beyo
 - **`MacKeyCode`:** Mac virtual key codes (kVK) to evdev codes, by position, with the ISO
   correction (`positional`). Fn is never sent; an unknown code is logged once.
 - **`InputMessage`:** what the rules send (a key, a keymap, pointer motion, a pointer button,
-  a scroll), with its `ClientMessage`.
+  a scroll, the lock state), with its `ClientMessage`. `CaptureChange.rises` (carried as
+  `InputResult.rises`) says capture rose, quiet or not: the app sends the lock state then.
 - **`InputLedger`:** the keys and pointer buttons the remote holds. A release goes out only for
   what is held; a fresh press of something held releases it first (its release was missed);
   `releaseAll()` lets go of everything (buttons, then keys, each last pressed first) and runs

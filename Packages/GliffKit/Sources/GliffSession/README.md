@@ -36,7 +36,8 @@ the feature seam.
   order); the session sends what `InputGate` admits: a key or button press, motion and
   scrolling only while streaming and not interrupted; a release (or a scroll's stop) only if
   what it ends went, and then even while interrupted (so the remote never holds a key or
-  button past a stall, nor gets an unpaired release); a keymap or a lock state always.
+  button past a stall, nor gets an unpaired release); a keymap always; a lock state only to a
+  server that echoed `lock-state`, then always.
   Anything queued before the handshake is judged then, held by the barrier or not (a press is
   dropped), on a copy of the gate (`InputGate.preview`), as delivery judges what stays.
   `disconnect()`
@@ -135,7 +136,9 @@ the feature seam.
   the count, bytes, last time and the last second's count, and the latest 200 events.
 - **Ends:** `SessionEnd` says why a session ended, with the message the app shows and
   whether a reconnect may help (`mayReconnect`). Before HelloAck any failure is a failure to
-  connect (a write error waits for ssh's classified exit); after it, a lost connection. A
+  connect (a write error waits for ssh's classified exit); after it, a lost connection, except
+  that a failed write first waits `lastNoticeWait` (200 ms) for the server's Error, and Error
+  257 ends it as `endedByHost`, which is never reconnected. A
   parse error on the very first frame means stdout wasn't Gliff (`remoteNotGliff`). Server
   text is made displayable as ssh's stderr is.
 - **Reconnect:** `ReconnectPolicy` says whether an end is tried again and after how long: an end

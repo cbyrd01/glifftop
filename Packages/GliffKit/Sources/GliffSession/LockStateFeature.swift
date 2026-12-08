@@ -16,7 +16,7 @@ public struct LockStateFeature: SessionFeature {
     public var serverVariants: Set<Int64> { [] }
 
     public func activate(_ context: FeatureContext) async {
-        await context.send(body: ClientMessage.locks(caps: capsLock(), num: true).encoded)
+        await context.send(.locks(caps: capsLock(), num: true))
     }
 
     public func receive(variant: Int64, body: [UInt8], payload: [UInt8]) async {}

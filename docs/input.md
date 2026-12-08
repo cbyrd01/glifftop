@@ -8,6 +8,11 @@ as does the Ports popover while it is open. ⇧⌘[ and ⇧⌘] switch tabs even
 captured ([Tabs and monitors](tabs-and-monitors.md)). While a session is live, ⌘Q quits only
 when held for a second, or pressed again while "Hold ⌘Q to Quit" shows.
 
+A virtual screen, or a headless monitor, draws the host's pointer into the picture, a moment
+behind yours, so the Mac's is hidden over it while input is captured (unless the host shows a
+pointer shape of its own). **Show the Mac pointer over the host's** in Settings ▸ Input shows
+the Mac's too.
+
 **View ▸ Actual Size** (⌘0) shows a monitor 1:1, turning Scale to Fit off (a virtual screen
 follows the window's size already); **View ▸ Scale to
 Fit** (⌥⌘0) scales a smaller screen up.
