@@ -11,6 +11,10 @@
         let incoming: AsyncThrowingStream<[UInt8], any Error>
         private let feed: AsyncThrowingStream<[UInt8], any Error>.Continuation
         private let written = Mutex<(parser: FrameParser, frames: [Frame])>((FrameParser(), []))
+        /// Once set, every write fails, as a pipe the server closed does.
+        let writesFail = Mutex(false)
+        /// How many writes have failed.
+        let failedWrites = Mutex(0)
 
         init() {
             (incoming, feed) = AsyncThrowingStream.makeStream()
@@ -19,6 +23,10 @@
         func connect() async throws(TransportError) -> any ByteConnection { self }
 
         func write(_ bytes: [UInt8]) async throws(TransportError) {
+            if writesFail.withLock({ $0 }) {
+                failedWrites.withLock { $0 += 1 }
+                throw .writeFailed("Broken pipe")
+            }
             written.withLock { state in
                 state.parser.append(bytes)
                 while let frame = try? state.parser.next() { state.frames.append(frame) }

@@ -218,15 +218,15 @@ public actor Session {
         await perform(actions, frame: frame, message: message)
     }
 
+    private func writeFailed(_ error: any Error) async {
+        await perform(core.ended(by: error, afterFrames: parser.framesParsed))
+    }
+
     private func tick() async {
         await perform(core.tick(now: Self.now()))
         // A tick after the end (the loop's last, once cancelled) reports nothing.
         if !core.isFinished, liveness.check(at: Self.uptime()) { yield(.interrupted(true)) }
         await checkProbe()
-    }
-
-    private func writeFailed(_ error: any Error) async {
-        await perform(core.ended(by: error, afterFrames: parser.framesParsed))
     }
 
     /// Carries out the core's actions in order. `frame` and `message` are the frame being
@@ -280,6 +280,8 @@ public actor Session {
                 await features[name]?.receive(variant: variant, body: frame.body, payload: frame.payload)
             case .clipboard(let message):
                 await receiveClipboard(message, payload: frame?.payload ?? [])
+            case .awaitLastNotice:
+                awaitLastNotice()
             case .finish(let end):
                 beginShutdown(end)
             }

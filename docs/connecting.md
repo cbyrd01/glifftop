@@ -29,7 +29,9 @@ machine, **Connection ▸ Edit Machine…** (⌘E, under the rule for ⌘ shortc
 [Input](input.md)).
 
 With **Reconnect automatically** on (Settings ▸ Connection, or the machine's options), a window
-reconnects by itself after a lost link.
+reconnects by itself after a lost link. A session the host ends on purpose (gliff-server 0.5
+or later, stopped on the host, as at a logout or a reboot) says "The host ended the session."
+and isn't reconnected; **Try Again** starts it again.
 
 ## The host's connection
 

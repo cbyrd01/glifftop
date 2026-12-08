@@ -63,6 +63,7 @@ struct SessionCore {
             let text = SSHErrorClassifier.displayable(raw)
             if ErrorCode.isIncompatible(code) { return finish(.incompatible(text)) }
             if code == ErrorCode.setup { return finish(.serverSetupFailed(text)) }
+            if code == ErrorCode.endedByHost { return finish(.endedByHost) }
             return finish(.serverError(code: code, message: text))
         case .helloAck(let version, let session, let outputs, let echoed):
             return helloAck(version: version, session: session, outputs: outputs, echoed: echoed)
@@ -84,6 +85,11 @@ struct SessionCore {
         default:
             return finish(.protocolError("\(Self.name(of: message)) before HelloAck"))
         }
+    }
+
+    /// The wait after a failed write is over, and nothing ended the session: the link is lost.
+    mutating func lastNoticeMissed() -> [SessionAction] {
+        isFinished ? [] : finish(.connectionLost)
     }
 
     /// The user disconnects: say Bye once.
@@ -121,8 +127,10 @@ struct SessionCore {
                 return []
             case .writeFailed(let reason) where connecting:
                 return finish(.connectFailed(.other(reason)))
+            // After it, the server may have sent its reason (gliff 0.5's Error 257) as it closed:
+            // the reader gets a moment to read it (upstream's `LAST_NOTICE_WAIT`).
             case .writeFailed:
-                return finish(.connectionLost)
+                return [.awaitLastNotice]
             case .cancelled:
                 return finish(.disconnected)
             }

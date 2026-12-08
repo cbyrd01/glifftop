@@ -233,12 +233,22 @@ import Testing
                 == [
                     .finish(.connectFailed(.changedHostKey()))
                 ])
-        var streaming = Self.core()
-        _ = streaming.receive(Self.helloAck(), payloadLength: 0, now: 0)
+    }
+
+    /// After HelloAck the server may have said why it closed (gliff 0.5's Error 257) before the
+    /// pipe broke: the reader gets `lastNoticeWait` to read it, then the link is lost.
+    @Test func writeFailureAfterHelloAckWaitsForALastNotice() {
+        var core = Self.core()
+        _ = core.receive(Self.helloAck(), payloadLength: 0, now: 0)
         #expect(
-            streaming.ended(by: TransportError.writeFailed("Broken pipe"), afterFrames: 1) == [
-                .finish(.connectionLost)
-            ])
+            core.ended(by: TransportError.writeFailed("Broken pipe"), afterFrames: 1) == [.awaitLastNotice])
+        #expect(core.lastNoticeMissed() == [.finish(.connectionLost)])
+        var noticed = Self.core()
+        _ = noticed.receive(Self.helloAck(), payloadLength: 0, now: 0)
+        _ = noticed.ended(by: TransportError.writeFailed("Broken pipe"), afterFrames: 1)
+        let notice = ServerMessage.error(code: ErrorCode.endedByHost, message: "", version: 1)
+        #expect(noticed.receive(notice, payloadLength: 0, now: 0).last == .finish(.endedByHost))
+        #expect(noticed.lastNoticeMissed() == [])
     }
 
     /// A host that closes without a word never spoke Gliff: not a link to retry.

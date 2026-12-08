@@ -116,6 +116,10 @@
             let setup = try await session(["error", "256"])
             #expect(setup.end == .serverSetupFailed("fake error"))
             #expect(setup.serverFailure == nil)
+            let ended = try await session(["error", "257"])
+            #expect(ended.end == .endedByHost)
+            #expect(ended.end?.mayReconnect == false)
+            #expect(ended.serverFailure == nil)
             let version = try await session(["hello-version"])
             guard case .incompatible = version.end else {
                 Issue.record("\(version.statuses)")

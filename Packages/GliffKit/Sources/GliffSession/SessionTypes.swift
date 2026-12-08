@@ -107,6 +107,8 @@ public enum SessionEnd: Error, Equatable, Sendable {
     /// Error 256: the server couldn't start the session; a reconnect may succeed.
     case serverSetupFailed(String)
     case serverError(code: UInt16, message: String)
+    /// Error 257: the host ended the session (its server got SIGTERM or SIGINT).
+    case endedByHost
     case protocolError(String)
     case decoderFailed(String)
 
@@ -122,6 +124,7 @@ public enum SessionEnd: Error, Equatable, Sendable {
         case .incompatible(let reason): reason
         case .serverSetupFailed(let message): "The server couldn't start the session: \(message)"
         case .serverError(let code, let message): "The server reported error \(code): \(message)"
+        case .endedByHost: "The host ended the session."
         case .protocolError(let detail): "The server sent something Glifftop doesn't understand: \(detail)"
         case .decoderFailed(let detail): "The video couldn't be decoded: \(detail)"
         }
