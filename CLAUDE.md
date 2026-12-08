@@ -15,7 +15,9 @@ desktop for Hyprland/Omarchy, written in Swift. Not affiliated with Gliff.
   - connecting over ssh, with ssh's questions (a new host key, a password, a passphrase) in
     sheets;
   - the picture (H.264 through VideoToolbox, Dual420 recombined in Metal);
-  - keyboard and pointer capture, and the remote cursor shape;
+  - keyboard and pointer capture, and the remote cursor shape (the Mac pointer shown too,
+    under a setting, where the picture draws the host's); the host's Caps Lock and Num Lock
+    following the Mac's (gliff-server 0.5+);
   - two input modes: Integrated (⌘ shortcuts over the toolbar are the Mac's) and Capture (the
     pointer kept in the picture);
   - ⌘Q held to quit while a session is live;
@@ -26,8 +28,10 @@ desktop for Hyprland/Omarchy, written in Swift. Not affiliated with Gliff.
     the input mode and Release Input;
   - choosing the screen (a monitor, the focused one, or a virtual screen that follows the
     window);
-  - the shared clipboard: text, HTML and images, both ways, off until turned on;
-  - saved machines with their options, and reconnecting by itself after a lost link;
+  - the shared clipboard: text, HTML and images, both ways, off until turned on; copies that
+    cross keep the host's (gliff-server 0.5+);
+  - saved machines with their options, and reconnecting by itself after a lost link, but not
+    after the host ends the session (gliff-server 0.5+);
   - tabs and windows, one session each, sharing one ssh connection per host, with input and
     the host's focus following the window on top;
   - port forwards to this Mac's loopback, on a separate ssh connection per host (Settings ▸
@@ -52,11 +56,12 @@ desktop for Hyprland/Omarchy, written in Swift. Not affiliated with Gliff.
     (CONTRIBUTING.md, "Releasing").
 - **Not yet:**
   - automatic updates.
-- **Known, upstream** (described in `docs/known-issues.md`): Hyprland 0.56.2's transparent
-  cursor images and the host's pointer drawn into a virtual screen; a Hyprland config reload
-  freezing a virtual screen under gliff-server 0.4.3 (omacom/gliff#91); black at each
-  virtual screen resize on Omarchy 4.5.0; and a virtual screen that never resizes on Hyprland
-  0.57 with a Lua config, as Omarchy 4.6.0's (omacom/gliff#110, #132).
+- **Known, upstream** (described in `docs/known-issues.md`): Hyprland's transparent cursor
+  images (0.56.2, 0.57.2) and the host's pointer drawn into a virtual screen; a Hyprland
+  config reload freezing a virtual screen under gliff-server 0.4.3 and 0.5.0
+  (omacom/gliff#91); black at each virtual screen resize on Omarchy 4.5.0; and, under
+  gliff-server 0.4.3, a virtual screen that never resizes on Hyprland 0.57 with a Lua config,
+  as Omarchy 4.6.0's (fixed in 0.5.0 by omacom/gliff#110).
 - **Docs:** README.md is the overview; `docs/` is the user's guide, one page per topic,
   with `docs/README.md` its contents (Help ▸ Glifftop Help opens it, so keep its name);
   CONTRIBUTING.md has the checks and updating upstream.

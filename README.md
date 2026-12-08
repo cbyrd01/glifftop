@@ -50,21 +50,23 @@ The name combines *gliff*, the Scots word for a glimpse, with *desktop* and *cli
   config's forwards only `LocalForward` lines apply, not `RemoteForward` or `DynamicForward`.
 
 **Known, upstream:** the host's pointer, a freeze after a Hyprland config reload, black at each
-resize on Omarchy 4.5.0, and a virtual screen that never resizes on Hyprland 0.57 (Omarchy
-4.6.0); see [docs/known-issues.md](docs/known-issues.md).
+resize on Omarchy 4.5.0, and, with gliff-server 0.4.3, a virtual screen that never resizes on
+Hyprland 0.57 (Omarchy 4.6.0); see [docs/known-issues.md](docs/known-issues.md).
 
 ## Requirements
 
 - A Mac with Apple silicon and macOS 27. Glifftop supports only the newest major macOS.
-- A machine running Hyprland and `gliff-server` 0.4.3, which you can reach with
-  `ssh <host>`.
+- A machine running Hyprland and `gliff-server` 0.5.0 or later, which you can reach with
+  `ssh <host>`. 0.4.3 works too, except that the host's Caps Lock and Num Lock don't follow
+  the Mac's, copies that cross may swap, and a session the host ends is reconnected.
 - For a host on your local network, the Local Network permission, which macOS asks for on the
   first connect ([docs/connecting.md](docs/connecting.md#signing-in)).
 - Accessibility, only for **Send ⌘Tab and ⌘Space to the host**
   ([docs/input.md](docs/input.md#system-shortcuts)).
 
-Tested with gliff-server 0.4.3 and Hyprland 0.56.2 on an NVIDIA RTX 3070 Ti (Vulkan Video
-encode).
+Tested with gliff-server 0.4.3 on Hyprland 0.56.2 and 0.5.0 on Hyprland 0.57.2, on an NVIDIA
+RTX 3070 Ti (Vulkan Video encode), and with both on Omarchy 4.6.0 (Hyprland 0.57.2) in a
+container.
 
 ## Install
 

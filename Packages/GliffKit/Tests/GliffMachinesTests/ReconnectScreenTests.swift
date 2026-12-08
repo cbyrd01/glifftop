@@ -23,6 +23,7 @@ import Testing
         // Never a name a monitor's couldn't be: it becomes a server argument.
         #expect(streamed(.focused, output: "-x").screen(for: .focused) == .focused)
         #expect(streamed(.focused, output: "gliff-42").screen(for: .focused) == .focused)
+        #expect(streamed(.focused, output: "gliff-1").screen(for: .focused) == .focused)
     }
 
     @Test func otherChoicesAskForThemselves() {

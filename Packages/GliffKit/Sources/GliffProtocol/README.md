@@ -19,7 +19,7 @@ client and server message types.
   section at most 64 MiB, together no more than the frame carries (fewer is fine; the rest
   is skipped). A malformed cursor shape (`CursorShape.payloadFits`) declares nothing.
 - `OutputName.isVirtualScreen(_:)`: whether a Hyprland output is a gliff-server virtual
-  screen (`gliff-<n>`, the lowest number free, upstream `session.rs`), any session's.
+  screen (`gliff-<n>`), any session's.
 - Internal: `CBORReader`, `CBORWriter` and `FieldReader` (minicbor's field-list rules).
 
 ## Encoding rules (minicbor, as upstream v0.5.0 writes them)

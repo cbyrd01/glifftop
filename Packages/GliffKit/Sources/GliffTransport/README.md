@@ -181,7 +181,7 @@ Owns the byte stream to a gliff-server: the `Transport` seam, and ssh.
   `[A-Za-z0-9._:-]` (1–64), a description from make and model only (never the serial
   number), each monitor's top-left in the host's layout (`x`, `y`: nil unless a whole
   number within ±1,048,576), rotated monitors' sides swapped, disabled ones and
-  gliff-server's own virtual screens (`gliff-<pid>`, gone when their session ends) left out
+  gliff-server's own virtual screens (`gliff-<n>`, gone when their session ends) left out
   (`isMonitorName`). `ScreenListCommand` is
   the one-shot ssh for Get Screens: `SSHCommand`'s options, then a fixed one-line `sh -c`
   script that finds the Hyprland instance with `HyprlandLookup` and prints

@@ -10,6 +10,10 @@ pointer was), so the window under it takes the keyboard. ⇧⌘[ and ⇧⌘] (th
 wherever the layout puts its brackets) move to the previous or next tab, or window, even while
 input is captured.
 
+With gliff-server 0.5 or later, a virtual screen is named `gliff-1`, `gliff-2` and so on, the
+lowest number free when it starts: a monitor rule on the host for `gliff-1` applies to the
+virtual screen that starts first, and a [macro](macros.md) finds its own in `GLIFF_OUTPUT`.
+
 Known limits:
 
 - An empty screen leaves the keyboard focus on another screen's window until you click or use
