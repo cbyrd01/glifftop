@@ -206,6 +206,7 @@ struct SessionCore {
         case .bye: "Bye"
         case .keymap: "Keymap"
         case .pong: "Pong"
+        case .locks: "Locks"
         }
     }
 

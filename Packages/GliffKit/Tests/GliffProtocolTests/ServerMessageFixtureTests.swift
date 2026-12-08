@@ -145,7 +145,7 @@ import Testing
     /// equivalence, so it alone wouldn't catch a decoder that normalized the name.
     @Test func nonASCIIPathKeepsItsBytes() throws {
         guard
-            case .clipboard(.offer(_, _, let files)) = try ServerMessage.decode(
+            case .clipboard(.offer(_, _, let files, _)) = try ServerMessage.decode(
                 fixture("s05_clipboard_offer"))
         else {
             Issue.record("not an offer")

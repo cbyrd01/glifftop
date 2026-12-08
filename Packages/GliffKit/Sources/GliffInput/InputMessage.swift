@@ -14,6 +14,8 @@ public enum InputMessage: Sendable, Equatable {
     /// A scroll: `value` in logical pixels (positive is down or right), `discrete` the wheel
     /// notches, `stop` the end of a gesture.
     case pointerAxis(axis: Axis, value: Double, discrete: Int32?, stop: Bool)
+    /// Caps Lock as the Mac has it. Num Lock is always on: a Mac keypad always types digits.
+    case locks(caps: Bool)
 
     public var clientMessage: ClientMessage {
         switch self {
@@ -23,6 +25,7 @@ public enum InputMessage: Sendable, Equatable {
         case .pointerButton(let code, let pressed): .pointerButton(button: code, pressed: pressed)
         case .pointerAxis(let axis, let value, let discrete, let stop):
             .pointerAxis(axis: axis, value: value, discrete: discrete, stop: stop)
+        case .locks(let caps): .locks(caps: caps, num: true)
         }
     }
 }

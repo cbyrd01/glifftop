@@ -1,4 +1,4 @@
-//! Synthetic pictures for GliffVideo's tests, built with upstream gliff-proto v0.4.3's own
+//! Synthetic pictures for GliffVideo's tests, built with upstream gliff-proto v0.5.0's own
 //! colour conversion and chroma split. For each image `<name>-<W>x<H>`:
 //! - `.main.nv12`, `.aux.nv12`: the Dual420 planes (Y, then interleaved UV), as
 //!   `split_yuv444` lays them out;

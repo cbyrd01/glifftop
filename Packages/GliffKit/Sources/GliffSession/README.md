@@ -36,7 +36,7 @@ the feature seam.
   order); the session sends what `InputGate` admits: a key or button press, motion and
   scrolling only while streaming and not interrupted; a release (or a scroll's stop) only if
   what it ends went, and then even while interrupted (so the remote never holds a key or
-  button past a stall, nor gets an unpaired release); a keymap always.
+  button past a stall, nor gets an unpaired release); a keymap or a lock state always.
   Anything queued before the handshake is judged then, held by the barrier or not (a press is
   dropped), on a copy of the gate (`InputGate.preview`), as delivery judges what stays.
   `disconnect()`

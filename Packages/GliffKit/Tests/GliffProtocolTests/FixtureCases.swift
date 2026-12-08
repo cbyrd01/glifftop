@@ -51,11 +51,15 @@ let expectedServerMessages: [String: ServerMessage] = [
         CursorShape(id: 5, width: 24, height: 24, hotX: 4, hotY: 2, argbLength: 2304)),
     "s04_cursor_pos": .cursorPosition(x: 100.5, y: 200.75, shapeID: 5, visible: true),
     "s05_clipboard_offer": .clipboard(.offer(serial: 3, mimeTypes: offerMimeTypes, files: offerFiles)),
+    "s05b_clipboard_offer_seen": .clipboard(
+        .offer(serial: 3, mimeTypes: offerMimeTypes, files: offerFiles, seenServer: 5)),
     "s06_clipboard_request": .clipboard(.request(id: 2, serial: 9, item: .file(index: 0))),
     "s07_clipboard_data": .clipboard(.data(id: 2, offset: 0, dataLength: 4096, done: true)),
     "s08_pong": .pong(t: 123_456_789, serverNowMilliseconds: 1_700_000_000_999),
     "s09_error": .error(code: 2, message: "no chroma", version: 1),
     "s09b_error_no_version": .error(code: 256, message: "setup", version: nil),
+    "s09c_error_ended_by_host": .error(
+        code: ErrorCode.endedByHost, message: "The host ended the session", version: 1),
     "s10_clipboard_ack": .clipboard(.ack(id: 2, received: 4096)),
     "s11_clipboard_abort": .clipboard(.abort(id: 2)),
     "s12_ping": .ping(t: 55),
@@ -81,6 +85,8 @@ let expectedClientMessages: [String: ClientMessage] = [
     "c06_frame_ack": .frameAck(frameID: 42, decodedAtMilliseconds: 1_700_000_000_123),
     "c07_request_keyframe": .requestKeyframe,
     "c08_clipboard_offer": .clipboard(.offer(serial: 3, mimeTypes: offerMimeTypes, files: offerFiles)),
+    "c08b_clipboard_offer_seen": .clipboard(
+        .offer(serial: 3, mimeTypes: offerMimeTypes, files: offerFiles, seenServer: 5)),
     "c09_clipboard_request_mime": .clipboard(.request(id: 1, serial: 3, item: .mime("image/png"))),
     "c09b_clipboard_request_file": .clipboard(.request(id: 3, serial: 3, item: .file(index: 1))),
     "c10_clipboard_data": .clipboard(.data(id: 1, offset: 262_144, dataLength: 1024, done: false)),
@@ -90,6 +96,7 @@ let expectedClientMessages: [String: ClientMessage] = [
     "c14_clipboard_abort": .clipboard(.abort(id: 1)),
     "c15_keymap": .keymap("xkb"),
     "c16_pong": .pong(t: 987_654_321),
+    "c17_locks": .locks(caps: true, num: false),
 ]
 
 enum HostileOutcome: Sendable {

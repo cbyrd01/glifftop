@@ -7,8 +7,8 @@ import GliffProtocol
 /// the remote never gets a release it can't pair (upstream forwards every release to the
 /// compositor). A scroll's stop is a release too: it goes once its axis has scrolled precisely
 /// (a wheel's steps never end with one), and then always, so a gesture cut by a stall still
-/// ends. Keymaps always: a dropped one would be lost, as the app sends a layout only when it
-/// changes.
+/// ends. Keymaps and lock states always: each is a state the app sends only now and then, so a
+/// dropped one would stay wrong until the next.
 struct InputGate {
     /// Keys and buttons whose press went and whose release hasn't.
     private var heldKeys: Set<UInt32> = []
@@ -37,7 +37,7 @@ struct InputGate {
             if live, discrete == nil { scrolling.insert(axis) }
             return live
         case .pointerMotion: return live
-        case .keymap: return true
+        case .keymap, .locks: return true
         }
     }
 

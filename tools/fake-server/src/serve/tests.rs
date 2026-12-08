@@ -208,6 +208,17 @@ fn feature_echoes_and_sends_unknown_variants() {
 }
 
 #[test]
+fn input_echoes_the_features_it_is_given() {
+    let input = client(&[hello(&["lock-state"]), ack(1), ack(2), ClientMsg::Bye]);
+    let mut out = Vec::new();
+    run(&options(&["input", "--feature", "lock-state"]), input, &mut out).unwrap();
+    let Some(ServerMsg::HelloAck { features, .. }) = decoded(&sent(out)).into_iter().next() else {
+        panic!("no HelloAck first");
+    };
+    assert_eq!(features, ["lock-state"]);
+}
+
+#[test]
 fn bye_mid_stream_ends_cleanly_when_expected() {
     // A client that disconnects mid-stream never sees the frames still in flight: upstream's
     // server just ends, so the fake does too, once the acks so far were in order.

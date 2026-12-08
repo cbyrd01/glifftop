@@ -44,7 +44,7 @@ impl<R: Read, W: Write> Session<'_, R, W> {
         }
         let mut mime_types: Vec<String> = TEXT_MIMES.iter().map(|m| m.to_string()).collect();
         mime_types.extend([HTML.to_string(), PNG.to_string()]);
-        self.send(&ServerMsg::ClipboardOffer { serial: SERIAL, mime_types, files: Vec::new() }, &[])?;
+        self.send(&ServerMsg::ClipboardOffer { serial: SERIAL, mime_types, files: Vec::new(), seen_server: None }, &[])?;
         // Each item is one final chunk: the client acks none of them.
         let mut sent = BTreeMap::new();
         let mut aborted = BTreeSet::new();
@@ -119,7 +119,7 @@ impl<R: Read, W: Write> Session<'_, R, W> {
 
     pub(super) fn clipboard_request(&mut self) -> Result<(), String> {
         let serial = match self.next_clipboard("an offer")? {
-            (ClientMsg::ClipboardOffer { serial, mime_types, files }, _) => {
+            (ClientMsg::ClipboardOffer { serial, mime_types, files, .. }, _) => {
                 no_files(&files)?;
                 let has = |wanted: &str| mime_types.iter().any(|m| m == wanted);
                 if !has(TEXT_MIME) {
@@ -137,7 +137,7 @@ impl<R: Read, W: Write> Session<'_, R, W> {
         self.request(7, serial, text())?;
         self.expect_abort(7)?;
         // The host's own copy: tells the client the checks are over.
-        let offer = ServerMsg::ClipboardOffer { serial: SERIAL, mime_types: vec![TEXT_MIME.into()], files: Vec::new() };
+        let offer = ServerMsg::ClipboardOffer { serial: SERIAL, mime_types: vec![TEXT_MIME.into()], files: Vec::new(), seen_server: None };
         self.send(&offer, &[])?;
         loop {
             match self.recv()? {

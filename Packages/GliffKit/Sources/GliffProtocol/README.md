@@ -4,7 +4,7 @@ Owns Gliff wire format v1: the frame header, a minimal CBOR reader and writer, a
 client and server message types.
 
 - **Pure:** imports Foundation only. No I/O, no AppKit or UIKit, no other GliffKit module.
-- **Source of truth:** upstream `gliff-proto` at v0.4.3 (`msg.rs`, `frame.rs`,
+- **Source of truth:** upstream `gliff-proto` at v0.5.0 (`msg.rs`, `frame.rs`,
   `clipboard.rs`). Golden fixtures generated from that code by `tools/fake-server` check the
   encoding byte for byte.
 
@@ -12,17 +12,17 @@ client and server message types.
 
 - `ServerMessage.decode(_:)` turns a frame body into a `ServerMessage`; `ClientMessage.encoded`
   is a frame body to send; `FrameHeader` is the 8-byte header and its limits. Plus the value
-  types they carry, `GliffProtocol.version`/`.features`, `ErrorCode` and `ProtocolError`.
+  types they carry, `GliffProtocol.version`, `GliffProtocol.Feature`, `ErrorCode` and `ProtocolError`.
 - `FrameParser` splits a byte stream into `Frame`s (body + payload), however it is chunked,
   failing on the first bad header; `Frame.encode(body:payload:)` builds a frame to send.
   `ServerMessage.checkPayload(carried:)` applies upstream's payload rules: each declared
   section at most 64 MiB, together no more than the frame carries (fewer is fine; the rest
   is skipped). A malformed cursor shape (`CursorShape.payloadFits`) declares nothing.
 - `OutputName.isVirtualScreen(_:)`: whether a Hyprland output is a gliff-server virtual
-  screen (`gliff-<pid>`, upstream `session.rs`), any session's.
+  screen (`gliff-<n>`, the lowest number free, upstream `session.rs`), any session's.
 - Internal: `CBORReader`, `CBORWriter` and `FieldReader` (minicbor's field-list rules).
 
-## Encoding rules (minicbor, as upstream v0.4.3 writes them)
+## Encoding rules (minicbor, as upstream v0.5.0 writes them)
 
 Checked against the golden fixtures in `Tests/GliffProtocolTests/Fixtures`.
 
@@ -34,7 +34,8 @@ Checked against the golden fixtures in `Tests/GliffProtocolTests/Fixtures`.
 - **Integers:** the shortest head, whatever the Rust type.
 - **Floats:** the Rust type's width, never shortened: `f32` as `fa`, `f64` as `fb`.
 - **`Option::None`:** `null` (`f6`) in the middle of a field list. Trailing `None` fields
-  are left out, so the array is shorter (`s09b_error_no_version` has 2 fields, not 3).
+  are left out, so the array is shorter (`s09b_error_no_version` has 2 fields, not 3; an
+  offer without `seen_server` has 3, not 4).
 - **Byte fields** (`extradata`): a CBOR byte string. **Text:** UTF-8 text string.
 
 ## Decoding rules (what a v1 client must accept)

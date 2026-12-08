@@ -1,10 +1,10 @@
 //! Golden fixtures: each case is the CBOR body (no frame header) that upstream gliff-proto
-//! v0.4.3 produces for one message. The Swift tests in Packages/GliffKit decode and encode
+//! v0.5.0 produces for one message. The Swift tests in Packages/GliffKit decode and encode
 //! the same values and must match these bytes exactly.
 
 use gliff_proto::{
     Axis, ChromaMode, ClientCaps, ClientMsg, ClipboardFile, ClipboardItem, Codec, OutputInfo, Rect,
-    ServerMsg, SessionInfo, VideoPipeline,
+    ServerMsg, SessionInfo, VideoPipeline, ERROR_ENDED_BY_HOST,
 };
 use crate::wire::body;
 use minicbor::Encoder;
@@ -30,7 +30,16 @@ pub fn cases() -> Vec<(&'static str, Vec<u8>)> {
         ("c07_request_keyframe", body(&ClientMsg::RequestKeyframe)),
         (
             "c08_clipboard_offer",
-            body(&ClientMsg::ClipboardOffer { serial: 3, mime_types: offer_mime_types(), files: offer_files() }),
+            body(&ClientMsg::ClipboardOffer { serial: 3, mime_types: offer_mime_types(), files: offer_files(), seen_server: None }),
+        ),
+        (
+            "c08b_clipboard_offer_seen",
+            body(&ClientMsg::ClipboardOffer {
+                serial: 3,
+                mime_types: offer_mime_types(),
+                files: offer_files(),
+                seen_server: Some(5),
+            }),
         ),
         (
             "c09_clipboard_request_mime",
@@ -50,6 +59,7 @@ pub fn cases() -> Vec<(&'static str, Vec<u8>)> {
         ("c14_clipboard_abort", body(&ClientMsg::ClipboardAbort { id: 1 })),
         ("c15_keymap", body(&ClientMsg::Keymap { keymap: "xkb".into() })),
         ("c16_pong", body(&ClientMsg::Pong { t: 987_654_321 })),
+        ("c17_locks", body(&ClientMsg::Locks { caps: true, num: false })),
         ("s00_hello_ack", body(&hello_ack())),
         ("s01_stream_config_dual", body(&stream_config_dual())),
         (
@@ -86,7 +96,16 @@ pub fn cases() -> Vec<(&'static str, Vec<u8>)> {
         ("s04_cursor_pos", body(&ServerMsg::CursorPos { x: 100.5, y: 200.75, shape_id: 5, visible: true })),
         (
             "s05_clipboard_offer",
-            body(&ServerMsg::ClipboardOffer { serial: 3, mime_types: offer_mime_types(), files: offer_files() }),
+            body(&ServerMsg::ClipboardOffer { serial: 3, mime_types: offer_mime_types(), files: offer_files(), seen_server: None }),
+        ),
+        (
+            "s05b_clipboard_offer_seen",
+            body(&ServerMsg::ClipboardOffer {
+                serial: 3,
+                mime_types: offer_mime_types(),
+                files: offer_files(),
+                seen_server: Some(5),
+            }),
         ),
         (
             "s06_clipboard_request",
@@ -96,6 +115,7 @@ pub fn cases() -> Vec<(&'static str, Vec<u8>)> {
         ("s08_pong", body(&ServerMsg::Pong { t: 123_456_789, server_now_ms: 1_700_000_000_999 })),
         ("s09_error", body(&ServerMsg::Error { code: 2, message: "no chroma".into(), version: Some(1) })),
         ("s09b_error_no_version", body(&ServerMsg::Error { code: 256, message: "setup".into(), version: None })),
+        ("s09c_error_ended_by_host", body(&ServerMsg::error(ERROR_ENDED_BY_HOST, "The host ended the session"))),
         ("s10_clipboard_ack", body(&ServerMsg::ClipboardAck { id: 2, received: 4096 })),
         ("s11_clipboard_abort", body(&ServerMsg::ClipboardAbort { id: 2 })),
         ("s12_ping", body(&ServerMsg::Ping { t: 55 })),
@@ -122,7 +142,7 @@ fn hello() -> ClientMsg {
 }
 
 /// A Hello whose caps list two codecs and some feature strings, so the text-array encoding
-/// is checked with content (v0.4.3's own FEATURES is empty).
+/// is checked with content.
 fn hello_features() -> ClientMsg {
     ClientMsg::Hello {
         version: 1,
