@@ -52,6 +52,30 @@
             #expect(try fetched[ClipboardMimes.png]?.get() == pattern(100))
         }
 
+        /// Our offers say which host offer they follow: 0 before the host's, its serial after
+        /// (`SessionClipboardTests` checks the queue's order).
+        @Test func offersSayWhichHostOfferTheyFollow() async throws {
+            let offered = Flag()
+            let outcome = try await session(
+                ["clipboard-offer", "--expect-seen"],
+                clipboard: ClipboardSetup(source: PatternSource(count: 0)),
+                onStatus: { status, session in
+                    let text = [ClipboardMimes.text]
+                    // Straight to the bridge, awaited: each step is done before what follows.
+                    switch status {
+                    case .streaming where offered.raise():
+                        await session.clipboard?.offer(LocalClipboardOffer(mimeTypes: text, token: 1))
+                    case .clipboardOffer(let offer):
+                        await session.clipboard?.hostOfferSeen(offer.serial)
+                        await session.clipboard?.offer(LocalClipboardOffer(mimeTypes: text, token: 2))
+                        await session.disconnect()
+                    default: break
+                    }
+                })
+            #expect(outcome.serverFailure == nil)
+            #expect(outcome.end == .disconnected)
+        }
+
         /// A stray chunk first, then an HTML chunk over 256 KiB: the HTML fails (and is aborted,
         /// which the server checks), the text still comes.
         @Test func refusesAHostileOffer() async throws {

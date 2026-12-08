@@ -7,7 +7,7 @@ pub const USAGE: &str = "glifftop-fake-server serve <scenario> [--chroma single|
      [--feature NAME]... [--expect-bye] [--mid-frame]\n  \
      stream only: [--streams DIR] [--size WxH]\n  input only: [--keymap-first] [--expect-keys N] [--expect-pointer N] [--expect-nudge] [--expect-locks N] [--pong-delay MS] [--coalesce-pongs MS]\n  \
      cursor only: [--valid-only]\n  resize only: [--headless] [--expect-resizes N]\n  \
-     clipboard-offer only: [--hostile]\n  \
+     clipboard-offer only: [--hostile] [--expect-seen]\n  \
      scenarios: handshake ping-first stream config-change error <code> hello-version drop \
      garbage silent feature skip stall <ms> input cursor resize clipboard-offer clipboard-request";
 
@@ -82,6 +82,8 @@ pub struct Options {
     pub expect_resizes: u64,
     /// `clipboard-offer`: the hostile variant (`--hostile`).
     pub hostile: bool,
+    /// `clipboard-offer`: each client offer says which server offer it saw (`--expect-seen`).
+    pub expect_seen: bool,
 }
 
 /// `NNN.main.h264` (and `NNN.aux.h264` for Dual420) from a folder, frame 0 on, as
@@ -172,6 +174,7 @@ pub fn parse(args: &[String]) -> Result<Options, String> {
         headless: false,
         expect_resizes: 0,
         hostile: false,
+        expect_seen: false,
     };
     let mut streams_dir = None;
     let mut input_flags = false;
@@ -233,6 +236,7 @@ pub fn parse(args: &[String]) -> Result<Options, String> {
             }
             "--valid-only" => options.valid_only = true,
             "--hostile" => options.hostile = true,
+            "--expect-seen" => options.expect_seen = true,
             "--headless" => options.headless = true,
             "--expect-resizes" => {
                 let n = value()?;
@@ -259,8 +263,8 @@ pub fn parse(args: &[String]) -> Result<Options, String> {
     if (options.headless || options.expect_resizes > 0) && options.scenario != Scenario::Resize {
         return Err("--headless and --expect-resizes work with the resize scenario only".into());
     }
-    if options.hostile && options.scenario != Scenario::ClipboardOffer {
-        return Err("--hostile works with the clipboard-offer scenario only".into());
+    if (options.hostile || options.expect_seen) && options.scenario != Scenario::ClipboardOffer {
+        return Err("--hostile and --expect-seen work with the clipboard-offer scenario only".into());
     }
     // These scenarios always stream two frames and end at Bye or EOF.
     let fixed = matches!(

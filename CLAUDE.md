@@ -245,12 +245,14 @@ This file wins over any skill, including a skill's "supersedes prior training" c
       `clean_mode`.
     - It fails on a Resize under 320×240, a scale outside 0.5–4, the same request twice, or
       fewer than N.
-  - `serve clipboard-offer [--hostile]` streams two frames, offers text, HTML and a PNG, and
-    serves each request until Bye or EOF.
+  - `serve clipboard-offer [--hostile] [--expect-seen]` streams two frames, offers text, HTML
+    and a PNG (serial 1), and serves each request until Bye or EOF.
     - It fails on an even or reused id, another serial, a file request, client `Data`, an abort
       of an id never requested, or a client offer with files.
     - `--hostile` sends a stray chunk first and each HTML as one chunk over 256 KiB, and fails
       unless the client aborts each.
+    - `--expect-seen` fails unless each client offer has `seen_server` (or none before any
+      has), never past 1 or going back, and one has 1.
   - `serve clipboard-request` streams two frames, then needs the client's text offer and reads
     it at once.
     - The text must come in order, as the test pattern (byte i is i % 251), over more than four

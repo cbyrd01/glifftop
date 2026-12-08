@@ -158,6 +158,8 @@ final class ClipboardController {
     /// The host's clipboard changed: ours is no longer there, so withdrawing it later sends no
     /// empty offer over the host's copy.
     func remoteOffered(_ offer: RemoteClipboardOffer) {
+        // Seen, as upstream's client marks it, whatever is done with it: our next offer follows it.
+        session?.clipboardOfferSeen(offer.serial)
         // A stale empty report (an earlier holder's source gone) leaves our offer standing.
         guard
             HostClipboards.shared.hostCopy(

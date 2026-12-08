@@ -63,6 +63,20 @@
             await runner.value
         }
 
+        /// A host offer marked seen through the queue is what the offers after it follow.
+        @Test func anOfferFollowsTheHostOfferMarkedBeforeIt() async throws {
+            let server = ScriptedServer()
+            let (session, runner) = try await streaming(server)
+            session.clipboardOfferSeen(7)
+            session.offerClipboard(offer())
+            let following = ClientMessage.clipboard(
+                .offer(serial: 1, mimeTypes: [text], files: [], seenServer: 7))
+            await server.wait(for: following)
+            #expect(server.contains(following))
+            await session.disconnect()
+            await runner.value
+        }
+
         /// Input sent after the offer goes after it.
         @Test func inputAfterTheOfferWaitsForIt() async throws {
             let server = ScriptedServer()

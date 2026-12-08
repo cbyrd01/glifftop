@@ -29,7 +29,10 @@ file request refused; GliffProtocol still reads and writes both.
   (`withDeadline`), so a hung one cannot pin a transfer. `TransferError.message` is the
   plain sentence a person sees.
 - **`ClipboardBridge`:** the client's clipboard over one session's transfers.
-  - Mac → remote: `offer` (a fresh serial each time; a password manager's copy carries KDE's
+  - Mac → remote: `offer` (a fresh serial each time, with the host offer the app last handled,
+    `hostOfferSeen`, as `seen_server`, none before any, so the Mac's copy at connect replaces
+    the host's; an empty offer at
+    `revoke` carries it too; a password manager's copy carries KDE's
     `x-kde-passwordManagerHint`, whose request gets one empty final chunk) and `revoke` (an
     empty offer only when asked). A request is served whenever it comes, only for the current
     offer and a type it holds. A file request is refused. The app's `LocalClipboardSource` reads

@@ -35,6 +35,10 @@ public actor ClipboardBridge {
     private var nextPreparing = 0
     /// The last offer or revoke on its way to the wire: each waits for the one before.
     private var announcing: Task<Void, Never>?
+    /// The host's offer the app last handled, which each of our offers says it follows
+    /// (`seen_server`), so a gliff 0.5 host keeps a copy of its own that crossed ours. None
+    /// before any: the Mac's copy at connect replaces the host's (`ClipboardPolicy`).
+    private var seenServer: UInt32?
 
     // Remote → Mac (ClipboardBridge+Remote).
     /// The remote's latest offer; nil until its first (cleared only when the bridge closes).
@@ -68,9 +72,9 @@ public actor ClipboardBridge {
         offer.isPassword = offer.isPassword && !offer.mimeTypes.isEmpty
         current = Current(serial: serial, offer: offer)
         let mimes = offer.mimeTypes + (offer.isPassword ? [ClipboardMimes.passwordHint] : [])
-        await announce { [transfers] in
+        await announce { [transfers, seenServer] in
             await transfers.abortServing(.replaced)
-            await transfers.sendOffer(serial: serial, mimeTypes: mimes, files: [])
+            await transfers.sendOffer(serial: serial, mimeTypes: mimes, files: [], seenServer: seenServer)
         }
     }
 
@@ -79,10 +83,18 @@ public actor ClipboardBridge {
     public func revoke(sendEmpty: Bool) async {
         guard !closed else { return }
         let serial = withdraw()
-        await announce { [transfers] in
+        await announce { [transfers, seenServer] in
             await transfers.abortServing(.replaced)
-            if sendEmpty { await transfers.sendOffer(serial: serial, mimeTypes: [], files: []) }
+            if sendEmpty {
+                await transfers.sendOffer(serial: serial, mimeTypes: [], files: [], seenServer: seenServer)
+            }
         }
+    }
+
+    /// The app handled the host's offer `serial`, whatever it did with it: our offers from now
+    /// on follow it. Read off the wire isn't enough: the Mac clipboard may not hold it yet.
+    public func hostOfferSeen(_ serial: UInt32) {
+        seenServer = serial
     }
 
     /// The person cancelled the host's read of our offer.

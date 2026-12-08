@@ -156,8 +156,9 @@ the feature seam.
   sent later goes only to a server that echoed it.
 - **Clipboard:** a session given a `ClipboardSetup` owns a `ClipboardBridge` (`clipboard`). Its
   messages go straight to the writer (`ClipboardWire`), `Data` chunks in a bulk lane that yields
-  to other frames (but takes a turn after every 8) and is dropped at the drain. `offerClipboard`
-  and `revokeClipboard` are queued with the input, in the order they happened: input before one
+  to other frames (but takes a turn after every 8) and is dropped at the drain. `offerClipboard`,
+  `revokeClipboard` and `clipboardOfferSeen` (the app handled a host offer, which the offers
+  after it follow) are queued with the input, in the order they happened: input before one
   goes first, input after it waits until it is carried out, and they wait for the writer. The
   app never calls the bridge's `offer` or `revoke` itself. The bridge's events arrive as
   `.clipboardOffer` and `.clipboardActivity`; it closes before the connection does, and a read

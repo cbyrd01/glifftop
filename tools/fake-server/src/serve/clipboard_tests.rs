@@ -57,6 +57,32 @@ fn clipboard_flags() {
     assert!(options(&["clipboard-request", "--hostile"]).is_err());
     assert!(options(&["stream", "--hostile"]).is_err());
     assert!(options(&["clipboard-request", "--frames", "3"]).is_err());
+    assert!(options(&["clipboard-offer", "--expect-seen"]).unwrap().expect_seen);
+    assert!(options(&["clipboard-request", "--expect-seen"]).is_err());
+}
+
+/// The client's own offer, saying which of the server's offers it had seen.
+fn offer_seen(seen_server: Option<u32>) -> (ClientMsg, Vec<u8>) {
+    msg(ClientMsg::ClipboardOffer { serial: 3, mime_types: vec![TEXT_MIME.into()], files: Vec::new(), seen_server })
+}
+
+/// `--expect-seen`: an offer says nothing only before one says what it saw, never past the
+/// server's offer or going back, and one saw it.
+#[test]
+fn expect_seen_needs_an_offer_that_saw_the_servers() {
+    let run = |seen: &[Option<u32>]| {
+        let mut messages: Vec<_> = seen.iter().map(|&s| offer_seen(s)).collect();
+        messages.push(msg(ClientMsg::Bye));
+        run_with(&["clipboard-offer", "--expect-seen"], messages)
+    };
+    assert!(run(&[Some(0), Some(1), Some(1)]).is_ok());
+    assert!(run(&[Some(0)]).unwrap_err().contains("no offer saw the server's 1"));
+    assert!(run(&[None, Some(1)]).is_ok());
+    assert!(run(&[Some(1), None]).unwrap_err().contains("without seen_server"));
+    assert!(run(&[Some(2)]).unwrap_err().contains("saw 2"));
+    assert!(run(&[Some(1), Some(0)]).unwrap_err().contains("saw 0 after 1"));
+    // Without the flag, any is fine.
+    assert!(run_with(&["clipboard-offer"], vec![offer_seen(None), offer_seen(Some(0)), msg(ClientMsg::Bye)]).is_ok());
 }
 
 #[test]

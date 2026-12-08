@@ -8,3 +8,7 @@ including passwords (orange, with a key).
 
 What you copy on the host leaves the Mac's clipboard when the window it came from closes, even
 with other windows to that host open.
+
+During a session, when you copy text, HTML or an image on the Mac and on the host at the same
+moment, both end up with the host's copy, with gliff-server 0.5 or later. An older host may keep
+the Mac's copy while the Mac keeps the host's.
