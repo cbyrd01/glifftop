@@ -11,15 +11,16 @@ when held for a second, or pressed again while "Hold ⌘Q to Quit" shows.
 A virtual screen, or a headless monitor, draws the host's pointer into the picture, a moment
 behind yours, so the Mac's is hidden over it while input is captured (unless the host shows a
 pointer shape of its own). **Show the Mac pointer over the host's** in Settings ▸ Input shows
-the Mac's too.
+the Mac's too (under Capture, Glifftop's own arrow).
 
 **View ▸ Actual Size** (⌘0) shows a monitor 1:1, turning Scale to Fit off (a virtual screen
 follows the window's size already); **View ▸ Scale to
 Fit** (⌥⌘0) scales a smaller screen up.
 
 With gliff-server 0.5 or later, the host's Caps Lock follows the Mac's each time the window
-takes the keyboard, and its Num Lock is on, as a Mac keypad always types digits. The keypad's
-Clear key is the host's Num Lock, until the window next takes the keyboard.
+takes the keyboard, and when the Mac wakes or unlocks with it captured. Its Num Lock is on, as
+a Mac keypad always types digits; the keypad's Clear key is the host's Num Lock, until the
+window next takes the keyboard.
 
 ## Sending keys from the menu
 

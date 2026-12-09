@@ -218,7 +218,7 @@ import Observation
     func handle(_ result: InputResult) {
         let captured = controller?.isCaptured ?? false
         // The keyboard comes to the host: its lock state first (dropped without `lock-state`).
-        if result.rises || result.activates { send?(.locks(caps: KeyboardLocks.capsLock())) }
+        if result.rises { send?(.locks(caps: KeyboardLocks.capsLock())) }
         if result.activates { activate() }
         for message in result.messages { send?(message) }
         if result.showHint { flashHint() }
@@ -241,8 +241,12 @@ import Observation
         activateSession?(result.messages)
     }
 
+    /// Back from sleep, a lock or another user, still captured: the Mac's lock state (Caps Lock
+    /// may have changed meanwhile), then the host's focus again.
     func reactivate() {
-        if isCaptured { activate() }
+        guard isCaptured else { return }
+        send?(.locks(caps: KeyboardLocks.capsLock()))
+        activate()
     }
 
     func keymapChanged() {

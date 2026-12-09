@@ -20,7 +20,7 @@ extension CaptureController {
         }
         observe(workspace, NSWorkspace.activeSpaceDidChangeNotification) { $0.suspendConfinement() }
         // Sleep, a lock or another user lets go of what the host holds; back from one, the
-        // host's focus again, if still captured.
+        // Mac's lock state and the host's focus again, if still captured.
         for (center, name, _, away) in AwayNotifications.all {
             observe(center, name) { away ? $0.apply(.away) : $0.reactivate() }
         }

@@ -23,7 +23,7 @@ struct InputSettingsPane: View {
                 Toggle("Show the Mac pointer over the host's", isOn: $showMacPointer)
             } footer: {
                 SettingsNote(
-                    "A virtual screen, or a headless monitor, draws the host's pointer into the picture, a moment behind, so the Mac's is hidden over it while input is captured. This shows the Mac's too."
+                    "A virtual screen, or a headless monitor, draws the host's pointer into the picture, a moment behind, so the Mac's is hidden over it while input is captured. This shows the Mac's too (under Capture, Glifftop's own arrow)."
                 )
             }
             SystemShortcutsSection()

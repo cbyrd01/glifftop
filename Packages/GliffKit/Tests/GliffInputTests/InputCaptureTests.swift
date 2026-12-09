@@ -14,6 +14,32 @@ import Testing
 
     private let allHold: [CaptureEvent] = [.windowKey(true), .appActive(true), .picture(true)]
 
+    /// An activation is always a rise, as the app sends the lock state on a rise alone: every
+    /// sequence of three events, quiet key changes included.
+    @Test func everyActivationIsARise() {
+        let events: [CaptureEvent] = [
+            .windowKey(true), .windowKey(false), .appActive(true), .appActive(false), .picture(true),
+            .picture(false), .interrupted(true), .interrupted(false), .popover(true), .popover(false),
+            .release, .pictureClicked, .away, .menuOpen(true), .menuOpen(false), .pointerOnPicture(true),
+            .pointerOnPicture(false), .mode(.integrated), .mode(.confined),
+        ]
+        var activations = 0
+        func walk(_ capture: InputCapture, depth: Int) {
+            guard depth > 0 else { return }
+            for event in events {
+                for quiet in event == .windowKey(true) ? [false, true] : [false] {
+                    var next = capture
+                    let change = next.apply(event, quiet: quiet)
+                    if change.activates { activations += 1 }
+                    #expect(!change.activates || change.rises, "\(event), quiet \(quiet)")
+                    walk(next, depth: depth - 1)
+                }
+            }
+        }
+        walk(InputCapture(), depth: 3)
+        #expect(activations > 0)
+    }
+
     @Test func capturedOnlyWhenAllHold() {
         let spoilers: [CaptureEvent] = [
             .windowKey(false), .appActive(false), .picture(false), .interrupted(true), .popover(true),
