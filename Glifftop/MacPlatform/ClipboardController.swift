@@ -159,6 +159,8 @@ final class ClipboardController {
     /// empty offer over the host's copy.
     func remoteOffered(_ offer: RemoteClipboardOffer) {
         // Seen, as upstream's client marks it, whatever is done with it: our next offer follows it.
+        // Before the guard and the policy: an offer the policy makes must carry this serial (a
+        // 0.5 host holding its own copy drops one naming an older serial).
         session?.clipboardOfferSeen(offer.serial)
         // A stale empty report (an earlier holder's source gone) leaves our offer standing.
         guard
