@@ -134,8 +134,10 @@ extension ClipboardTransfers {
     }
 
     /// Sends an offer of ours (not a transfer, but the same wire); nothing once closed.
-    public func sendOffer(serial: UInt32, mimeTypes: [String], files: [ClipboardFile]) async {
-        await emit(.offer(serial: serial, mimeTypes: mimeTypes, files: files))
+    public func sendOffer(
+        serial: UInt32, mimeTypes: [String], files: [ClipboardFile], seenServer: UInt32? = nil
+    ) async {
+        await emit(.offer(serial: serial, mimeTypes: mimeTypes, files: files, seenServer: seenServer))
     }
 
     struct Outgoing {

@@ -4,7 +4,7 @@ import Testing
 
 @Test func protocolVersionIsOne() {
     #expect(GliffProtocol.version == 1)
-    #expect(GliffProtocol.features.isEmpty)
+    #expect(GliffProtocol.Feature.lockState == "lock-state")
 }
 
 @Test func errorCodesMatchUpstream() {
@@ -12,6 +12,8 @@ import Testing
     #expect(ErrorCode.noChroma == 2)
     #expect(ErrorCode.noCodec == 3)
     #expect(ErrorCode.setup == 256)
+    #expect(ErrorCode.endedByHost == 257)
+    #expect(!ErrorCode.isIncompatible(ErrorCode.endedByHost))
 }
 
 @Test(arguments: [

@@ -218,15 +218,15 @@ public actor Session {
         await perform(actions, frame: frame, message: message)
     }
 
+    private func writeFailed(_ error: any Error) async {
+        await perform(core.ended(by: error, afterFrames: parser.framesParsed))
+    }
+
     private func tick() async {
         await perform(core.tick(now: Self.now()))
         // A tick after the end (the loop's last, once cancelled) reports nothing.
         if !core.isFinished, liveness.check(at: Self.uptime()) { yield(.interrupted(true)) }
         await checkProbe()
-    }
-
-    private func writeFailed(_ error: any Error) async {
-        await perform(core.ended(by: error, afterFrames: parser.framesParsed))
     }
 
     /// Carries out the core's actions in order. `frame` and `message` are the frame being
@@ -271,8 +271,8 @@ public actor Session {
             case .activate(let names):
                 for name in names {
                     await features[name]?.activate(
-                        FeatureContext { [weak self] body, payload in
-                            await self?.send(body: body, payload: payload, type: name)
+                        FeatureContext { [weak self] body, payload, type in
+                            await self?.send(body: body, payload: payload, type: type ?? name)
                         })
                 }
             case .deliver(let name):
@@ -280,6 +280,8 @@ public actor Session {
                 await features[name]?.receive(variant: variant, body: frame.body, payload: frame.payload)
             case .clipboard(let message):
                 await receiveClipboard(message, payload: frame?.payload ?? [])
+            case .awaitLastNotice:
+                awaitLastNotice()
             case .finish(let end):
                 beginShutdown(end)
             }
@@ -319,8 +321,11 @@ public actor Session {
         let taken = finishing ? inputs.takeAll() : inputs.take()
         guard writer != nil, !core.isFinished else { return answer(taken.fences) }
         let streaming = core.state == .streaming
+        let lockState = core.activeFeatures.contains(GliffProtocol.Feature.lockState)
         for input in taken.inputs
-        where inputGate.admits(input, streaming: streaming, interrupted: liveness.isInterrupted) {
+        where inputGate.admits(
+            input, streaming: streaming, interrupted: liveness.isInterrupted, lockState: lockState)
+        {
             enqueue(input.clientMessage)
         }
         fence(taken.fences)

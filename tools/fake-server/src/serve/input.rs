@@ -2,7 +2,8 @@
 //! nothing is held at the end, motion stays on the streamed output, a scroll's value is finite
 //! and its stop follows a scroll of that axis, an empty Keymap is refused, and (with its flags)
 //! the Keymap comes first, a window activation's nudge comes before any other input, and enough
-//! keys and pointer messages arrive.
+//! keys and pointer messages arrive. A Locks fails unless `lock-state` is listed; with
+//! `--expect-locks N`, at least N come before the first motion, key, button or scroll.
 
 use super::Session;
 use gliff_proto::{Axis, ClientMsg};
@@ -21,6 +22,8 @@ impl<R: Read, W: Write> Session<'_, R, W> {
         let mut scrolling = [false; 2];
         let (width, height) = (f64::from(self.size.0), f64::from(self.size.1));
         let mut keymap = false;
+        // Locks before the first motion, key, button or scroll.
+        let (mut early_locks, mut input_seen) = (0u64, false);
         // With --expect-nudge: the motions seen while the nudge is still due.
         let mut nudge: Option<Vec<(f64, f64)>> = self.options.expect_nudge.then(Vec::new);
         loop {
@@ -48,7 +51,22 @@ impl<R: Read, W: Write> Session<'_, R, W> {
                     _ => {}
                 }
             }
+            input_seen |= matches!(
+                message,
+                ClientMsg::Key { .. }
+                    | ClientMsg::PointerMotion { .. }
+                    | ClientMsg::PointerButton { .. }
+                    | ClientMsg::PointerAxis { .. }
+            );
             match message {
+                ClientMsg::Locks { .. } => {
+                    if !self.options.features.iter().any(|f| f == "lock-state") {
+                        return Err("Locks to a server that didn't list lock-state".into());
+                    }
+                    if !input_seen {
+                        early_locks += 1;
+                    }
+                }
                 ClientMsg::Keymap { keymap: text } if text.is_empty() => return Err("empty keymap".into()),
                 ClientMsg::Keymap { .. } => keymap = true,
                 ClientMsg::Key { keycode, pressed } => {
@@ -88,6 +106,9 @@ impl<R: Read, W: Write> Session<'_, R, W> {
         }
         if nudge.is_some() {
             return Err(NUDGE.into());
+        }
+        if early_locks < self.options.expect_locks {
+            return Err(format!("{early_locks} Locks before the first input, expected {}", self.options.expect_locks));
         }
         if keys < self.options.expect_keys {
             return Err(format!("expected at least {} keys, got {keys}", self.options.expect_keys));

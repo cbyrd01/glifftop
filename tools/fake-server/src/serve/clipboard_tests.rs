@@ -57,6 +57,32 @@ fn clipboard_flags() {
     assert!(options(&["clipboard-request", "--hostile"]).is_err());
     assert!(options(&["stream", "--hostile"]).is_err());
     assert!(options(&["clipboard-request", "--frames", "3"]).is_err());
+    assert!(options(&["clipboard-offer", "--expect-seen"]).unwrap().expect_seen);
+    assert!(options(&["clipboard-request", "--expect-seen"]).is_err());
+}
+
+/// The client's own offer, saying which of the server's offers it had seen.
+fn offer_seen(seen_server: Option<u32>) -> (ClientMsg, Vec<u8>) {
+    msg(ClientMsg::ClipboardOffer { serial: 3, mime_types: vec![TEXT_MIME.into()], files: Vec::new(), seen_server })
+}
+
+/// `--expect-seen`: an offer says nothing only before one says what it saw, never past the
+/// server's offer or going back, and one saw it.
+#[test]
+fn expect_seen_needs_an_offer_that_saw_the_servers() {
+    let run = |seen: &[Option<u32>]| {
+        let mut messages: Vec<_> = seen.iter().map(|&s| offer_seen(s)).collect();
+        messages.push(msg(ClientMsg::Bye));
+        run_with(&["clipboard-offer", "--expect-seen"], messages)
+    };
+    assert!(run(&[Some(0), Some(1), Some(1)]).is_ok());
+    assert!(run(&[Some(0)]).unwrap_err().contains("no offer saw the server's 1"));
+    assert!(run(&[None, Some(1)]).is_ok());
+    assert!(run(&[Some(1), None]).unwrap_err().contains("without seen_server"));
+    assert!(run(&[Some(2)]).unwrap_err().contains("saw 2"));
+    assert!(run(&[Some(1), Some(0)]).unwrap_err().contains("saw 0 after 1"));
+    // Without the flag, any is fine.
+    assert!(run_with(&["clipboard-offer"], vec![offer_seen(None), offer_seen(Some(0)), msg(ClientMsg::Bye)]).is_ok());
 }
 
 #[test]
@@ -67,7 +93,7 @@ fn clipboard_offer_serves_each_type() {
     )
     .unwrap();
     let offer = sent.iter().find_map(|(m, _)| match m {
-        ServerMsg::ClipboardOffer { serial: 1, mime_types, files } => Some((mime_types.clone(), files.len())),
+        ServerMsg::ClipboardOffer { serial: 1, mime_types, files, .. } => Some((mime_types.clone(), files.len())),
         _ => None,
     });
     let (mimes, files) = offer.expect("an offer");
@@ -116,13 +142,14 @@ fn clipboard_offer_refuses_what_a_client_must_not_send() {
         serial: 3,
         mime_types: vec![TEXT_MIME.into()],
         files: vec![gliff_proto::ClipboardFile { path: "a".into(), size: 1, dir: false }],
+        seen_server: None,
     };
     assert!(run(vec![msg(files), bye()]).contains("offered files"));
     assert!(run(vec![data(1, 0, vec![1], true), bye()]).contains("asked for nothing"));
     assert!(run(vec![msg(ClientMsg::ClipboardAbort { id: 5 }), bye()]).contains("never requested"));
     assert!(run(vec![request(1, 1, TEXT_MIME), request(1, 1, TEXT_MIME), bye()]).contains("reused"));
     // A client's own offer without files is fine.
-    let plain = ClientMsg::ClipboardOffer { serial: 3, mime_types: vec![TEXT_MIME.into()], files: Vec::new() };
+    let plain = ClientMsg::ClipboardOffer { serial: 3, mime_types: vec![TEXT_MIME.into()], files: Vec::new(), seen_server: None };
     assert!(run_with(&["clipboard-offer"], vec![msg(plain), bye()]).is_ok());
 }
 
@@ -143,7 +170,7 @@ fn hostile_needs_every_html_request_aborted() {
 /// wait for their ack, then the two refusals.
 fn a_good_client(serial: u32, len: usize, chunk: usize) -> Vec<(ClientMsg, Vec<u8>)> {
     let mut messages =
-        vec![msg(ClientMsg::ClipboardOffer { serial, mime_types: vec![TEXT_MIME.into()], files: Vec::new() })];
+        vec![msg(ClientMsg::ClipboardOffer { serial, mime_types: vec![TEXT_MIME.into()], files: Vec::new(), seen_server: None })];
     let mut offset = 0;
     let mut chunks = 0;
     while offset < len {
@@ -207,12 +234,13 @@ fn clipboard_request_refuses_a_bad_client() {
     let run = |messages| run_with(&["clipboard-request"], messages).unwrap_err();
     let good = || a_good_client(7, LONG, CHUNK);
     let is_offer = |m: &ClientMsg| matches!(m, ClientMsg::ClipboardOffer { .. });
-    let no_text = ClientMsg::ClipboardOffer { serial: 7, mime_types: vec!["text/html".into()], files: Vec::new() };
+    let no_text = ClientMsg::ClipboardOffer { serial: 7, mime_types: vec!["text/html".into()], files: Vec::new(), seen_server: None };
     assert!(run(swapped(good(), is_offer, msg(no_text))).contains("lacks"));
     let files = ClientMsg::ClipboardOffer {
         serial: 7,
         mime_types: vec![TEXT_MIME.into()],
         files: vec![gliff_proto::ClipboardFile { path: "a".into(), size: 1, dir: false }],
+        seen_server: None,
     };
     assert!(run(swapped(good(), is_offer, msg(files))).contains("offered files"));
     let is = |id| move |m: &ClientMsg| matches!(m, ClientMsg::ClipboardData { id: got, .. } if *got == id);

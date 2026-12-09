@@ -6,6 +6,8 @@
 mod clipboard;
 #[cfg(test)]
 mod clipboard_tests;
+#[cfg(test)]
+mod feature_tests;
 mod cursor;
 mod input;
 mod messages;
@@ -52,11 +54,11 @@ fn play<R: Read, W: Write>(mut session: Session<'_, R, W>) -> Result<(), String>
             session.drain()
         }
         Scenario::Handshake => {
-            session.send(&hello_ack(1, &[]), &[])?;
+            session.send(&hello_ack(1, &options.features), &[])?;
             session.end(true)
         }
         Scenario::PingFirst => {
-            session.send(&hello_ack(1, &[]), &[])?;
+            session.send(&hello_ack(1, &options.features), &[])?;
             // As upstream: pipelined behind HelloAck, never waited on.
             session.send(&ServerMsg::Ping { t: 42 }, &[])?;
             session.stream_config(1280, 720, 60)?;
@@ -69,7 +71,7 @@ fn play<R: Read, W: Write>(mut session: Session<'_, R, W>) -> Result<(), String>
             session.end(false)
         }
         Scenario::Stream => {
-            session.send(&hello_ack(1, &[]), &[])?;
+            session.send(&hello_ack(1, &options.features), &[])?;
             let (width, height) = options.size.unwrap_or((1280, 720));
             session.stream_config(width, height, 60)?;
             // Real streams: every file unless --frames asks for fewer (never more: parse checks).
@@ -81,7 +83,7 @@ fn play<R: Read, W: Write>(mut session: Session<'_, R, W>) -> Result<(), String>
             session.end(false)
         }
         Scenario::ConfigChange => {
-            session.send(&hello_ack(1, &[]), &[])?;
+            session.send(&hello_ack(1, &options.features), &[])?;
             session.stream_config(1280, 720, 60)?;
             session.frames(3, false)?;
             session.stream_config(1280, 720, 30)?;
@@ -96,11 +98,11 @@ fn play<R: Read, W: Write>(mut session: Session<'_, R, W>) -> Result<(), String>
             session.drain()
         }
         Scenario::HelloVersion => {
-            session.send(&hello_ack(2, &[]), &[])?;
+            session.send(&hello_ack(2, &options.features), &[])?;
             session.drain()
         }
         Scenario::Drop => {
-            session.send(&hello_ack(1, &[]), &[])?;
+            session.send(&hello_ack(1, &options.features), &[])?;
             session.stream_config(1280, 720, 60)?;
             session.frames(2, false)?;
             if options.mid_frame {
@@ -111,7 +113,7 @@ fn play<R: Read, W: Write>(mut session: Session<'_, R, W>) -> Result<(), String>
         }
         Scenario::Feature => {
             session.send(&hello_ack(1, &options.features), &[])?;
-            // [99, [7]] and [98, []]: variants no v0.4.3 client knows.
+            // [99, [7]] and [98, []]: variants no v0.5.0 client knows.
             session.write_body(&[0x82, 0x18, 99, 0x81, 7], &[&[1, 2, 3]])?;
             session.write_body(&[0x82, 0x18, 98, 0x80], &[&[4, 5]])?;
             session.stream_config(1280, 720, 60)?;
@@ -119,7 +121,7 @@ fn play<R: Read, W: Write>(mut session: Session<'_, R, W>) -> Result<(), String>
             session.end(false)
         }
         Scenario::Stall(ms) => {
-            session.send(&hello_ack(1, &[]), &[])?;
+            session.send(&hello_ack(1, &options.features), &[])?;
             session.stream_config(1280, 720, 60)?;
             session.frames(2, false)?;
             while session.acks.outstanding() > 0 {
@@ -131,38 +133,38 @@ fn play<R: Read, W: Write>(mut session: Session<'_, R, W>) -> Result<(), String>
             session.end(true)
         }
         Scenario::Input => {
-            session.send(&hello_ack(1, &[]), &[])?;
+            session.send(&hello_ack(1, &options.features), &[])?;
             session.stream_config(1280, 720, 60)?;
             session.frames(2, false)?;
             session.input()
         }
         Scenario::Resize => {
-            session.send(&hello_ack_session(1, &[], options.headless), &[])?;
+            session.send(&hello_ack_session(1, &options.features, options.headless), &[])?;
             session.stream_config(1280, 720, 60)?;
             session.frames(2, false)?;
             session.resize()
         }
         Scenario::Cursor => {
-            session.send(&hello_ack(1, &[]), &[])?;
+            session.send(&hello_ack(1, &options.features), &[])?;
             session.stream_config(1280, 720, 60)?;
             session.cursor_shapes()?;
             session.frames(2, false)?;
             session.end(false)
         }
         Scenario::ClipboardOffer => {
-            session.send(&hello_ack(1, &[]), &[])?;
+            session.send(&hello_ack(1, &options.features), &[])?;
             session.stream_config(1280, 720, 60)?;
             session.frames(2, false)?;
             session.clipboard_offer()
         }
         Scenario::ClipboardRequest => {
-            session.send(&hello_ack(1, &[]), &[])?;
+            session.send(&hello_ack(1, &options.features), &[])?;
             session.stream_config(1280, 720, 60)?;
             session.frames(2, false)?;
             session.clipboard_request()
         }
         Scenario::Skip => {
-            session.send(&hello_ack(1, &[]), &[])?;
+            session.send(&hello_ack(1, &options.features), &[])?;
             session.stream_config(1280, 720, 60)?;
             for (extra, payload) in skippable() {
                 session.frames(1, false)?;
@@ -237,8 +239,9 @@ impl<'a, R: Read, W: Write> Session<'a, R, W> {
         if caps.chroma != [ChromaMode::Dual420, ChromaMode::Single420] {
             return Err(format!("Hello chroma {:?}, expected [Dual420, Single420]", caps.chroma));
         }
-        if caps.features != self.options.features {
-            return Err(format!("Hello features {:?}, expected {:?}", caps.features, self.options.features));
+        // A server echoes only the features it has: the client may offer more.
+        if let Some(missing) = self.options.features.iter().find(|f| !caps.features.contains(f)) {
+            return Err(format!("Hello features {:?} lack {missing}", caps.features));
         }
         Ok(())
     }

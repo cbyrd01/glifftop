@@ -8,6 +8,8 @@ import os
 enum ClipboardCommand: Equatable, Sendable {
     case offer(LocalClipboardOffer)
     case revoke(sendEmpty: Bool)
+    /// The app handled the host's offer with this serial (`ClipboardBridge.hostOfferSeen`).
+    case hostOfferSeen(UInt32)
 }
 
 /// The bridge's way to the server: each message goes to the writer as it is sent, a chunk of
@@ -51,6 +53,13 @@ extension Session {
         inputs.append(.clipboard(.revoke(sendEmpty: sendEmpty)))
     }
 
+    /// The app handled the host's offer `serial`, from any thread, in its place among the
+    /// input: the offers queued after it follow it.
+    public nonisolated func clipboardOfferSeen(_ serial: UInt32) {
+        guard clipboard != nil else { return }
+        inputs.append(.clipboard(.hostOfferSeen(serial)))
+    }
+
     /// The bridge for `setup`, sending through `wire`.
     static func makeClipboard(_ setup: ClipboardSetup?, wire: ClipboardWire) -> ClipboardBridge? {
         guard let setup else { return nil }
@@ -85,6 +94,7 @@ extension Session {
             switch command {
             case .offer(let offer): await clipboard.offer(offer)
             case .revoke(let sendEmpty): await clipboard.revoke(sendEmpty: sendEmpty)
+            case .hostOfferSeen(let serial): await clipboard.hostOfferSeen(serial)
             }
         }
         carryingOut = false

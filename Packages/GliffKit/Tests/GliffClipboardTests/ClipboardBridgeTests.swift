@@ -16,7 +16,7 @@ import Testing
     @Test func anOfferIsTheTypesAlone() async {
         let (bridge, wire) = recordedBridge()
         await bridge.offer(textOffer())
-        guard case .offer(_, let mimes, let files)? = wire.messages.first else {
+        guard case .offer(_, let mimes, let files, _)? = wire.messages.first else {
             Issue.record("no offer sent")
             return
         }
@@ -29,7 +29,7 @@ import Testing
         let (bridge, wire) = recordedBridge()
         await bridge.offer(
             LocalClipboardOffer(mimeTypes: ClipboardMimes.textFlavours, token: 1, isPassword: true))
-        guard case .offer(_, let mimes, _)? = wire.messages.first else {
+        guard case .offer(_, let mimes, _, _)? = wire.messages.first else {
             Issue.record("no offer sent")
             return
         }
@@ -56,7 +56,7 @@ import Testing
         await bridge.offer(LocalClipboardOffer(mimeTypes: mimes, token: 1, isPassword: true))
         await bridge.offer(LocalClipboardOffer(mimeTypes: mimes, token: 2))
         let offered = wire.messages.compactMap { message -> [String]? in
-            guard case .offer(_, let mimes, _) = message else { return nil }
+            guard case .offer(_, let mimes, _, _) = message else { return nil }
             return mimes
         }
         #expect(offered == [[text, ClipboardMimes.passwordHint], [text]])

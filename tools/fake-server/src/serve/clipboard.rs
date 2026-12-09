@@ -6,6 +6,8 @@
 //! aborts only what it asked for. With `--hostile` a stray chunk comes first and each HTML is
 //! one chunk over the limit, which the client must abort, keeping the session. That is
 //! Glifftop's rule (one bad transfer ends alone); upstream's own client drops the connection.
+//! With `--expect-seen` each client offer says which server offer it saw (`seen_server`), or
+//! nothing before any does: never past the server's, never going back, and at least one saw it.
 //!
 //! `clipboard-request` reads the client's offer (text, no files), then the text at once, in order
 //! and on the pattern (no input needed first). With four chunks unacked it asks for
@@ -35,6 +37,17 @@ fn no_files(files: &[ClipboardFile]) -> Result<(), String> {
     if files.is_empty() { Ok(()) } else { Err("the client offered files".into()) }
 }
 
+/// `--expect-seen`: a client offer's `seen_server` after one that said `before`.
+fn seen(seen_server: Option<u32>, before: Option<u32>) -> Result<Option<u32>, String> {
+    match (seen_server, before) {
+        (None, None) => Ok(None),
+        (None, Some(_)) => Err("an offer without seen_server after one with it".into()),
+        (Some(s), _) if s > SERIAL => Err(format!("an offer saw {s}, past the server's {SERIAL}")),
+        (Some(s), Some(b)) if s < b => Err(format!("an offer saw {s} after {b}")),
+        (seen, _) => Ok(seen),
+    }
+}
+
 impl<R: Read, W: Write> Session<'_, R, W> {
     pub(super) fn clipboard_offer(&mut self) -> Result<(), String> {
         let hostile = self.options.hostile;
@@ -44,11 +57,12 @@ impl<R: Read, W: Write> Session<'_, R, W> {
         }
         let mut mime_types: Vec<String> = TEXT_MIMES.iter().map(|m| m.to_string()).collect();
         mime_types.extend([HTML.to_string(), PNG.to_string()]);
-        self.send(&ServerMsg::ClipboardOffer { serial: SERIAL, mime_types, files: Vec::new() }, &[])?;
+        self.send(&ServerMsg::ClipboardOffer { serial: SERIAL, mime_types, files: Vec::new(), seen_server: None }, &[])?;
         // Each item is one final chunk: the client acks none of them.
         let mut sent = BTreeMap::new();
         let mut aborted = BTreeSet::new();
         let mut html = BTreeSet::new();
+        let mut saw = None;
         loop {
             let Some(message) = self.recv()? else {
                 self.acks.finish().map_err(|e| format!("the client closed before acking: {e}"))?;
@@ -100,7 +114,12 @@ impl<R: Read, W: Write> Session<'_, R, W> {
                 ClientMsg::ClipboardData { id, .. } => {
                     return Err(format!("data for {id} from the client: the server asked for nothing"));
                 }
-                ClientMsg::ClipboardOffer { files, .. } => no_files(&files)?,
+                ClientMsg::ClipboardOffer { files, seen_server, .. } => {
+                    no_files(&files)?;
+                    if self.options.expect_seen {
+                        saw = seen(seen_server, saw)?;
+                    }
+                }
                 other => {
                     if self.handle(other)? {
                         break;
@@ -111,6 +130,9 @@ impl<R: Read, W: Write> Session<'_, R, W> {
         if let Some(id) = html.difference(&aborted).next() {
             return Err(format!("the client didn't abort {id}, an oversized HTML"));
         }
+        if self.options.expect_seen && saw != Some(SERIAL) {
+            return Err(format!("no offer saw the server's {SERIAL}"));
+        }
         if hostile && html.is_empty() {
             return Err("the client never asked for the HTML".into());
         }
@@ -119,7 +141,7 @@ impl<R: Read, W: Write> Session<'_, R, W> {
 
     pub(super) fn clipboard_request(&mut self) -> Result<(), String> {
         let serial = match self.next_clipboard("an offer")? {
-            (ClientMsg::ClipboardOffer { serial, mime_types, files }, _) => {
+            (ClientMsg::ClipboardOffer { serial, mime_types, files, .. }, _) => {
                 no_files(&files)?;
                 let has = |wanted: &str| mime_types.iter().any(|m| m == wanted);
                 if !has(TEXT_MIME) {
@@ -137,7 +159,7 @@ impl<R: Read, W: Write> Session<'_, R, W> {
         self.request(7, serial, text())?;
         self.expect_abort(7)?;
         // The host's own copy: tells the client the checks are over.
-        let offer = ServerMsg::ClipboardOffer { serial: SERIAL, mime_types: vec![TEXT_MIME.into()], files: Vec::new() };
+        let offer = ServerMsg::ClipboardOffer { serial: SERIAL, mime_types: vec![TEXT_MIME.into()], files: Vec::new(), seen_server: None };
         self.send(&offer, &[])?;
         loop {
             match self.recv()? {

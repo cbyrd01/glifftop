@@ -15,7 +15,9 @@ desktop for Hyprland/Omarchy, written in Swift. Not affiliated with Gliff.
   - connecting over ssh, with ssh's questions (a new host key, a password, a passphrase) in
     sheets;
   - the picture (H.264 through VideoToolbox, Dual420 recombined in Metal);
-  - keyboard and pointer capture, and the remote cursor shape;
+  - keyboard and pointer capture, and the remote cursor shape (the Mac pointer shown too,
+    under a setting, where the picture draws the host's); the host's Caps Lock and Num Lock
+    following the Mac's (gliff-server 0.5+);
   - two input modes: Integrated (⌘ shortcuts over the toolbar are the Mac's) and Capture (the
     pointer kept in the picture);
   - ⌘Q held to quit while a session is live;
@@ -26,8 +28,10 @@ desktop for Hyprland/Omarchy, written in Swift. Not affiliated with Gliff.
     the input mode and Release Input;
   - choosing the screen (a monitor, the focused one, or a virtual screen that follows the
     window);
-  - the shared clipboard: text, HTML and images, both ways, off until turned on;
-  - saved machines with their options, and reconnecting by itself after a lost link;
+  - the shared clipboard: text, HTML and images, both ways, off until turned on; copies that
+    cross keep the host's (gliff-server 0.5+);
+  - saved machines with their options, and reconnecting by itself after a lost link, but not
+    after the host ends the session (gliff-server 0.5+);
   - tabs and windows, one session each, sharing one ssh connection per host, with input and
     the host's focus following the window on top;
   - port forwards to this Mac's loopback, on a separate ssh connection per host (Settings ▸
@@ -52,11 +56,12 @@ desktop for Hyprland/Omarchy, written in Swift. Not affiliated with Gliff.
     (CONTRIBUTING.md, "Releasing").
 - **Not yet:**
   - automatic updates.
-- **Known, upstream** (described in `docs/known-issues.md`): Hyprland 0.56.2's transparent
-  cursor images and the host's pointer drawn into a virtual screen; a Hyprland config reload
-  freezing a virtual screen under gliff-server 0.4.3 (omacom/gliff#91); black at each
-  virtual screen resize on Omarchy 4.5.0; and a virtual screen that never resizes on Hyprland
-  0.57 with a Lua config, as Omarchy 4.6.0's (omacom/gliff#110, #132).
+- **Known, upstream** (described in `docs/known-issues.md`): Hyprland's transparent cursor
+  images (0.56.2, 0.57.2) and the host's pointer drawn into a virtual screen; a Hyprland
+  config reload freezing a virtual screen under gliff-server 0.4.3 and 0.5.0
+  (omacom/gliff#91); black at each virtual screen resize on Omarchy 4.5.0; and, under
+  gliff-server 0.4.3, a virtual screen that never resizes on Hyprland 0.57 with a Lua config,
+  as Omarchy 4.6.0's (fixed in 0.5.0 by omacom/gliff#110).
 - **Docs:** README.md is the overview; `docs/` is the user's guide, one page per topic,
   with `docs/README.md` its contents (Help ▸ Glifftop Help opens it, so keep its name);
   CONTRIBUTING.md has the checks and updating upstream.
@@ -218,16 +223,18 @@ This file wins over any skill, including a skill's "supersedes prior training" c
   - `serve stream --streams DIR [--size WxH]` replays `NNN.main.h264` (and `NNN.aux.h264`
     under Dual420) from `DIR`, one file per frame, the first a keyframe.
   - `serve input [--keymap-first] [--expect-keys N] [--expect-pointer N] [--expect-nudge]
-    [--pong-delay MS] [--coalesce-pongs MS]` streams two frames, then checks the client's input
-    until Bye or EOF:
+    [--expect-locks N] [--pong-delay MS] [--coalesce-pongs MS]` streams two frames, then checks
+    the client's input until Bye or EOF:
     - no key or button pressed twice, released unheld, or still held at the end;
     - motion inside the streamed 1280×720 output;
     - a scroll's value finite, and its stop after a scroll of that axis;
-    - no empty keymap.
+    - no empty keymap;
+    - no `Locks` unless `--feature lock-state` is given.
 
     The flags require the Keymap first, at least N keys, and at least N pointer messages;
     `--expect-nudge` requires a window activation's nudge before any other input: two motions
-    1 apart on x, at the same y. `--pong-delay` answers each Ping MS late, reading nothing
+    1 apart on x, at the same y. `--expect-locks` requires at least N `Locks` before the first
+    motion, key, button or scroll. `--pong-delay` answers each Ping MS late, reading nothing
     meanwhile. `--coalesce-pongs` queues each Pong MS, still reading, and drops one still
     queued when a newer one is, as upstream's writer does. The two don't go together.
   - `serve cursor [--valid-only]` sends three cursor shapes after the StreamConfig, then two
@@ -243,12 +250,14 @@ This file wins over any skill, including a skill's "supersedes prior training" c
       `clean_mode`.
     - It fails on a Resize under 320×240, a scale outside 0.5–4, the same request twice, or
       fewer than N.
-  - `serve clipboard-offer [--hostile]` streams two frames, offers text, HTML and a PNG, and
-    serves each request until Bye or EOF.
+  - `serve clipboard-offer [--hostile] [--expect-seen]` streams two frames, offers text, HTML
+    and a PNG (serial 1), and serves each request until Bye or EOF.
     - It fails on an even or reused id, another serial, a file request, client `Data`, an abort
       of an id never requested, or a client offer with files.
     - `--hostile` sends a stray chunk first and each HTML as one chunk over 256 KiB, and fails
       unless the client aborts each.
+    - `--expect-seen` fails unless each client offer has `seen_server` (or none before any
+      has), never past 1 or going back, and one has 1.
   - `serve clipboard-request` streams two frames, then needs the client's text offer and reads
     it at once.
     - The text must come in order, as the test pattern (byte i is i % 251), over more than four

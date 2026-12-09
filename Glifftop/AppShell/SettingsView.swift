@@ -36,6 +36,9 @@ enum AppSettings {
     /// order (`MonitorPlacement`); off by default. An app setting: it depends on this Mac's
     /// displays.
     static let placeMonitorWindowsKey = "placeMonitorWindows"
+    /// Settings ▸ Input: the Mac pointer shown too where the video draws the host's
+    /// (`StreamingView`); off by default.
+    static let showMacPointerKey = "showMacPointer"
     /// Settings ▸ Macros: Run macros automatically, on unless turned off; off, only Connection ▸ Run
     /// Macro runs them.
     static let runsMacrosAutomaticallyKey = "macrosRunAutomatically"

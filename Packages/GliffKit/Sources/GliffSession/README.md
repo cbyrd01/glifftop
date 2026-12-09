@@ -36,7 +36,8 @@ the feature seam.
   order); the session sends what `InputGate` admits: a key or button press, motion and
   scrolling only while streaming and not interrupted; a release (or a scroll's stop) only if
   what it ends went, and then even while interrupted (so the remote never holds a key or
-  button past a stall, nor gets an unpaired release); a keymap always.
+  button past a stall, nor gets an unpaired release); a keymap always; a lock state only to a
+  server that echoed `lock-state`, then always.
   Anything queued before the handshake is judged then, held by the barrier or not (a press is
   dropped), on a copy of the gate (`InputGate.preview`), as delivery judges what stays.
   `disconnect()`
@@ -135,7 +136,9 @@ the feature seam.
   the count, bytes, last time and the last second's count, and the latest 200 events.
 - **Ends:** `SessionEnd` says why a session ended, with the message the app shows and
   whether a reconnect may help (`mayReconnect`). Before HelloAck any failure is a failure to
-  connect (a write error waits for ssh's classified exit); after it, a lost connection. A
+  connect (a write error waits for ssh's classified exit); after it, a lost connection, except
+  that a failed write first waits `lastNoticeWait` (200 ms) for the server's Error, and Error
+  257 ends it as `endedByHost`, which is never reconnected. A
   parse error on the very first frame means stdout wasn't Gliff (`remoteNotGliff`). Server
   text is made displayable as ssh's stderr is.
 - **Reconnect:** `ReconnectPolicy` says whether an end is tried again and after how long: an end
@@ -151,11 +154,14 @@ the feature seam.
   `ManualClock`.
 - **Features:** `SessionFeature` is an optional protocol feature as a plug-in unit: offered
   in Hello by name, active once HelloAck echoes it, then handed the unknown server variants
-  it claims. `FeatureContext` lets it send its own client messages.
+  it claims. `FeatureContext` lets it send its own client messages. `LockStateFeature`
+  (`lock-state`) sends the Mac's Caps Lock, Num Lock on, at HelloAck; `InputMessage.locks`
+  sent later goes only to a server that echoed it.
 - **Clipboard:** a session given a `ClipboardSetup` owns a `ClipboardBridge` (`clipboard`). Its
   messages go straight to the writer (`ClipboardWire`), `Data` chunks in a bulk lane that yields
-  to other frames (but takes a turn after every 8) and is dropped at the drain. `offerClipboard`
-  and `revokeClipboard` are queued with the input, in the order they happened: input before one
+  to other frames (but takes a turn after every 8) and is dropped at the drain. `offerClipboard`,
+  `revokeClipboard` and `clipboardOfferSeen` (the app handled a host offer, which the offers
+  after it follow) are queued with the input, in the order they happened: input before one
   goes first, input after it waits until it is carried out, and they wait for the writer. The
   app never calls the bridge's `offer` or `revoke` itself. The bridge's events arrive as
   `.clipboardOffer` and `.clipboardActivity`; it closes before the connection does, and a read

@@ -19,5 +19,8 @@ enum SessionAction: Equatable {
     case deliver(feature: String)
     /// A clipboard message for the bridge (its payload is the frame's).
     case clipboard(ClipboardMessage)
+    /// A write failed after HelloAck: call `lastNoticeMissed()` after `Session.lastNoticeWait`,
+    /// so the reader may read a reason the server sent as it closed.
+    case awaitLastNotice
     case finish(SessionEnd)
 }

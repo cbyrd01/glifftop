@@ -45,10 +45,14 @@ public struct CaptureChange: Sendable, Equatable {
     /// was open; a mode change never moves capture; a quiet rise (`apply(_:quiet:)`: a window
     /// the app made key again itself) never activates, nor does an overlay's close after it.
     public var activates: Bool
+    /// Capture rose, quiet or not, an overlay's close included: the keyboard goes to the host
+    /// from now on.
+    public var rises: Bool
 
-    public init(showHint: Bool = false, activates: Bool = false) {
+    public init(showHint: Bool = false, activates: Bool = false, rises: Bool = false) {
         self.showHint = showHint
         self.activates = activates
+        self.rises = rises
     }
 }
 
@@ -174,6 +178,6 @@ public struct InputCapture: Sendable {
         let hintState = mode == .confined ? isConfined : isCaptured
         return CaptureChange(
             showHint: hintState && hintsShown.insert(mode).inserted,
-            activates: rose && !quiet && (!overlayClosing || roseUnderOverlay))
+            activates: rose && !quiet && (!overlayClosing || roseUnderOverlay), rises: rose)
     }
 }

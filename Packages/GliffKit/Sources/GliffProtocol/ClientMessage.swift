@@ -18,6 +18,9 @@ public enum ClientMessage: Equatable, Sendable {
     case bye
     case keymap(String)
     case pong(t: UInt64)
+    /// Caps Lock and Num Lock as the client's keyboard has them; only to a server that echoed
+    /// `GliffProtocol.Feature.lockState`.
+    case locks(caps: Bool, num: Bool)
 
     /// The frame body: this message's CBOR, byte-for-byte what upstream's client sends.
     public var encoded: [UInt8] {
@@ -75,6 +78,10 @@ public enum ClientMessage: Equatable, Sendable {
         case .pong(let t):
             w.variant(16, fieldCount: 1)
             w.unsigned(t)
+        case .locks(let caps, let num):
+            w.variant(17, fieldCount: 2)
+            w.bool(caps)
+            w.bool(num)
         }
     }
 }

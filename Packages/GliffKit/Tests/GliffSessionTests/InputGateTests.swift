@@ -43,6 +43,15 @@ import Testing
         #expect(admitted7)
     }
 
+    /// A lock state only to a server that echoed `lock-state`, and then always.
+    @Test func locksOnlyWithTheFeature() {
+        var gate = InputGate()
+        let withoutIt = gate.admits(.locks(caps: true), streaming: true, interrupted: false)
+        #expect(!withoutIt)
+        let withIt = gate.admits(.locks(caps: true), streaming: false, interrupted: true, lockState: true)
+        #expect(withIt)
+    }
+
     @Test func pointerInputOnlyToALiveStream() {
         let inputs: [InputMessage] = [
             .pointerMotion(x: 1, y: 2), .pointerAxis(axis: .vertical, value: 3, discrete: nil, stop: false),

@@ -7,7 +7,7 @@ use std::io::{self, Read, Write};
 
 impl<R: Read, W: Write> Session<'_, R, W> {
     /// The client's next message, or None at the end of its stream. As upstream's
-    /// `read_msg`, a message whose variant v0.4.3 doesn't know is skipped with its payload.
+    /// `read_msg`, a message whose variant v0.5.0 doesn't know is skipped with its payload.
     pub(super) fn recv(&mut self) -> Result<Option<ClientMsg>, String> {
         Ok(self.recv_with_payload()?.map(|(message, _)| message))
     }

@@ -12,7 +12,7 @@ pub(super) fn options(args: &[&str]) -> Options {
     try_options(args).unwrap()
 }
 
-fn client(messages: &[ClientMsg]) -> Cursor<Vec<u8>> {
+pub(super) fn client(messages: &[ClientMsg]) -> Cursor<Vec<u8>> {
     let mut bytes = Vec::new();
     for message in messages {
         write_frame(&mut bytes, &body(message), &[]).unwrap();

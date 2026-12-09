@@ -85,12 +85,12 @@ import Testing
         #expect(try parse("[\(bad), \(monitor("DP-3"))]").map(\.name) == ["DP-3"])
     }
 
-    /// A gliff-server virtual screen (upstream names it `gliff-<pid>`; this session's or
+    /// A gliff-server virtual screen (upstream names it `gliff-<n>`; this session's or
     /// another's) goes when its session ends: not a monitor to mirror. Other headless outputs
     /// (Hyprland's own `HEADLESS-n`) stay.
     @Test func gliffVirtualScreensAreLeftOut() throws {
         let screens = try parse(
-            "[\(monitor("gliff-4242")), \(monitor("DP-3")), \(monitor("gliff-display")), \(monitor("HEADLESS-2"))]"
+            "[\(monitor("gliff-4242")), \(monitor("gliff-1")), \(monitor("DP-3")), \(monitor("gliff-display")), \(monitor("HEADLESS-2"))]"
         )
         #expect(screens.map(\.name) == ["DP-3", "gliff-display", "HEADLESS-2"])
     }

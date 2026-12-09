@@ -10,6 +10,12 @@ import Testing
         #expect(InputMessage.keymap("x").clientMessage == .keymap("x"))
     }
 
+    /// A Mac keypad always types digits, so Num Lock is always on.
+    @Test func locksKeepNumLockOn() {
+        #expect(InputMessage.locks(caps: true).clientMessage == .locks(caps: true, num: true))
+        #expect(InputMessage.locks(caps: false).clientMessage == .locks(caps: false, num: true))
+    }
+
     @Test func pointerMessagesMapToTheirClientMessages() {
         #expect(InputMessage.pointerMotion(x: 1.5, y: 2).clientMessage == .pointerMotion(x: 1.5, y: 2))
         #expect(

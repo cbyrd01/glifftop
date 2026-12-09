@@ -44,7 +44,7 @@ extension Wire {
     /// The serial of the last offer sent.
     var lastOfferSerial: UInt32? {
         messages.reversed().lazy.compactMap { message -> UInt32? in
-            if case .offer(let serial, _, _) = message { serial } else { nil }
+            if case .offer(let serial, _, _, _) = message { serial } else { nil }
         }.first
     }
 }

@@ -33,7 +33,8 @@ extension SessionModel {
                 on: destination, serverArguments: screen.serverArguments, fresh: fresh, asker: signIn.queue,
                 before: before),
             configuration: SessionConfiguration(maxWidth: pixels.width, maxHeight: pixels.height),
-            decoder: decoder, cursor: cursor, pointer: remotePointer,
+            decoder: decoder, features: [LockStateFeature(capsLock: KeyboardLocks.capsLock)], cursor: cursor,
+            pointer: remotePointer,
             clipboard: ClipboardSetup(source: PasteboardSource()), observer: protocolObserver,
             barrier: AppConnections.inputBarrier)
     }

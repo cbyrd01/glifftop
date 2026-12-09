@@ -46,7 +46,8 @@ struct FenceLedger {
 extension Session {
     /// Queues input for the server, in order, from any thread. A key or button press, motion
     /// and scrolling go only while streaming and not interrupted; a release or a scroll's stop
-    /// only if what it ends went (`InputGate`); a keymap always. Nothing is kept once the
+    /// only if what it ends went (`InputGate`); a keymap always; a lock state only to a server
+    /// that echoed `lock-state`. Nothing is kept once the
     /// session has ended. Until another session's modifier release is answered, what is sent
     /// waits; what was queued before it goes as it would. A modifier release is answered
     /// behind it once it goes (`fence(_:)`).

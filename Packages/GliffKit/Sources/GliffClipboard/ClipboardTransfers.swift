@@ -49,7 +49,7 @@ public actor ClipboardTransfers {
     /// Handles one message from the peer: an offer or a request is the owner's to act on.
     public func receive(_ message: ClipboardMessage, payload: [UInt8]) async -> TransferEvent? {
         switch message {
-        case .offer(let serial, let mimeTypes, let files):
+        case .offer(let serial, let mimeTypes, let files, _):
             return .offer(serial: serial, mimeTypes: mimeTypes, files: files)
         case .request(let id, let serial, let item):
             guard id % 2 != side.parity else {
