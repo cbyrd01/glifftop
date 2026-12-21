@@ -8,7 +8,7 @@ Thank you for your interest in Glifftop.
 
 ## Building and testing
 
-Building the app needs only Xcode 27.2 and its Metal Toolchain (`xcodebuild
+Building the app needs only Xcode 27.3 and its Metal Toolchain (`xcodebuild
 -downloadComponent MetalToolchain`). The full checks need more, once per clone, which
 `make setup` does:
 

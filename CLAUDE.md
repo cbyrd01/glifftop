@@ -58,7 +58,7 @@ desktop for Hyprland/Omarchy, written in Swift. Not affiliated with Gliff.
   - automatic updates.
 - **Known, upstream** (described in `docs/known-issues.md`): Hyprland's transparent cursor
   images (0.56.2, 0.57.2) and the host's pointer drawn into a virtual screen; a Hyprland
-  config reload freezing a virtual screen under gliff-server 0.4.3 and 0.5.0
+  config reload freezing a virtual screen under gliff-server 0.4.3 to 0.5.1
   (omacom/gliff#91); black at each virtual screen resize on Omarchy 4.5.0; and, under
   gliff-server 0.4.3, a virtual screen that never resizes on Hyprland 0.57 with a Lua config,
   as Omarchy 4.6.0's (fixed in 0.5.0 by omacom/gliff#110).
@@ -128,7 +128,7 @@ This file wins over any skill, including a skill's "supersedes prior training" c
 
 ## Setup
 
-- Building the app needs only Xcode 27.2 and its Metal Toolchain (`xcodebuild
+- Building the app needs only Xcode 27.3 and its Metal Toolchain (`xcodebuild
   -downloadComponent MetalToolchain`, or Xcode ▸ Settings ▸ Components).
 - **The gate needs more, once per clone:** `mise install` (gitleaks, Rust 1.100, sfw; pinned
   in `mise.toml`, checksums in `mise.lock`), then `scripts/cargo-net.sh fetch --locked`. The
@@ -443,6 +443,6 @@ GliffKit       Packages/GliffKit/, platform-neutral, one target per module
 
 ## Environment
 
-- macOS 27 on Apple Silicon, Xcode 27.2 with the Metal Toolchain, Swift 6.4.
+- macOS 27 on Apple Silicon, Xcode 27.3 with the Metal Toolchain, Swift 6.4.
 - Rust 1.100 from mise, the first release with Cargo's stable `min-publish-age` cooldown.
 - mise's `minimum_release_age` holds back tool versions newer than 24 h.

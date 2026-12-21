@@ -113,7 +113,7 @@ fn play<R: Read, W: Write>(mut session: Session<'_, R, W>) -> Result<(), String>
         }
         Scenario::Feature => {
             session.send(&hello_ack(1, &options.features), &[])?;
-            // [99, [7]] and [98, []]: variants no v0.5.0 client knows.
+            // [99, [7]] and [98, []]: variants no client of the pinned gliff knows.
             session.write_body(&[0x82, 0x18, 99, 0x81, 7], &[&[1, 2, 3]])?;
             session.write_body(&[0x82, 0x18, 98, 0x80], &[&[4, 5]])?;
             session.stream_config(1280, 720, 60)?;

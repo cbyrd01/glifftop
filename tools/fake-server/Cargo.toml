@@ -10,6 +10,6 @@ publish = false
 description = "Test tooling for Glifftop: golden CBOR fixtures and a scripted fake gliff-server, both from upstream gliff-proto."
 
 [dependencies]
-# Upstream protocol crate, pinned to gliff v0.5.0. The only way upstream code enters the repo.
-gliff-proto = { git = "https://github.com/omacom/gliff", rev = "64fd0fec49f22a6effcedcc799ad7420045c8506" }
+# Upstream protocol crate, pinned to gliff v0.5.1. The only way upstream code enters the repo.
+gliff-proto = { git = "https://github.com/omacom/gliff", rev = "fc8cb3bf7e940ac8820ca16efb3735c150283061" }
 minicbor = { version = "2.3", features = ["alloc"] }

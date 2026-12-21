@@ -4,7 +4,7 @@ Owns Gliff wire format v1: the frame header, a minimal CBOR reader and writer, a
 client and server message types.
 
 - **Pure:** imports Foundation only. No I/O, no AppKit or UIKit, no other GliffKit module.
-- **Source of truth:** upstream `gliff-proto` at v0.5.0 (`msg.rs`, `frame.rs`,
+- **Source of truth:** upstream `gliff-proto` at v0.5.1 (`msg.rs`, `frame.rs`,
   `clipboard.rs`). Golden fixtures generated from that code by `tools/fake-server` check the
   encoding byte for byte.
 
@@ -22,7 +22,7 @@ client and server message types.
   screen (`gliff-<n>`), any session's.
 - Internal: `CBORReader`, `CBORWriter` and `FieldReader` (minicbor's field-list rules).
 
-## Encoding rules (minicbor, as upstream v0.5.0 writes them)
+## Encoding rules (minicbor, as upstream v0.5.1 writes them)
 
 Checked against the golden fixtures in `Tests/GliffProtocolTests/Fixtures`.
 
