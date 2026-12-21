@@ -1,5 +1,5 @@
-//! Golden fixtures: each case is the CBOR body (no frame header) that upstream gliff-proto
-//! v0.5.0 produces for one message. The Swift tests in Packages/GliffKit decode and encode
+//! Golden fixtures: each case is the CBOR body (no frame header) that the pinned gliff-proto
+//! produces for one message. The Swift tests in Packages/GliffKit decode and encode
 //! the same values and must match these bytes exactly.
 
 use gliff_proto::{

@@ -14,7 +14,7 @@ in Settings ▸ Input shows the Mac's too.
 
 A Hyprland config reload on the host resets a virtual screen to the config's default mode.
 Omarchy runs one when switching themes and after an update, and by default Hyprland reloads by
-itself when its config files are saved. gliff-server 0.4.3 and 0.5.0 then stop sending
+itself when its config files are saved. gliff-server 0.4.3 to 0.5.1 then stop sending
 pictures: the window freezes or stays black while the connection stays up. Leaving the window at
 a clearly different size brings it back
 ([omacom/gliff#91](https://github.com/omacom/gliff/issues/91); the open

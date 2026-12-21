@@ -4,7 +4,8 @@ Type the ssh destination, as you would after `ssh` (for example `omarchy`, a `Ho
 `~/.ssh/config`), pick the screen under **Options**, and connect. **Get Screens** lists the
 host's monitors. **Focused Monitor** shows the monitor that has the host's focus when you
 connect; a reconnect brings back the monitor the window showed, unless the host no longer has
-it.
+it. When the host has no monitor to show, gliff-server 0.5.1 or later opens a virtual screen
+instead.
 
 <img src="media/screen-choice.png" width="480" alt="The Glifftop window: the host omarchy, Options open with the Screen menu listing Focused Monitor, Virtual Screen and two monitors, and omarchy under Machines">
 

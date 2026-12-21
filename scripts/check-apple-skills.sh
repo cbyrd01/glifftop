@@ -12,8 +12,9 @@
 #
 # Exit 1 if anything differs, so a changed skill is reviewed before adoption. To adopt one,
 # review the export the check keeps in .build/apple-skills-export, then:
-#   scripts/check-apple-skills.sh --manifest .build/apple-skills-export \
-#       >| scripts/apple-skills.sha256 && scripts/check-apple-skills.sh --install
+#   scripts/check-apple-skills.sh --manifest .build/apple-skills-export >| .build/manifest &&
+#       mv .build/manifest scripts/apple-skills.sha256 && scripts/check-apple-skills.sh --install
+# (Not straight into the manifest: the script reads the adopted skills' names from it.)
 # A skill's front matter is hashed with its keys sorted: Xcode writes them in no fixed order.
 set -eu
 

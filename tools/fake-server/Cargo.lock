@@ -35,8 +35,8 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 
 [[package]]
 name = "gliff-proto"
-version = "0.5.0"
-source = "git+https://github.com/omacom/gliff?rev=64fd0fec49f22a6effcedcc799ad7420045c8506#64fd0fec49f22a6effcedcc799ad7420045c8506"
+version = "0.5.1"
+source = "git+https://github.com/omacom/gliff?rev=fc8cb3bf7e940ac8820ca16efb3735c150283061#fc8cb3bf7e940ac8820ca16efb3735c150283061"
 dependencies = [
  "minicbor",
  "rayon",

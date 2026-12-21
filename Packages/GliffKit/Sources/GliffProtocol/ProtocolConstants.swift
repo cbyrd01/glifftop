@@ -1,4 +1,4 @@
-// Gliff protocol v1 constants. Source of truth: upstream gliff-proto `msg.rs` at v0.5.0.
+// Gliff protocol v1 constants. Source of truth: upstream gliff-proto `msg.rs` at v0.5.1.
 
 /// Protocol-wide constants exchanged in the handshake.
 public enum GliffProtocol {

@@ -108,7 +108,7 @@ The same list is the guide's contents page, [docs/README.md](docs/README.md), wh
 
 ## Build
 
-You need Xcode 27.2 and its Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`,
+You need Xcode 27.3 and its Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`,
 or Xcode ▸ Settings ▸ Components). Then open `Glifftop.xcodeproj` and run, or:
 
 ```sh

@@ -16,7 +16,7 @@ pub(super) fn hello_ack_session(version: u16, features: &[String], headless: boo
     }
 }
 
-/// Messages (body, payload) a v0.5.0 server can send mid-stream that the client must skip
+/// Messages (body, payload) a server of the pinned gliff can send mid-stream that the client must skip
 /// or ignore.
 pub(super) fn skippable() -> Vec<(Vec<u8>, Vec<u8>)> {
     vec![
@@ -36,7 +36,7 @@ pub(super) fn skippable() -> Vec<(Vec<u8>, Vec<u8>)> {
         ),
         (body(&ServerMsg::ClipboardData { id: 2, offset: 0, data_len: 5, done: true }), b"hello".to_vec()),
         (body(&ServerMsg::Pong { t: 0, server_now_ms: super::now_ms() }), vec![]),
-        // [77, []]: a variant no v0.5.0 client knows.
+        // [77, []]: a variant no client of the pinned gliff knows.
         (vec![0x82, 0x18, 77, 0x80], vec![1, 2, 3, 4]),
     ]
 }
