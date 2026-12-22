@@ -35,7 +35,7 @@ jobs:
     permissions:
       contents: read
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
       MISE_VERSION: v2026.11.10
       MISE_SHA256: 0ff163f78007130393ed5303aad06bc5e793c0bd298bc77eeb5913a3748e1922
     steps:
