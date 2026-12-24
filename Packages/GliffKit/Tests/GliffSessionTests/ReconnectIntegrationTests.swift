@@ -48,7 +48,7 @@
             for (session, transport, runner) in sessions {
                 await session.disconnect()
                 await runner.value
-                #expect(transport.serverFailure == nil)
+                #expect(await transport.serverFailure == nil)
             }
         }
     }

@@ -25,7 +25,7 @@
             #expect(events.allSatisfy { ($0.t != nil) == ($0.type == "Ping" || $0.type == "Pong") })
             await session.disconnect()
             await runner.value
-            #expect(transport.serverFailure == nil)
+            #expect(await transport.serverFailure == nil)
         }
     }
 #endif

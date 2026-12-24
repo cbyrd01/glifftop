@@ -123,7 +123,7 @@
                 await session.disconnect()
             }
             await runner.value
-            #expect(transport.serverFailure == nil)
+            #expect(await transport.serverFailure == nil)
         }
 
         /// An activation's motions go at once; a key sent right after them waits
@@ -147,7 +147,7 @@
                 await session.disconnect()
             }
             await runner.value
-            #expect(transport.serverFailure == nil)
+            #expect(await transport.serverFailure == nil)
         }
 
         /// A modifier release sent behind an activation goes once its pause ends: another
@@ -191,7 +191,7 @@
                 await session.disconnect()
             }
             await runner.value
-            #expect(transport.serverFailure == nil)
+            #expect(await transport.serverFailure == nil)
         }
     }
 #endif
