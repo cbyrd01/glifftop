@@ -52,8 +52,8 @@
             await a.disconnect()
             await b.disconnect()
             for runner in runners { await runner.value }
-            #expect(transport.serverFailure == nil)
-            #expect(bTransport.serverFailure == nil)
+            #expect(await transport.serverFailure == nil)
+            #expect(await bTransport.serverFailure == nil)
         }
 
         /// A's server queues each Pong 200 ms, as behind a frame being written, and drops one still
@@ -97,8 +97,8 @@
             await a.disconnect()
             await b.disconnect()
             for runner in runners { await runner.value }
-            #expect(transport.serverFailure == nil)
-            #expect(bTransport.serverFailure == nil)
+            #expect(await transport.serverFailure == nil)
+            #expect(await bTransport.serverFailure == nil)
         }
 
         /// A probe sent in the millisecond after a release's Ping: each Ping's `t` is its own
@@ -128,7 +128,7 @@
             #expect(!probing)
             await a.disconnect()
             await runner.value
-            #expect(transport.serverFailure == nil)
+            #expect(await transport.serverFailure == nil)
         }
 
         /// A closes as it lets go of Super (a tab closed with it held). Its server, answering each

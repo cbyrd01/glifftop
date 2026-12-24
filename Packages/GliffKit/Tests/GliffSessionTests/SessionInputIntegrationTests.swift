@@ -89,7 +89,7 @@
                 await session.disconnect()
             }
             await runner.value
-            #expect(transport.serverFailure == nil)
+            #expect(await transport.serverFailure == nil)
         }
 
         @Test func inputBeforeDisconnectArrivesBeforeBye() async throws {
@@ -108,7 +108,7 @@
                 if case .streaming = status { await session.disconnect() }
             }
             await runner.value
-            #expect(transport.serverFailure == nil)
+            #expect(await transport.serverFailure == nil)
         }
 
         /// Each press released, motion on the output, a scroll's value finite, and all four sent.

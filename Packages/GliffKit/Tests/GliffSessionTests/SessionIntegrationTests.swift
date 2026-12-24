@@ -54,7 +54,7 @@
             }
             await runner.value
             driver.cancel()
-            return Outcome(statuses: statuses, serverFailure: transport.serverFailure)
+            return Outcome(statuses: statuses, serverFailure: await transport.serverFailure)
         }
 
         /// Streams `args`, disconnecting once frame `last` has been decoded.
@@ -183,7 +183,7 @@
             await session.disconnect()
             for await _ in session.status {}
             await runner.value
-            #expect(transport.serverFailure == nil)
+            #expect(await transport.serverFailure == nil)
 
             let files = try FileManager.default.contentsOfDirectory(
                 at: directory, includingPropertiesForKeys: nil)
@@ -267,7 +267,7 @@
             }
             await runner.value
             #expect(last == .ended(.disconnected))
-            #expect(transport.serverFailure == nil)
+            #expect(await transport.serverFailure == nil)
         }
 
         /// Every frame each way, after framing: sizes only.
@@ -282,7 +282,7 @@
             await decoder.waitFor(2)
             await session.disconnect()
             await runner.value
-            #expect(transport.serverFailure == nil)
+            #expect(await transport.serverFailure == nil)
             let events = observer.events
             // A sent frame is told once written, so HelloAck may be told first.
             #expect(events.first { $0.direction == .sent }?.type == "Hello")

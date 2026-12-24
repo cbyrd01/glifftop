@@ -37,10 +37,14 @@
 
         /// nil if the fake server exited 0 (the client behaved), else what it said.
         var serverFailure: String? {
-            guard let connection else { return "never connected" }
-            guard let status = connection.exitStatus else { return "still running" }
-            if status == 0 { return nil }
-            return "exit \(status): " + String(decoding: connection.stderrTail, as: UTF8.self)
+            get async {
+                guard let connection else { return "never connected" }
+                guard let status = connection.exitStatus else { return "still running" }
+                if status == 0 { return nil }
+                // A closed session has seen the exit; the line the fake wrote may still be on its way.
+                _ = await eventually(within: .seconds(1)) { connection.stderrTail.last == UInt8(ascii: "\n") }
+                return "exit \(status): " + String(decoding: connection.stderrTail, as: UTF8.self)
+            }
         }
     }
 
