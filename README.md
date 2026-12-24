@@ -65,8 +65,8 @@ Hyprland 0.57 (Omarchy 4.6.0); see [docs/known-issues.md](docs/known-issues.md).
   ([docs/input.md](docs/input.md#system-shortcuts)).
 
 Tested with gliff-server 0.4.3 on Hyprland 0.56.2 and 0.5.0 on Hyprland 0.57.2, on an NVIDIA
-RTX 3070 Ti (Vulkan Video encode), and with both on Omarchy 4.6.0 (Hyprland 0.57.2) in a
-container.
+RTX 3070 Ti (Vulkan Video encode). In containers on the same GPU, tested with both on Omarchy
+4.6.0 and with 0.5.1 on Omarchy 4.6.3 (each Hyprland 0.57.2).
 
 ## Install
 
