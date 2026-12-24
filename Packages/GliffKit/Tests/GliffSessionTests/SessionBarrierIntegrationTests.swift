@@ -115,6 +115,8 @@
             let pongs = counter.count(.received, "Pong")
             a.send(Self.press(125))
             a.send(Self.release(125))
+            // Input and a probe go on tasks of their own, in no set order: the release's Ping first.
+            await a.deliverInput()
             a.probe()
             #expect(await eventually { counter.count(.received, "Pong") > pongs })
             #expect(await a.liveness.isProbing)
